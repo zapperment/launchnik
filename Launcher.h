@@ -183,11 +183,16 @@ class CLauncher {
 	public: static const int kGreenSegmentCount = 5;
 	public: static const int kYellowSegmentCount = 2;
 
-	// What the function buttons do: stop, mute or solo. A song opens with stop.
+	// What the function buttons do: stop, mute, solo or live. A song opens
+	// with live. The first three have a function select button each; live is
+	// chosen by clicking the function select button of the function already
+	// chosen, and shown by none of them being lit.
 	public: static const int kFunctionStop = 0;
 	public: static const int kFunctionMute = 1;
 	public: static const int kFunctionSolo = 2;
-	public: static const int kFunctionCount = 3;
+	public: static const int kFunctionLive = 3;
+	public: static const int kFunctionCount = 4;
+	public: static const int kFunctionSelectCount = 3;
 
 	// A jump of the song position by more than this, between one batch and the
 	// next, is a locate or a loop rather than the song playing on.
@@ -433,6 +438,13 @@ class CLauncher {
 	public: void SetFunction(int iFunction);
 	public: int GetFunction() const;
 
+	// Whether a track is live: it passes on what the keyboard plays through its
+	// live outputs (see CLive). A saved state, not a press (see
+	// docs/adr/0013); nothing here changes it, and it changes nothing here
+	// but the light of the live button.
+	public: void SetLive(int iTrack, bool iLive);
+	public: bool IsLive(int iTrack) const;
+
 	// Whether a track's mute button or solo button is held down. Pressing it
 	// switches the track between muted and not muted, or soloed and not
 	// soloed, from the next call of Advance(). A press on a track that has no
@@ -487,8 +499,9 @@ class CLauncher {
 	// What a function button shows, in the colour of the function: in stop
 	// function the light of the stop button, in red. In mute function vibrant
 	// yellow, or dim yellow while the track is muted; in solo function dim
-	// blue, or vibrant blue while the track is soloed. Unlit in every function
-	// while the track has no clips.
+	// blue, or vibrant blue while the track is soloed. In live function dim
+	// cyan, or vibrant cyan while the track is live, also without clips.
+	// Unlit in every other function while the track has no clips.
 	public: TLight GetFunctionLight(int iTrack) const;
 	// Its brightness alone, the way control surfaces receive it; the colour
 	// follows from the function.
@@ -499,7 +512,8 @@ class CLauncher {
 
 	// What a function select button shows: vibrant in the colour of its
 	// function (red for stop, yellow for mute, blue for solo) while that
-	// function is chosen, dim white otherwise.
+	// function is chosen, dim white otherwise, so all three are dim white in
+	// live function.
 	public: TLight GetFunctionSelectLight(int iFunction) const;
 	public: int GetFunctionSelectLightFrame(int iFunction) const;
 	// The frame of its caption: 0 white, 1 in the colour of its function while
@@ -912,6 +926,7 @@ class CLauncher {
 	private: bool fMuteTriggered[kTrackCount];
 	private: bool fSoloTriggered[kTrackCount];
 	private: bool fMuted[kTrackCount];
+	private: bool fLive[kTrackCount];
 	private: bool fSoloed[kTrackCount];
 	// The transport of the last call of Advance(), to tell a jump of the song
 	// position from playing on.

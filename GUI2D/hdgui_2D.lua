@@ -258,6 +258,26 @@ table.insert(front_widgets, jbox.custom_display{
 	display_id = 7,
 	values = { "/custom_properties/selected_function" },
 })
+-- Whether each track is live, then the keyboard's controls and switches, in
+-- the order of kKeyboardKeys in Panel.cpp; an invisible widget for their
+-- Remote items, which takes no clicks.
+local keyboard_values = {}
+for track = 1, TRACK_COUNT do
+	table.insert(keyboard_values, "/custom_properties/track" .. track .. "_live")
+end
+for _, kind in ipairs({ "control", "switch" }) do
+	for index = 1, 8 do
+		table.insert(keyboard_values, "/custom_properties/keyboard_" .. kind .. index)
+	end
+end
+table.insert(front_widgets, jbox.custom_display{
+	graphics = { node = "keyboard" },
+	background = "transparent",
+	display_width_pixels = 240,
+	display_height_pixels = 10,
+	display_id = 16,
+	values = keyboard_values,
+})
 for index, name in ipairs(FUNCTIONS) do
 	table.insert(front_widgets, jbox.custom_display{
 		graphics = { node = "click_function_select_" .. name },
@@ -365,6 +385,13 @@ for track = 1, TRACK_COUNT do
 			graphics = { node = "cv_mode_track" .. track .. "_" .. letter },
 			handle_size = 0,
 			value = "/custom_properties/track" .. track .. "_cv_mode_" .. letter,
+		})
+	end
+	-- The live outputs, which carry Poly CV.
+	for _, kind in ipairs({ "gate", "note", "control" }) do
+		table.insert(back_widgets, jbox.cv_output_socket{
+			graphics = { node = "live_" .. kind .. "_track" .. track },
+			socket = "/cv_outputs/track" .. track .. "_live_" .. kind,
 		})
 	end
 end

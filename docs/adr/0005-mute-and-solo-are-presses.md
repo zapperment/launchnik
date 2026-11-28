@@ -11,7 +11,7 @@ The **function** (mute, solo or stop) only decides which of these properties a c
 
 ## Consequences
 
-- A song always opens with nothing muted or soloed, and with the function stop.
+- A song always opens with nothing muted or soloed, and with the function stop (live since [0013](0013-live-is-a-saved-state-not-a-press.md)).
 - Each mute or solo press is one step in the host's undo history, like a fill-in press.
 - Because a press is a toggle, the mute and solo state depends on every press since the last switch point; with the **length** **immediate**, since the song started. To keep playback from part-way through a song predictable, the realtime code clears all mutes and solos whenever the song position jumps: a locate, a loop going back, or a start of playback away from where the transport stopped.
 - Remote gains 16 input items for the presses and one input and output item, "Function", for the function select buttons. The items "Track N Stop" become "Track N Function"; their values (unlit, dim, vibrant, flashing) keep their meaning, and the colour comes from the function.

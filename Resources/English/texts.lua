@@ -27,6 +27,12 @@ texts = {
 	["text_stop"] = "Stop",
 	["text_mute"] = "Mute",
 	["text_solo"] = "Solo",
+	["text_live"] = "Live",
+	["text_off"] = "Off",
+	["text_on"] = "On",
+	["text_keyboard_pitch_bend"] = "Pitch Bend",
+	["text_keyboard_mod_wheel"] = "Mod Wheel",
+	["text_keyboard_aftertouch"] = "Channel Aftertouch",
 	["text_unlit"] = "Unlit",
 	["text_dim"] = "Dim",
 	["text_vibrant"] = "Vibrant",
@@ -122,6 +128,7 @@ texts = {
 	["gesture_function"] = "Change function",
 	["gesture_mute"] = "Mute or unmute track",
 	["gesture_solo"] = "Solo or unsolo track",
+	["gesture_live"] = "Switch track live",
 	["gesture_relaunch"] = "Relaunch clip",
 	["gesture_show"] = "Show clip",
 	["gesture_clear_mode"] = "Change clear mode",
@@ -176,6 +183,14 @@ for track = 1, 8 do
 	texts["text_track" .. track .. "_name"] = "Track " .. track .. " Name"
 	-- What the panel shows while the name is empty (see docs/adr/0007).
 	texts["text_default_track_name" .. track] = "Track " .. track
+
+	local live = "text_track" .. track .. "_live"
+	texts[live] = "Track " .. track .. " Live"
+	texts[live .. "_short"] = "T" .. track .. " Live"
+	texts[live .. "_shortest"] = "T" .. track .. "Lv"
+	texts["text_live_gate_out_track" .. track] = "Track " .. track .. " Live Gate Out"
+	texts["text_live_note_out_track" .. track] = "Track " .. track .. " Live Note Out"
+	texts["text_live_control_out_track" .. track] = "Track " .. track .. " Live Control Out"
 
 	local function_button = "text_track" .. track .. "_function"
 	texts[function_button] = "Track " .. track .. " Function Light"
@@ -253,4 +268,15 @@ end
 
 for colour, name in ipairs(COLOUR_NAMES) do
 	texts["text_colour" .. colour] = name
+end
+
+for index = 1, 8 do
+	local control = "text_keyboard_control" .. index
+	texts[control] = "Control " .. index
+	texts[control .. "_short"] = "Ctrl " .. index
+	texts[control .. "_shortest"] = "C" .. index
+	local switch = "text_keyboard_switch" .. index
+	texts[switch] = "Switch " .. index
+	texts[switch .. "_short"] = "Swtch " .. index
+	texts[switch .. "_shortest"] = "S" .. index
 end

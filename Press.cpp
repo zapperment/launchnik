@@ -291,9 +291,12 @@ CPress::TChange CPress::StopButton(int iTrack) {
 	return MakeChange(kSelection, iTrack, CLauncher::kSelectionStop);
 }
 
-CPress::TChange CPress::FunctionButton(int iFunction, int iTrack, bool iTrackHasClips, bool iPressed) {
+CPress::TChange CPress::FunctionButton(int iFunction, int iTrack, bool iTrackHasClips, bool iPressed, bool iTrackIsLive) {
 	if (iTrack < 0 || iTrack >= CLauncher::kTrackCount) {
 		return kNoChange;
+	}
+	if (iFunction == CLauncher::kFunctionLive) {
+		return iPressed ? MakeChange(kLive, iTrack, iTrackIsLive ? 0 : 1) : kNoChange;
 	}
 	if (iPressed && !iTrackHasClips) {
 		return kNoChange;
@@ -307,11 +310,11 @@ CPress::TChange CPress::FunctionButton(int iFunction, int iTrack, bool iTrackHas
 	return iPressed ? StopButton(iTrack) : kNoChange;
 }
 
-CPress::TChange CPress::FunctionSelectButton(int iFunction) {
-	if (iFunction < 0 || iFunction >= CLauncher::kFunctionCount) {
+CPress::TChange CPress::FunctionSelectButton(int iCurrentFunction, int iButton) {
+	if (iButton < 0 || iButton >= CLauncher::kFunctionSelectCount) {
 		return kNoChange;
 	}
-	return MakeChange(kFunction, 0, iFunction);
+	return MakeChange(kFunction, 0, iButton == iCurrentFunction ? CLauncher::kFunctionLive : iButton);
 }
 
 CPress::TChanges CPress::SceneButton(int iSetup, int iScene, const bool iHoldsClip[], const int iColours[]) {

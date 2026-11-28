@@ -27,6 +27,24 @@ const char* const kSoloKeys[CLauncher::kTrackCount] = {
 	"track1_solo", "track2_solo", "track3_solo", "track4_solo",
 	"track5_solo", "track6_solo", "track7_solo", "track8_solo",
 };
+const char* const kLiveKeys[CLauncher::kTrackCount] = {
+	"track1_live", "track2_live", "track3_live", "track4_live",
+	"track5_live", "track6_live", "track7_live", "track8_live",
+};
+
+// What the keyboard strip stands for, in the order of its values in
+// hdgui_2D.lua: whether each track is live, then the keyboard's controls and
+// switches.
+const char* const kKeyboardKeys[] = {
+	"track1_live", "track2_live", "track3_live", "track4_live",
+	"track5_live", "track6_live", "track7_live", "track8_live",
+	"keyboard_control1", "keyboard_control2", "keyboard_control3", "keyboard_control4",
+	"keyboard_control5", "keyboard_control6", "keyboard_control7", "keyboard_control8",
+	"keyboard_switch1", "keyboard_switch2", "keyboard_switch3", "keyboard_switch4",
+	"keyboard_switch5", "keyboard_switch6", "keyboard_switch7", "keyboard_switch8",
+};
+const int kKeyboardKeyCount = 24;
+const TJBox_Float32 kKeyboardBoxSize = 10.0f;
 
 // The size of the fill-in button's display.
 const TJBox_Float32 kFillInWidth = 130.0f;
@@ -334,6 +352,10 @@ void Apply(const CPress::TChange& iChange, TJBox_ObjectRef iCustomProps, TJBox_G
 			JBox_StoreMOMPropertyByTag(iCustomProps, SoloTag(iChange.fIndex), JBox_MakeBoolean(iChange.fValue != 0));
 			iArgs.fGestureNameKey = "gesture_solo";
 			break;
+		case CPress::kLive:
+			JBox_StoreMOMPropertyByTag(iCustomProps, LiveTag(iChange.fIndex), JBox_MakeBoolean(iChange.fValue != 0));
+			iArgs.fGestureNameKey = "gesture_live";
+			break;
 		case CPress::kRelaunch:
 			JBox_StoreMOMPropertyByTag(iCustomProps, RelaunchTag(iChange.fIndex), JBox_MakeBoolean(iChange.fValue != 0));
 			iArgs.fGestureNameKey = "gesture_relaunch";
@@ -365,7 +387,8 @@ void HandleFillInGesture(TJBox_GestureArgs& iArgs) {
 
 // In mute and solo function a function button is held down from the tap until
 // it is let go, so that automation records both, like the fill-in button. In
-// stop function the tap chooses stop.
+// stop function the tap chooses stop, in live function it switches the track
+// live or not.
 void HandleFunctionButtonsGesture(TJBox_GestureArgs& iArgs) {
 	const TJBox_ObjectRef customProps = JBox_GetMotherboardObjectRef("/custom_properties");
 	const int function = static_cast<int>(JBox_GetNumber(JBox_LoadMOMPropertyByTag(customProps, kCustomPropsTag_Function)));
@@ -375,17 +398,18 @@ void HandleFunctionButtonsGesture(TJBox_GestureArgs& iArgs) {
 			return;
 		}
 		iArgs.fConsumeFlag = true;
-		Apply(CPress::FunctionButton(function, track, TrackHoldsClips(customProps, track), true), customProps, iArgs);
+		const bool isLive = JBox_GetBoolean(JBox_LoadMOMPropertyByTag(customProps, LiveTag(track)));
+		Apply(CPress::FunctionButton(function, track, TrackHoldsClips(customProps, track), true, isLive), customProps, iArgs);
 	}
 	// Let go of whichever mute or solo button is held, whatever the function
 	// is by now, but not after a context menu.
 	else if (iArgs.fCall == kJBox_OnRelease || iArgs.fCall == kJBox_OnCancel) {
 		for (int track = 0; track < CLauncher::kTrackCount; ++track) {
 			if (JBox_GetBoolean(JBox_LoadMOMPropertyByTag(customProps, MuteTag(track)))) {
-				Apply(CPress::FunctionButton(CLauncher::kFunctionMute, track, true, false), customProps, iArgs);
+				Apply(CPress::FunctionButton(CLauncher::kFunctionMute, track, true, false, false), customProps, iArgs);
 			}
 			if (JBox_GetBoolean(JBox_LoadMOMPropertyByTag(customProps, SoloTag(track)))) {
-				Apply(CPress::FunctionButton(CLauncher::kFunctionSolo, track, true, false), customProps, iArgs);
+				Apply(CPress::FunctionButton(CLauncher::kFunctionSolo, track, true, false, false), customProps, iArgs);
 			}
 		}
 	}
@@ -484,6 +508,9 @@ void HandleLogoGesture(TJBox_GestureArgs& iArgs) {
 }
 
 void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
+	if (iArgs.fDisplayInfo.fID == kDisplayID_Keyboard) {
+		return;
+	}
 	if (iArgs.fDisplayInfo.fID == kDisplayID_Logo || iArgs.fDisplayInfo.fID == kDisplayID_FoldedLogo) {
 		HandleLogoGesture(iArgs);
 		return;
@@ -510,9 +537,10 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 	const int setup = static_cast<int>(JBox_GetNumber(JBox_LoadMOMPropertyByTag(customProps, kCustomPropsTag_Setup)));
 
 	const int functionSelect = static_cast<int>(iArgs.fDisplayInfo.fID) - static_cast<int>(kDisplayID_FirstFunctionSelectButton);
-	if (functionSelect >= 0 && functionSelect < CLauncher::kFunctionCount) {
+	if (functionSelect >= 0 && functionSelect < CLauncher::kFunctionSelectCount) {
 		iArgs.fConsumeFlag = true;
-		Apply(CPress::FunctionSelectButton(functionSelect), customProps, iArgs);
+		const int function = static_cast<int>(JBox_GetNumber(JBox_LoadMOMPropertyByTag(customProps, kCustomPropsTag_Function)));
+		Apply(CPress::FunctionSelectButton(function, functionSelect), customProps, iArgs);
 		return;
 	}
 	if (iArgs.fDisplayInfo.fID == kDisplayID_SetupButton) {
@@ -697,12 +725,13 @@ void SetUpPanelDisplay(const TJBox_DisplayArgs& iArgs) {
 	}
 	// A function button stands for what it changes in the selected function,
 	// which is the display's only value: the selection in stop function, the
-	// mute or solo press in the others, so that the context menu edits the
-	// automation of that.
+	// mute or solo press, or whether the track is live, in the others, so that
+	// the context menu edits the automation of that.
 	if (iArgs.fDisplayInfo.fID == kDisplayID_FunctionButtons) {
 		const int function = static_cast<int>(JBox_GetNumber(iArgs.fParams[0]));
 		const char* const* keys = function == CLauncher::kFunctionMute ? kMuteKeys
 			: function == CLauncher::kFunctionSolo ? kSoloKeys
+			: function == CLauncher::kFunctionLive ? kLiveKeys
 			: kSelectionKeys;
 		TJBox_PropertyBox boxes[CLauncher::kTrackCount];
 		for (int track = 0; track < CLauncher::kTrackCount; ++track) {
@@ -712,6 +741,17 @@ void SetUpPanelDisplay(const TJBox_DisplayArgs& iArgs) {
 		TJBox_PropertyInfo info;
 		info.fBoxes = boxes;
 		info.fCount = CLauncher::kTrackCount;
+		JBox_SetPropertyInfo(&info);
+		return;
+	}
+	if (iArgs.fDisplayInfo.fID == kDisplayID_Keyboard) {
+		TJBox_PropertyBox boxes[kKeyboardKeyCount];
+		for (int index = 0; index < kKeyboardKeyCount; ++index) {
+			boxes[index] = MakeBox(JBox_MakePropertyRef(customProps, kKeyboardKeys[index]), index * kKeyboardBoxSize, 0.0f, kKeyboardBoxSize, kKeyboardBoxSize);
+		}
+		TJBox_PropertyInfo info;
+		info.fBoxes = boxes;
+		info.fCount = kKeyboardKeyCount;
 		JBox_SetPropertyInfo(&info);
 		return;
 	}

@@ -29,6 +29,18 @@ const TJBox_Tag kCustomPropsTag_BackPressedAt = 89;
 const TJBox_Tag kCustomPropsTag_TransitionDiagramsFrame = 150;
 const TJBox_Tag kCustomPropsTag_ShownClip = 151;
 const TJBox_Tag kCustomPropsTag_Show = 152;
+const TJBox_Tag kCustomPropsTag_KeyboardPitchBend = 170;
+const TJBox_Tag kCustomPropsTag_KeyboardModWheel = 171;
+const TJBox_Tag kCustomPropsTag_KeyboardAftertouch = 172;
+
+// Keyboard controls and switches are numbered from 0 here, as in Live.h.
+inline TJBox_Tag KeyboardControlTag(int iControl) {
+	return 180 + (iControl + 1);
+}
+
+inline TJBox_Tag KeyboardSwitchTag(int iSwitch) {
+	return 190 + (iSwitch + 1);
+}
 
 // Functions are numbered as in Launcher.h.
 inline TJBox_Tag FunctionSelectLightFrameTag(int iFunction) {
@@ -73,6 +85,10 @@ inline TJBox_Tag SoloTag(int iTrack) {
 
 inline TJBox_Tag RelaunchTag(int iTrack) {
 	return 130 + (iTrack + 1);
+}
+
+inline TJBox_Tag LiveTag(int iTrack) {
+	return 160 + (iTrack + 1);
 }
 
 inline TJBox_Tag FunctionLightTag(int iTrack) {

@@ -40,6 +40,8 @@ class CPress {
 		// down, 0 once it is let go.
 		kMute,
 		kSolo,
+		// fIndex is the track, fValue 1 if it is to be live, 0 if not.
+		kLive,
 		// fIndex is the track, fValue 1 while a launch on it is held down, 0
 		// once it is let go.
 		kRelaunch,
@@ -207,11 +209,15 @@ class CPress {
 	// long as it is, and whether a press mutes or solos is up to the realtime
 	// code. iTrackHasClips says whether the track holds any clip: without one,
 	// a press does nothing. Letting go is always passed on, so that a button
-	// that is held down can be let go of.
-	public: static TChange FunctionButton(int iFunction, int iTrack, bool iTrackHasClips, bool iPressed);
+	// that is held down can be let go of. In live function a press switches
+	// the track between live and not live, iTrackIsLive saying which it is,
+	// also without clips, and letting go does nothing.
+	public: static TChange FunctionButton(int iFunction, int iTrack, bool iTrackHasClips, bool iPressed, bool iTrackIsLive);
 
-	// Chooses the function of a function select button.
-	public: static TChange FunctionSelectButton(int iFunction);
+	// A press of the function select button iButton (stop, mute or solo)
+	// while iCurrentFunction is chosen: chooses its function, or live if
+	// that function is chosen already.
+	public: static TChange FunctionSelectButton(int iCurrentFunction, int iButton);
 
 	// From launch mode to clip picking, and from any step of setup mode back
 	// to launch mode. In clear mode and duplicate mode it is dark and does

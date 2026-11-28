@@ -65,6 +65,7 @@ void PlayThrough(CLauncher& iLauncher, double iFrom, double iTo) {
 
 void TestInitialState() {
 	CLauncher launcher;
+	launcher.SetFunction(CLauncher::kFunctionStop);
 	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
 		CHECK(launcher.GetButtonState(track, CLauncher::kSelectionStop) == CLauncher::kActive);
 		// With no clips to stop, the stop button is unlit.
@@ -262,6 +263,7 @@ void TestSwitchPointsFollowTimeSignature() {
 
 void TestQueuedButtonFlashesOnTheBeat() {
 	CLauncher launcher;
+	launcher.SetFunction(CLauncher::kFunctionStop);
 	FillGrid(launcher);
 	launcher.SetClipColour(0, 3, 4);
 	OpenWith(launcher, 1, 2);
@@ -440,6 +442,7 @@ void TestSwitchingActiveClipOffStopsAtOnce() {
 
 void TestStopLights() {
 	CLauncher launcher;
+	launcher.SetFunction(CLauncher::kFunctionStop);
 	launcher.SetClipPresent(0, 1, true);
 	launcher.SetClipPresent(1, 1, true);
 	OpenWith(launcher, 1, 1);
@@ -1872,8 +1875,22 @@ void PressSolo(CLauncher& iLauncher, int iTrack) {
 	iLauncher.SetSoloPressed(iTrack, false);
 }
 
-void TestNewDeviceHasTheStopFunction() {
+void TestNewDeviceHasTheLiveFunction() {
 	CLauncher launcher;
+	CHECK(launcher.GetFunction() == CLauncher::kFunctionLive);
+	for (int function = 0; function < CLauncher::kFunctionSelectCount; ++function) {
+		CHECK(IsLight(launcher.GetFunctionSelectLight(function), CLauncher::kDim, CLauncher::kColourWhite));
+		CHECK(launcher.GetFunctionSelectCaptionFrame(function) == 0);
+	}
+	// The live buttons are dim cyan, also without clips.
+	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+		CHECK(IsLight(launcher.GetFunctionLight(track), CLauncher::kDim, CLauncher::kColourCyan));
+	}
+}
+
+void TestTheStopFunction() {
+	CLauncher launcher;
+	launcher.SetFunction(CLauncher::kFunctionStop);
 	CHECK(launcher.GetFunction() == CLauncher::kFunctionStop);
 	CHECK(IsLight(launcher.GetFunctionSelectLight(CLauncher::kFunctionStop), CLauncher::kVibrant, CLauncher::kColourRed));
 	CHECK(IsLight(launcher.GetFunctionSelectLight(CLauncher::kFunctionMute), CLauncher::kDim, CLauncher::kColourWhite));
@@ -1899,9 +1916,61 @@ void TestFunctionSelectButtonsWorkLikeRadioButtons() {
 	CHECK(launcher.GetFunctionSelectLightFrame(CLauncher::kFunctionSolo) == 2 + 2 * CLauncher::kColourBlue);
 	CHECK(launcher.GetFunctionSelectLightFrame(CLauncher::kFunctionMute) == 1 + 2 * CLauncher::kColourWhite);
 
-	launcher.SetFunction(3);
+	launcher.SetFunction(CLauncher::kFunctionCount);
 	launcher.SetFunction(-1);
 	CHECK(launcher.GetFunction() == CLauncher::kFunctionSolo);
+}
+
+void TestInLiveFunctionNoFunctionSelectButtonIsLit() {
+	CLauncher launcher;
+	launcher.SetFunction(CLauncher::kFunctionStop);
+	launcher.SetFunction(CLauncher::kFunctionLive);
+	CHECK(launcher.GetFunction() == CLauncher::kFunctionLive);
+	for (int function = 0; function < CLauncher::kFunctionSelectCount; ++function) {
+		CHECK(IsLight(launcher.GetFunctionSelectLight(function), CLauncher::kDim, CLauncher::kColourWhite));
+		CHECK(launcher.GetFunctionSelectCaptionFrame(function) == 0);
+	}
+}
+
+void TestNewDeviceHasNoTrackLive() {
+	CLauncher launcher;
+	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+		CHECK(!launcher.IsLive(track));
+	}
+}
+
+void TestLiveButtonsAreCyanAlsoWithoutClips() {
+	CLauncher launcher;
+	launcher.SetFunction(CLauncher::kFunctionLive);
+	CHECK(IsLight(launcher.GetFunctionLight(0), CLauncher::kDim, CLauncher::kColourCyan));
+	CHECK(launcher.GetFunctionLightFrame(0) == 1 + 2 * CLauncher::kColourCyan);
+	launcher.SetLive(0, true);
+	CHECK(launcher.IsLive(0));
+	CHECK(IsLight(launcher.GetFunctionLight(0), CLauncher::kVibrant, CLauncher::kColourCyan));
+	CHECK(launcher.GetFunctionLightValue(0) == CLauncher::kVibrant);
+	CHECK(IsLight(launcher.GetFunctionLight(1), CLauncher::kDim, CLauncher::kColourCyan));
+	launcher.SetLive(0, false);
+	CHECK(!launcher.IsLive(0));
+	launcher.SetLive(-1, true);
+	launcher.SetLive(CLauncher::kTrackCount, true);
+}
+
+void TestATrackStaysLiveInEveryFunction() {
+	CLauncher launcher;
+	SetUpMutesAndSolos(launcher);
+	launcher.SetLive(1, true);
+	launcher.SetLive(2, true);
+	launcher.SetFunction(CLauncher::kFunctionStop);
+	CHECK(launcher.IsLive(1));
+	CHECK(launcher.IsLive(2));
+	// The stop buttons show the stop light, not whether the track is live.
+	CHECK(launcher.GetFunctionLight(1).fColour == CLauncher::kColourRed);
+	// Mute and solo leave it live.
+	PressMute(launcher, 1);
+	PressSolo(launcher, 0);
+	launcher.Advance(Playing(kBar));
+	CHECK(launcher.IsLive(1));
+	CHECK(launcher.IsLive(2));
 }
 
 void TestMuteSilencesATrackAtOnceUntilTheNextSwitchPoint() {
@@ -2113,6 +2182,7 @@ void TestMutedTrackPlaysNoFillIn() {
 
 void TestFunctionLights() {
 	CLauncher launcher;
+	launcher.SetFunction(CLauncher::kFunctionStop);
 	SetUpMutesAndSolos(launcher);
 
 	// In stop function, the stop buttons' lights in red.
@@ -4620,8 +4690,13 @@ int main() {
 	TestFillInEditingShowsColoursAndPatterns();
 	TestIntervalMeterRunsInFillInEditing();
 
-	TestNewDeviceHasTheStopFunction();
+	TestNewDeviceHasTheLiveFunction();
+	TestTheStopFunction();
 	TestFunctionSelectButtonsWorkLikeRadioButtons();
+	TestInLiveFunctionNoFunctionSelectButtonIsLit();
+	TestNewDeviceHasNoTrackLive();
+	TestLiveButtonsAreCyanAlsoWithoutClips();
+	TestATrackStaysLiveInEveryFunction();
 	TestMuteSilencesATrackAtOnceUntilTheNextSwitchPoint();
 	TestSecondPressUnmutes();
 	TestSeveralTracksCanBeMuted();

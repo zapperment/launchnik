@@ -80,7 +80,7 @@ CLauncher::CLauncher()
 	fFillInPressed(false),
 	fFillInTriggered(false),
 	fFillInPlaying(false),
-	fFunction(kFunctionStop),
+	fFunction(kFunctionLive),
 	fLaunchedLast(-1),
 	fGraphHead(0),
 	fGraphSpan(0.0),
@@ -99,6 +99,7 @@ CLauncher::CLauncher()
 		fSoloTriggered[track] = false;
 		fMuted[track] = false;
 		fSoloed[track] = false;
+		fLive[track] = false;
 		fSelections[track] = kSelectionStop;
 		fActive[track] = kSelectionStop;
 		fLastActive[track] = kSelectionStop;
@@ -810,6 +811,16 @@ void CLauncher::SetFunction(int iFunction) {
 
 int CLauncher::GetFunction() const {
 	return fFunction;
+}
+
+void CLauncher::SetLive(int iTrack, bool iLive) {
+	if (iTrack >= 0 && iTrack < kTrackCount) {
+		fLive[iTrack] = iLive;
+	}
+}
+
+bool CLauncher::IsLive(int iTrack) const {
+	return iTrack >= 0 && iTrack < kTrackCount && fLive[iTrack];
 }
 
 void CLauncher::SetMutePressed(int iTrack, bool iPressed) {
@@ -1583,6 +1594,9 @@ int CLauncher::FunctionColour(int iFunction) {
 	if (iFunction == kFunctionSolo) {
 		return kColourBlue;
 	}
+	if (iFunction == kFunctionLive) {
+		return kColourCyan;
+	}
 	return kColourRed;
 }
 
@@ -1590,6 +1604,9 @@ CLauncher::TLight CLauncher::GetFunctionLight(int iTrack) const {
 	if (fFunction == kFunctionStop) {
 		const EBrightness brightness = GetStopLight(iTrack);
 		return brightness == kUnlit ? kUnlitLight : MakeLight(brightness, kColourRed);
+	}
+	if (fFunction == kFunctionLive) {
+		return MakeLight(IsLive(iTrack) ? kVibrant : kDim, kColourCyan);
 	}
 	if (!HasClips(iTrack)) {
 		return kUnlitLight;
@@ -1624,6 +1641,7 @@ int CLauncher::GetFunctionSelectLightFrame(int iFunction) const {
 int CLauncher::GetFunctionSelectCaptionFrame(int iFunction) const {
 	return iFunction == fFunction ? 1 : 0;
 }
+
 
 bool CLauncher::ShowsVibrant(const TLight& iLight) const {
 	return iLight.fBrightness == kVibrant || (iLight.fBrightness == kFlashing && fFlashLit);

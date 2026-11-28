@@ -27,6 +27,10 @@ const TJBox_DisplayID kDisplayID_Logo = 13;
 const TJBox_DisplayID kDisplayID_FoldedLogo = 14;
 // The big display, which is drawn by BigDisplayPanel.cpp and takes no clicks.
 const TJBox_DisplayID kDisplayID_BigDisplay = 15;
+// An invisible strip at the foot of the front panel that stands for every
+// track's live state and the keyboard's controls and switches: the host wants
+// a widget on the front panel for every Remote item. It takes no clicks.
+const TJBox_DisplayID kDisplayID_Keyboard = 16;
 
 void HandlePanelGesture(TJBox_GestureArgs& iArgs);
 

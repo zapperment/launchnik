@@ -28,8 +28,9 @@ sample_rate_setup = {
 
 -- The realtime code hears about every change of the setup state, of the length
 -- of the switch interval, of the fill-in button, of the function, of a track's
--- selection, mute, solo and relaunch presses and CV modes, and of what a launch button
--- holds, whether it comes from a click, automation or a control surface.
+-- selection, mute, solo and relaunch presses, whether it is live and CV modes,
+-- and of what a launch button holds, whether it comes from a click, automation
+-- or a control surface; and of everything the keyboard plays.
 local OUTPUT_LETTERS = { "a", "b", "c", "d", "e", "f" }
 local notify = { "/custom_properties/setup", "/custom_properties/switch_interval", "/custom_properties/fill_in", "/custom_properties/selected_function", "/custom_properties/show" }
 for track = 1, 8 do
@@ -37,6 +38,7 @@ for track = 1, 8 do
 	table.insert(notify, "/custom_properties/track" .. track .. "_mute")
 	table.insert(notify, "/custom_properties/track" .. track .. "_solo")
 	table.insert(notify, "/custom_properties/track" .. track .. "_relaunch")
+	table.insert(notify, "/custom_properties/track" .. track .. "_live")
 	for _, letter in ipairs(OUTPUT_LETTERS) do
 		table.insert(notify, "/custom_properties/track" .. track .. "_cv_mode_" .. letter)
 	end
@@ -49,6 +51,15 @@ for track = 1, 8 do
 			end
 		end
 	end
+end
+
+table.insert(notify, "/note_states/*")
+for _, name in ipairs({ "keyboard_pitch_bend", "keyboard_mod_wheel", "keyboard_aftertouch" }) do
+	table.insert(notify, "/custom_properties/" .. name)
+end
+for index = 1, 8 do
+	table.insert(notify, "/custom_properties/keyboard_control" .. index)
+	table.insert(notify, "/custom_properties/keyboard_switch" .. index)
 end
 
 rt_input_setup = {

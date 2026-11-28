@@ -1,8 +1,8 @@
 #!/bin/sh
-# Copies the decorations of the back panel and the folded back panel from
-# Image_Sources into GUI2D: the model label, the sticker, the power label and
-# the small logo. Each is centred on a transparent canvas whose sides are
-# multiples of 5 pixels, the only sizes RE2DRender accepts.
+# Copies the decoration of the folded back panel from Image_Sources into GUI2D:
+# the small logo, centred on a transparent canvas whose sides are multiples of
+# 5 pixels, the only sizes RE2DRender accepts. The back panel's decorations are
+# part of its background, GUI2D/Launchnik_Back_Panel_1frame.png.
 #
 # Needs ImageMagick.
 set -e
@@ -13,7 +13,4 @@ decal() {
 	echo "Wrote GUI2D/$1.png"
 }
 
-decal Model_Label 550x370
-decal Sticker 730x745
-decal Power_Label 600x295
 decal Launchnik_Logo_small 235x95
