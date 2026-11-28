@@ -788,31 +788,49 @@ void TestSceneButtonDoesNothingInFillInEditing() {
 }
 
 void TestFunctionButtonInStopFunctionSelectsStop() {
-	CHECK(IsChange(CPress::FunctionButton(CLauncher::kFunctionStop, 4, true, true), CPress::kSelection, 4, CLauncher::kSelectionStop));
-	CHECK(IsNoChange(CPress::FunctionButton(CLauncher::kFunctionStop, 4, true, false)));
+	CHECK(IsChange(CPress::FunctionButton(CLauncher::kFunctionStop, 4, true, true, false), CPress::kSelection, 4, CLauncher::kSelectionStop));
+	CHECK(IsNoChange(CPress::FunctionButton(CLauncher::kFunctionStop, 4, true, false, false)));
 }
 
 void TestFunctionButtonIsHeldDownAsMuteOrSoloButton() {
-	CHECK(IsChange(CPress::FunctionButton(CLauncher::kFunctionMute, 2, true, true), CPress::kMute, 2, 1));
-	CHECK(IsChange(CPress::FunctionButton(CLauncher::kFunctionMute, 2, true, false), CPress::kMute, 2, 0));
-	CHECK(IsChange(CPress::FunctionButton(CLauncher::kFunctionSolo, 7, true, true), CPress::kSolo, 7, 1));
-	CHECK(IsChange(CPress::FunctionButton(CLauncher::kFunctionSolo, 7, true, false), CPress::kSolo, 7, 0));
+	CHECK(IsChange(CPress::FunctionButton(CLauncher::kFunctionMute, 2, true, true, false), CPress::kMute, 2, 1));
+	CHECK(IsChange(CPress::FunctionButton(CLauncher::kFunctionMute, 2, true, false, false), CPress::kMute, 2, 0));
+	CHECK(IsChange(CPress::FunctionButton(CLauncher::kFunctionSolo, 7, true, true, false), CPress::kSolo, 7, 1));
+	CHECK(IsChange(CPress::FunctionButton(CLauncher::kFunctionSolo, 7, true, false, false), CPress::kSolo, 7, 0));
 }
 
 void TestFunctionButtonOfATrackWithoutClipsDoesNothing() {
-	CHECK(IsNoChange(CPress::FunctionButton(CLauncher::kFunctionStop, 4, false, true)));
-	CHECK(IsNoChange(CPress::FunctionButton(CLauncher::kFunctionMute, 4, false, true)));
-	CHECK(IsNoChange(CPress::FunctionButton(CLauncher::kFunctionSolo, 4, false, true)));
+	CHECK(IsNoChange(CPress::FunctionButton(CLauncher::kFunctionStop, 4, false, true, false)));
+	CHECK(IsNoChange(CPress::FunctionButton(CLauncher::kFunctionMute, 4, false, true, false)));
+	CHECK(IsNoChange(CPress::FunctionButton(CLauncher::kFunctionSolo, 4, false, true, false)));
 	// A button that is held down can still be let go of.
-	CHECK(IsChange(CPress::FunctionButton(CLauncher::kFunctionMute, 4, false, false), CPress::kMute, 4, 0));
-	CHECK(IsNoChange(CPress::FunctionButton(CLauncher::kFunctionMute, 8, true, true)));
+	CHECK(IsChange(CPress::FunctionButton(CLauncher::kFunctionMute, 4, false, false, false), CPress::kMute, 4, 0));
+	CHECK(IsNoChange(CPress::FunctionButton(CLauncher::kFunctionMute, 8, true, true, false)));
 }
 
 void TestFunctionSelectButtonChoosesItsFunction() {
-	CHECK(IsChange(CPress::FunctionSelectButton(CLauncher::kFunctionMute), CPress::kFunction, 0, CLauncher::kFunctionMute));
-	CHECK(IsChange(CPress::FunctionSelectButton(CLauncher::kFunctionSolo), CPress::kFunction, 0, CLauncher::kFunctionSolo));
-	CHECK(IsChange(CPress::FunctionSelectButton(CLauncher::kFunctionStop), CPress::kFunction, 0, CLauncher::kFunctionStop));
-	CHECK(IsNoChange(CPress::FunctionSelectButton(3)));
+	CHECK(IsChange(CPress::FunctionSelectButton(CLauncher::kFunctionStop, CLauncher::kFunctionMute), CPress::kFunction, 0, CLauncher::kFunctionMute));
+	CHECK(IsChange(CPress::FunctionSelectButton(CLauncher::kFunctionStop, CLauncher::kFunctionSolo), CPress::kFunction, 0, CLauncher::kFunctionSolo));
+	CHECK(IsChange(CPress::FunctionSelectButton(CLauncher::kFunctionMute, CLauncher::kFunctionStop), CPress::kFunction, 0, CLauncher::kFunctionStop));
+	CHECK(IsChange(CPress::FunctionSelectButton(CLauncher::kFunctionLive, CLauncher::kFunctionStop), CPress::kFunction, 0, CLauncher::kFunctionStop));
+	CHECK(IsNoChange(CPress::FunctionSelectButton(CLauncher::kFunctionStop, CLauncher::kFunctionLive)));
+	CHECK(IsNoChange(CPress::FunctionSelectButton(CLauncher::kFunctionStop, -1)));
+}
+
+void TestFunctionSelectButtonOfTheChosenFunctionChoosesLive() {
+	CHECK(IsChange(CPress::FunctionSelectButton(CLauncher::kFunctionStop, CLauncher::kFunctionStop), CPress::kFunction, 0, CLauncher::kFunctionLive));
+	CHECK(IsChange(CPress::FunctionSelectButton(CLauncher::kFunctionMute, CLauncher::kFunctionMute), CPress::kFunction, 0, CLauncher::kFunctionLive));
+	CHECK(IsChange(CPress::FunctionSelectButton(CLauncher::kFunctionSolo, CLauncher::kFunctionSolo), CPress::kFunction, 0, CLauncher::kFunctionLive));
+}
+
+void TestLiveButtonSwitchesItsTrackLive() {
+	CHECK(IsChange(CPress::FunctionButton(CLauncher::kFunctionLive, 3, true, true, false), CPress::kLive, 3, 1));
+	CHECK(IsChange(CPress::FunctionButton(CLauncher::kFunctionLive, 3, true, true, true), CPress::kLive, 3, 0));
+	// Also on a track without clips.
+	CHECK(IsChange(CPress::FunctionButton(CLauncher::kFunctionLive, 3, false, true, false), CPress::kLive, 3, 1));
+	// Letting go does nothing.
+	CHECK(IsNoChange(CPress::FunctionButton(CLauncher::kFunctionLive, 3, true, false, true)));
+	CHECK(IsNoChange(CPress::FunctionButton(CLauncher::kFunctionLive, 8, true, true, false)));
 }
 
 void TestIntroAndOutroEditing() {
@@ -1004,6 +1022,8 @@ int main() {
 	TestFunctionButtonIsHeldDownAsMuteOrSoloButton();
 	TestFunctionButtonOfATrackWithoutClipsDoesNothing();
 	TestFunctionSelectButtonChoosesItsFunction();
+	TestFunctionSelectButtonOfTheChosenFunctionChoosesLive();
+	TestLiveButtonSwitchesItsTrackLive();
 	TestIntroAndOutroEditing();
 	TestEditingKeepsTheOtherSettingsOfTheOutput();
 	TestSwitchesKeepEachOther();

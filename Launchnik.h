@@ -3,10 +3,12 @@
 #include "Jukebox.h"
 #include "BigDisplay.h"
 #include "Launcher.h"
+#include "Live.h"
 
 // Connects the rules in CLauncher to the host: feeds it selections, clips, CV
 // modes, the setup state, the function, mute and solo presses and the
-// transport, and writes states, lights, lamps, labels and CV back.
+// transport, and writes states, lights, lamps, labels and CV back. Passes on
+// what the keyboard plays to CLive, which drives the live outputs.
 class CLaunchnik {
 	public: explicit CLaunchnik(TJBox_Float32 iSampleRate);
 
@@ -15,6 +17,9 @@ class CLaunchnik {
 	private: void LoadEverything();
 	private: void HandleChanges(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt32 iDiffCount);
 	private: void HandleChange(TJBox_Tag iTag, const TJBox_Value& iValue);
+	// A change of what the keyboard plays; false if iTag is not one.
+	private: bool HandleKeyboardChange(TJBox_Tag iTag, const TJBox_Value& iValue);
+	private: void WriteLiveOutputs();
 	// A change of a setting of a clip's, a fill-in's or a landing's CV output.
 	private: void HandleOutputSettingChange(TJBox_Tag iTag, int iValue);
 	private: CLauncher::TTransport ReadTransport() const;
@@ -26,6 +31,9 @@ class CLaunchnik {
 	private: void Write(TJBox_Tag iTag, TJBox_Int32 iValue, TJBox_Int32& ioWritten);
 
 	private: CLauncher fLauncher;
+	private: CLive fLive;
+	private: TJBox_ObjectRef fNoteStates;
+	private: TJBox_ObjectRef fLiveOutputs[CLauncher::kTrackCount][3];
 	private: TJBox_ObjectRef fCustomProps;
 	private: TJBox_ObjectRef fTransport;
 	private: TJBox_ObjectRef fCVOutputs[CLauncher::kTrackCount][CLauncher::kOutputCount];
@@ -59,8 +67,8 @@ class CLaunchnik {
 	private: TJBox_Int32 fWrittenSceneLabelFrames[CLauncher::kRowCount];
 	private: TJBox_Int32 fWrittenFunctionLights[CLauncher::kTrackCount];
 	private: TJBox_Int32 fWrittenFunctionLightFrames[CLauncher::kTrackCount];
-	private: TJBox_Int32 fWrittenFunctionSelectLightFrames[CLauncher::kFunctionCount];
-	private: TJBox_Int32 fWrittenFunctionSelectCaptionFrames[CLauncher::kFunctionCount];
+	private: TJBox_Int32 fWrittenFunctionSelectLightFrames[CLauncher::kFunctionSelectCount];
+	private: TJBox_Int32 fWrittenFunctionSelectCaptionFrames[CLauncher::kFunctionSelectCount];
 	private: TJBox_Int32 fWrittenLights[CLauncher::kTrackCount][CLauncher::kRowCount];
 	private: TJBox_Int32 fWrittenLightFrames[CLauncher::kTrackCount][CLauncher::kRowCount];
 	private: TJBox_Int32 fWrittenSceneLights[CLauncher::kRowCount];

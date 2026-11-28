@@ -72,11 +72,11 @@ The **selection** that stands for the Player's pattern selection being "off": th
 _Avoid_: Off (an **off** button is something else)
 
 **Function**:
-What the **function buttons** do at the moment: **mute**, **solo** or **stop**, chosen with the **function select buttons**. A song always opens with stop. It is not part of the **patch** and cannot be automated; it changes only what a click on a function button means, not what any track plays.
+What the **function buttons** do at the moment: **mute**, **solo**, **stop** or **live**, chosen with the **function select buttons**. A song always opens with live, in which no function select button is lit. It is not part of the **patch** and cannot be automated; it changes only what a click on a function button means, not what any track plays.
 _Avoid_: Mode (**launch mode** and **setup mode** are something else), function mode
 
 **Function button**:
-The small button at the foot of a **track**, below its eight **launch buttons**. What a click on it does, and its **light**, depend on the **function**: it is a **stop button**, a mute button or a solo button. While its track has no **clips** it is **unlit** in every function, and a click on it does nothing. It works the same in every mode.
+The small button at the foot of a **track**, below its eight **launch buttons**. What a click on it does, and its **light**, depend on the **function**: it is a **stop button**, a mute button, a solo button or a **live button**. While its track has no **clips** it is **unlit** in every function but live, and a click on it does nothing. It works the same in every mode.
 _Avoid_: Track button, stop button (when the function is not stop)
 
 **Stop button**:
@@ -87,7 +87,7 @@ _Avoid_: Off button
 A **function button** while the **function** is mute or solo: clicking it switches its track between **muted** and not muted, or between **soloed** and not soloed. A mute button is vibrant yellow, and dim yellow while its track is muted; a solo button is dim blue, and vibrant blue while its track is soloed. The presses can be automated, like those of the **fill-in button**.
 
 **Function select button**:
-One of the buttons in the row below the **function buttons** that choose the **function**: MUTE below track 2, SOLO below track 3, STOP below track 8. They work like radio buttons: the one for the current function is vibrant in its colour (yellow, blue, red), the others dim white. Each has a caption below it, white, and in the button's colour while its function is chosen. They work the same in every mode.
+One of the buttons in the row below the **function buttons** that choose the **function**: MUTE below track 2, SOLO below track 3, STOP below track 8. Clicking one chooses its function; clicking the one whose function is already chosen chooses **live** instead. The one for the current function is vibrant in its colour (yellow, blue, red), the others dim white; while the function is live, all three are dim white. Each has a caption below it, white, and in the button's colour while its function is chosen. They work the same in every mode.
 _Avoid_: Mode button, function button (that is the row above)
 
 **Muted**:
@@ -101,8 +101,34 @@ _Avoid_: Isolated
 **Solo-muted**:
 Said of a **track** that is not **soloed** while another track is. Its CV outputs in pattern mode emit 0, whether or not it is **muted**, and the others go on as before; nothing on the panel shows it apart from its dim blue solo button.
 
+**Live**:
+The **function** in which the **function buttons** are **live buttons**, and said of a **track** whose live button is on. A live track passes on what the **keyboard** plays through its **live outputs**, from the moment it becomes live: a note already held then does not sound, and the **control output** jumps to where each controller is. When a track stops being live, every note it is sounding ends at once. Several tracks, or all eight, can be live at once, and a track stays live whatever the function, whether or not it has **clips**, and whatever its **selection**, **mute** or **solo**; none of these touch its live outputs. A track becomes live or stops being live at once, not at a **switch point**. Whether a track is live is saved with the song, not with the **patch**; it can be automated and is available to a control surface, and each change is a step in the undo history. A new device has no track live.
+_Avoid_: Track selection (a **selection** is what a track has chosen to play), armed, selected, thru
+
+**Live button**:
+A **function button** while the **function** is live: clicking it switches its track between **live** and not live. It is dim cyan while its track is not live and vibrant cyan while it is, also on a track without **clips**.
+
+**Keyboard**:
+A MIDI keyboard or other controller that the user assigns to Launchnik in Reason, in addition to the control surface it is played from. Its notes, pitch bend, mod wheel, channel aftertouch, **keyboard controls** and **keyboard switches** reach every **live** track.
+_Avoid_: Controller (ambiguous), MIDI input, control surface (that is the Launchpad)
+
+**Keyboard control**, **keyboard switch**:
+One of eight knobs or faders, Control 1 to Control 8, and one of eight buttons, Switch 1 to Switch 8, that a **keyboard** can send to Launchnik through Remote, meant for control changes 71 to 74 and 89 to 92 (controls) and 75 to 78 and 93 to 96 (switches). A control goes from 0 to 127; a switch is either off or on. They are passed on through the **control output** and are neither saved nor automated.
+_Avoid_: Switch (alone; a **switch point** and **switch interval** are something else), knob, CC
+
+**Live output**:
+One of the three jacks of a **track** on the back panel, below its **CV outputs**, that pass on what the **keyboard** plays while the track is **live**: the **gate output**, the **note output** and the **control output**. They carry Poly CV only, so that one cable carries all notes held at once; an instrument that understands only monophonic gate and note CV ignores them.
+_Avoid_: Live CV out, Poly out, CV output (that is one of the six outputs A to F)
+
+**Gate output**, **note output**:
+The **live outputs** that pass on which notes the **keyboard** plays and how hard: the note output each note's number, the gate output its velocity, and 0 when it ends.
+
+**Control output**:
+The **live output** that passes on the **keyboard**'s pitch bend, mod wheel, channel aftertouch, **keyboard controls** and **keyboard switches**, pitch bend in fine steps. It speaks Launchnik's own extension of Poly CV, which Launchnik Rec'n'Run understands and other Poly CV devices do not; there is room in it for more controllers later.
+_Avoid_: Controller output, CC output, aux
+
 **Track**:
-One column of the front panel: eight **launch buttons**, one **function button** and the six **CV outputs** they drive.
+One column of the front panel: eight **launch buttons**, one **function button** and the six **CV outputs** and three **live outputs** they drive.
 _Avoid_: Column, channel, lane
 
 **Track name**:

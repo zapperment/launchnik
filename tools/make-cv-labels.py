@@ -24,13 +24,13 @@ CONTEXT.md):
   frame all are grey; in the others one set is lit, TRANSITION in yellow,
   FILL-IN in orange, LANDING in blue, INTRO in pink or OUTRO in turquoise,
   with its diagrams in colour.
-- GUI2D/Labels_Back.png holds every caption of the back panel, as large as
-  the panel: CV OUT and, left of the first track, the names of the CV modes with lines to the
-  positions of the switch.
+
+The captions of the back panel are part of its background,
+GUI2D/Launchnik_Back_Panel_1frame.png, which is drawn by hand.
 
 It also copies the CV mode switch into GUI2D.
-Front labels are set in Arial Bold like those of tools/make-label-strips.sh,
-back ones in Arial. The layout numbers must match GUI2D/device_2D.lua.
+Labels are set in Arial Bold like those of tools/make-label-strips.sh. The
+layout numbers must match GUI2D/device_2D.lua.
 
 Needs uv. Run: tools/make-cv-labels.py
 """
@@ -45,7 +45,6 @@ SOURCES = ROOT / "Image_Sources"
 STOCK = ROOT.parent.parent.parent / "RE2D_Stock_Graphics_1_1"
 
 BOLD = "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
-REGULAR = "/System/Library/Fonts/Supplemental/Arial.ttf"
 
 UNLIT = "#4d4d4d"
 YELLOW = "#fafe07"
@@ -54,7 +53,6 @@ BLUE = "#0598fe"
 PINK = "#fd3aa9"
 TURQUOISE = "#21ffc2"
 EDITING_COLOURS = (YELLOW, ORANGE, BLUE, PINK, TURQUOISE)
-BACK_TEXT = "#e0e0e0"
 
 # The launch buttons, as in tools/make-label-strips.sh.
 TRACK_PITCH = 283
@@ -97,21 +95,6 @@ DIAGRAM_SETS = [
 	("INTRO", PINK, "fill-in", 0, 2),
 	("OUTRO", TURQUOISE, "landing", 1, 2),
 ]
-
-# The back panel: the jacks of track 1 start 840 pixels from the left, 300
-# apart, the jacks of output A 965 pixels from the top, 240 apart; a jack is
-# 80 pixels wide and 90 high. The switches stand 90 pixels left of their
-# jacks.
-PANEL_SIZE = (3770, 2760)
-JACK_LEFT = 840
-JACK_TOP = 965
-JACK_PITCH = 300
-OUTPUT_PITCH = 240
-JACK_WIDTH = 80
-JACK_HEIGHT = 90
-SWITCH_LEFT = JACK_LEFT - 90
-TRACK_COUNT = 8
-OUTPUT_LETTERS = "ABCDEF"
 
 
 def font(path, size):
@@ -190,40 +173,6 @@ def make_transition_diagrams():
 	print(f"Wrote {target.relative_to(ROOT)}")
 
 
-def make_back_labels():
-	panel = Image.new("RGBA", PANEL_SIZE)
-	draw = ImageDraw.Draw(panel)
-	jack_centre = lambda track: JACK_LEFT + JACK_WIDTH // 2 + JACK_PITCH * track
-	row_centre = lambda output: JACK_TOP + JACK_HEIGHT // 2 + OUTPUT_PITCH * output
-
-	# CV OUT centred over the jacks. The track names below it, and the names
-	# of the CV outputs, are text widgets (see GUI2D/device_2D.lua).
-	heading = font(REGULAR, 68)
-	middle = (jack_centre(0) + jack_centre(TRACK_COUNT - 1)) // 2
-	draw_text(draw, (middle, JACK_TOP - 251 - heading.getbbox("C", anchor="la")[1]), "CV OUT", BACK_TEXT, heading, "ma")
-
-	# Left of the first track, the names of the CV modes, each pointing with a
-	# line to its position of the switch. The lines' image has a margin of 16
-	# pixels; its lines end 95 pixels from its left edge, at the switch, and
-	# start at different places. The names are aligned on the left, as far
-	# left as keeps each at least 8 pixels from the start of its line.
-	lines = Image.open(SOURCES / "Polarity_switch_lines.png").convert("RGBA")
-	modes = font(REGULAR, 33)
-	names = ("PATTERN", "UNIPOLAR", "BIPOLAR")
-	line_rows = [(17, 16), (62, 44), (105, 16)]
-	left = SWITCH_LEFT - 95
-	names_left = min(left + start - 8 - draw.textlength(name, font=modes) for name, (_, start) in zip(names, line_rows))
-	for output in range(len(OUTPUT_LETTERS)):
-		top = row_centre(output) - lines.height // 2
-		panel.alpha_composite(lines, (left, top))
-		for name, (row, _) in zip(names, line_rows):
-			draw_text(draw, (names_left, top + row), name, BACK_TEXT, modes, "lm")
-
-	target = GUI / "Labels_Back.png"
-	panel.save(target)
-	print(f"Wrote {target.relative_to(ROOT)}")
-
-
 def copy_graphics():
 	shutil.copy(STOCK / "Special" / "Fader_Bypass_3frames.png", GUI / "CV_Mode_Switch_3frames.png")
 	print("Copied GUI2D/CV_Mode_Switch_3frames.png")
@@ -232,5 +181,4 @@ def copy_graphics():
 if __name__ == "__main__":
 	make_output_labels()
 	make_transition_diagrams()
-	make_back_labels()
 	copy_graphics()

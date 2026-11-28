@@ -2,11 +2,11 @@
 
 Launchnik is a utility Rack Extension for Reason that launches Player patterns the way clips are launched in the session view of Ableton Live. It sends pattern-selecting CV to Combinators that wrap Player devices, and changes patterns only at regular points in the song, every four bars unless set otherwise, so that everything stays in time. Each track has six CV outputs: one or more of them select patterns, the others send unipolar or bipolar values that can glide from clip to clip, for filter sweeps or risers. What each launch button sends, and in which colour it shows, is set up on the panel itself.
 
-Version 1.0.0d35, a development build. Requires Reason 14 or later.
+Version 1.0.0d38, a development build. Requires Reason 14 or later.
 
 ## The panel
 
-The front panel has eight **tracks**, one per column. Each track has eight **launch buttons** and a **function button** underneath, which stops, mutes or solos the track depending on the **function** chosen with the **function select buttons** below: MUTE under track 2, SOLO under track 3 and STOP under track 8. A row of launch buttons is a **scene**, with its **scene button** to the right. To the left of the function buttons is the **setup button**, to the left of scene 3 the **clear button**, to the left of scene 4 the **duplicate button**, to the left of scene 6 the **fill-in button**, and above the first two tracks the **back button** and the **forward button**, with the steps of setup mode they lead to beside them. On the left of the panel, below the patch name, is the **big display**, which tells what a clip holds and what its track emits. Below it, left of the fill-in button, are the **transition diagrams**, one set each for clips, fill-ins, landings, intros and outros, in two columns: clips on their own at the top, then fill-ins and landings, then intros and outros. Above every track, launch button and scene button is its name, which you can change. The back panel has six **CV outputs**, A to F from the top, for each track, each with a switch for its **CV mode** and a name, which you can change, and the track names above them.
+The front panel has eight **tracks**, one per column. Each track has eight **launch buttons** and a **function button** underneath, which stops, mutes, solos or makes the track **live** depending on the **function** chosen with the **function select buttons** below: MUTE under track 2, SOLO under track 3 and STOP under track 8. A row of launch buttons is a **scene**, with its **scene button** to the right. To the left of the function buttons is the **setup button**, to the left of scene 3 the **clear button**, to the left of scene 4 the **duplicate button**, to the left of scene 6 the **fill-in button**, and above the first two tracks the **back button** and the **forward button**, with the steps of setup mode they lead to beside them. On the left of the panel, below the patch name, is the **big display**, which tells what a clip holds and what its track emits. Below it, left of the fill-in button, are the **transition diagrams**, one set each for clips, fill-ins, landings, intros and outros, in two columns: clips on their own at the top, then fill-ins and landings, then intros and outros. Above every track, launch button and scene button is its name, which you can change. The back panel has six **CV outputs**, A to F from the top, for each track, each with a switch for its **CV mode** and a name, which you can change, and the track names above them; below them, three **live outputs** for each track, gate, note and control.
 
 A launch button either holds a **clip** or is **empty**. A clip has one of fourteen colours and, for each of its track's six CV outputs, a pattern 1–8 or no pattern, a unipolar value, a bipolar value and a transition. A new device has only empty launch buttons.
 
@@ -20,7 +20,7 @@ In **launch mode**, the normal way of working, a button is in one of three state
 
 An empty launch button is unlit, and clicking it has the same effect as clicking the track's stop button. A track always has exactly one active button and at most one queued button. A new device starts with every track stopped.
 
-A song always opens with the function STOP, in which the function buttons are **stop buttons**. A stop button shows whether there is anything to stop, as in Ableton Live:
+A song always opens with the function **live** (see below), in which no function select button is lit. Click STOP for the function stop, in which the function buttons are **stop buttons**. A stop button shows whether there is anything to stop, as in Ableton Live:
 
 | Stop button | Meaning |
 |---|---|
@@ -47,6 +47,21 @@ In SOLO the function buttons are blue. Click one to **solo** its track: from the
 Mutes and solos end by themselves at the next switch point, so a break needs no second click on the downbeat. With the switch interval "immediate" there is no switch point, so they last until they are clicked off. They also end when the song position jumps, by a locate or a loop, and when their track has no clips left. A click on the function button of a track without clips does nothing, in every function. With the transport stopped, mutes and solos last until the song plays through the next switch point.
 
 The function buttons and the function select buttons work in launch mode and setup mode alike. A song always opens with nothing muted or soloed.
+
+## Live: playing a keyboard through Launchnik
+
+Besides the control surface, you can assign a MIDI keyboard to Launchnik in Reason. What you play on it, notes with velocity, pitch bend, mod wheel, channel aftertouch and eight controls and eight switches (see below), goes out through the **live outputs** of every **live** track: gate, note and control, below the CV outputs on the back panel. They carry Blamsoft's Poly CV, so one gate cable and one note cable carry every note you hold. Connect them to an instrument that understands Poly CV, or to Launchnik Rec'n'Run to record what you play. An instrument that understands only ordinary gate and note CV ignores them.
+
+A song opens with the function **live**, in which the function buttons are **live buttons**, dim cyan, or vibrant cyan while their track is live, and no function select button is lit, as with a Launchpad in Ableton Live. To come back to it from stop, mute or solo, click the function select button that is lit. Click a live button to make its track live, again to make it not live; this works on tracks without clips too. Any number of tracks can be live at once. Click one of the function select buttons to leave the live function: the tracks stay live.
+
+| Live button | Meaning |
+|---|---|
+| Dim cyan | The track is not live. |
+| Vibrant cyan | The track is live: what the keyboard plays goes out through its live outputs. |
+
+A track becomes live, or stops being live, at once, not at a switch point. A note you are holding when its track becomes live does not sound; the next one does, and the control output sends every controller as it is at that moment. When a track stops being live, every note it is sounding ends. Stop, mute, solo and launching clips have no effect on the live outputs. Whether a track is live is saved with the song, but not in patches; each change is a step in the undo history, and it can be automated and set from a control surface. A new device has no track live.
+
+The **control output** speaks Launchnik's own extension of Poly CV, which only Launchnik Rec'n'Run understands; do not connect it to another vendor's Poly CV input (see [0014](docs/adr/0014-the-control-output-extends-poly-cv.md)). It carries pitch bend in fine steps, mod wheel, channel aftertouch, and the Remote items `Control 1` to `Control 8` and `Switch 1` to `Switch 8`. To use the controls and switches, map your keyboard's knobs and buttons to them in its Remote map; they are meant for control changes 71–74 and 89–92 (controls) and 75–78 and 93–96 (switches).
 
 ## Scenes and the interval meter
 
@@ -291,9 +306,11 @@ Launchnik comes with two patches: "Init Patch", in which every launch button is 
 
 Each track has one automatable parameter, "Track N Selection", with nine values: Stop and Clip 1–8, the clip being the one in that row. Automated changes behave like clicks. A change that falls exactly on a switch point takes effect there, not one switch interval later. A selection that names an empty launch button counts as Stop.
 
+Whether a track is live can be automated too, as "Track N Live"; automation records the state, on or off, not the clicks (see [0013](docs/adr/0013-live-is-a-saved-state-not-a-press.md)).
+
 The fill-in button can be automated as well, as "Fill-In": it records being pressed and released, and a fill-in plays back where it was pressed. So can each track's mute and solo button, as "Track N Mute" and "Track N Solo": a recorded session plays back with the same mutes and solos, whichever function is chosen during playback (see [0005](docs/adr/0005-mute-and-solo-are-presses.md)). Every launch also records a press of "Track N Relaunch", so that relaunches play back too; a selection alone never relaunches.
 
-Right-clicking a launch button or a function button offers automation and Remote Override for its track's selection, in any mode and function; alt-clicking opens the automation lane. The fill-in button does the same for "Fill-In". A scene launch is recorded in the selection lanes of the eight tracks; there is no lane of its own for scenes (see [0004](docs/adr/0004-a-scene-press-writes-eight-selections.md)).
+Right-clicking a launch button offers automation and Remote Override for its track's selection, in any mode; a function button does so for what it changes in the current function: the selection, the mute or solo press, or whether the track is live; alt-clicking opens the automation lane. The fill-in button does the same for "Fill-In". A scene launch is recorded in the selection lanes of the eight tracks; there is no lane of its own for scenes (see [0004](docs/adr/0004-a-scene-press-writes-eight-selections.md)).
 
 Clips, fill-ins, setup mode, clear mode, duplicate mode, the function, the length of the switch interval and the names cannot be automated.
 
@@ -302,12 +319,15 @@ For control surfaces, Launchnik provides these Remote items (N is the track, M t
 | Remote item | Direction | Values |
 |---|---|---|
 | `Track N Selection` (8 items) | Input and output | 0 = stop, 1–8 = clip in that row |
-| `Track N Function Light` (8 items) | Output only | 0 = unlit, 1 = dim, 2 = vibrant, 3 = flashing, in the colour of the function |
+| `Track N Function Light` (8 items) | Output only | 0 = unlit, 1 = dim, 2 = vibrant, 3 = flashing, in the colour of the function (cyan for live) |
 | `Track N Mute` (8 items) | Input and output | 1 while the track's mute button is held down, 0 otherwise |
 | `Track N Solo` (8 items) | Input and output | 1 while the track's solo button is held down, 0 otherwise |
 | `Track N Relaunch` (8 items) | Input and output | 1 while a launch on the track is held down, 0 otherwise; a codec holds it down with every launch in launch mode, from a pad or a scene button |
 | `Show Clip` | Input and output | 1–64 while a show press of that launch button is held down, counted down track 1 first, 0 otherwise; in launch mode it makes the button's clip the shown clip of the big display without launching it |
-| `Function` | Input and output | 0 = stop, 1 = mute, 2 = solo |
+| `Function` | Input and output | 0 = stop, 1 = mute, 2 = solo, 3 = live |
+| `Track N Live` (8 items) | Input and output | 1 while the track is live, 0 otherwise; a codec writes the opposite of what it reads when a live button is pressed |
+| `Control 1` to `Control 8` | Input | 0–127, passed on through the control output of every live track; for the keyboard's Remote map |
+| `Switch 1` to `Switch 8` | Input | Off or on, passed on likewise |
 | `Track N Clip M Light` (64 items) | Output only | 0 = unlit, then three values per colour: dim, vibrant, flashing (1–3 white, 4–6 red, … 40–42 pink) |
 | `Scene M Light` (8 items) | Output only | As for a launch button; in practice 0 = unlit, 4 = dim red, 10 = dim yellow, 16 = dim green, in clip picking 3 = flashing white, 18 = flashing green, in clear mode 6 = flashing red, and in duplicate mode 39 = flashing fuchsia, 38 = vibrant fuchsia |
 | `Track N Clip M Switches` (64 items) | Input and output | 1 if the launch button holds a clip, + 2 × its colour (0–13 for white to pink), 0–27; see [0008](docs/adr/0008-settings-and-switches-are-packed.md) |
@@ -367,7 +387,7 @@ The logo's fourteen frames, one for each colour, are built from the white letter
 ./tools/make-logo-strip.sh
 ```
 
-The labels below the launch buttons in scenes 1 and 2, of the scene buttons and the other buttons, and the SETUP caption are drawn with ImageMagick; those of the CV outputs, the transition diagrams with their labels and the captions of the back panel with Pillow, through uv, which also copies the CV mode switch into `GUI2D`:
+The labels below the launch buttons in scenes 1 and 2, of the scene buttons and the other buttons, and the SETUP caption are drawn with ImageMagick; those of the CV outputs and the transition diagrams with their labels with Pillow, through uv, which also copies the CV mode switch into `GUI2D`:
 
 ```bash
 ./tools/make-label-strips.sh
@@ -377,7 +397,7 @@ The labels below the launch buttons in scenes 1 and 2, of the scene buttons and 
 ./tools/make-cv-labels.py
 ```
 
-The model label, the sticker and the power label of the back panel and the small logo of the folded back panel are copied from `Image_Sources` onto canvases RE2DRender accepts:
+The back panel is one picture, `GUI2D/Launchnik_Back_Panel_1frame.png`, with every caption and decoration drawn in. The small logo of the folded back panel is copied from `Image_Sources` onto a canvas RE2DRender accepts:
 
 ```bash
 ./tools/make-back-decals.sh
@@ -400,7 +420,7 @@ rm -rf ~/Library/Caches/"Reason Recon"/GraphicsCache
 
 ## Testing
 
-The rules for switching, lights and presses, and what the big display says, can be tested from the command line, without Reason:
+The rules for switching, lights and presses, what the big display says, and what the live outputs send, read back with Blamsoft's reference receiver, can be tested from the command line, without Reason:
 
 ```bash
 ./tests/run.sh
@@ -415,6 +435,8 @@ The panel, the CV output into a Combinator, automation and Remote can only be te
 | `Launcher.h`, `Launcher.cpp` | The rules: when a track switches, what it emits, what every button shows. Plain C++ with no dependency on the SDK. |
 | `Press.h`, `Press.cpp` | What a press of a button changes, in launch mode and in setup mode. Also free of the SDK. |
 | `Launchnik.h`, `Launchnik.cpp` | Connects the rules to the host: reads selections, clips, CV modes, the setup state and the transport, writes states, lights, lamps, labels and CV. |
+| `Live.h`, `Live.cpp` | Passes on what the keyboard plays through the live outputs of the live tracks. Free of the SDK but for its types. |
+| `PolyCV.h`, `PolyCV.cpp` | Blamsoft's reference implementation of Poly CV 1.0.1, unchanged (MIT licence). |
 | `Panel.h`, `Panel.cpp` | The click handler of the launch buttons, the scene buttons, the function buttons, the function select buttons and the buttons of setup mode and fill-ins. |
 | `BigDisplay.h`, `BigDisplay.cpp` | What the big display says: its texts, the widths of its font, and the bytes in which the realtime code tells it what to show. Also free of the SDK. |
 | `BigDisplayPanel.h`, `BigDisplayPanel.cpp` | Draws the big display. |

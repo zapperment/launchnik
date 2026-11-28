@@ -30,6 +30,10 @@ local LOGO_OFFSET = { 3385, 20 }
 -- The tape, the patch name display and the patch browse group also sit at the
 -- same place on both. The name itself is drawn by the host inside the area.
 local TAPE_OFFSET = { 1164, 42 }
+-- On the back panel: the tape, and the top of the first live output.
+local BACK_TAPE_LEFT = 1681
+local BACK_TAPE_TOP = 204
+local LIVE_JACK_TOP = 1810
 local PATCH_DISPLAY_OFFSET = { 176, 30 }
 local PATCH_NAME_OFFSET = { 196, 50 }
 local PATCH_BROWSE_OFFSET = { 837, 20 }
@@ -69,7 +73,7 @@ front = {
 	},
 	DeviceName = {
 		offset = TAPE_OFFSET,
-		{ path = "TapeHorz" },
+		{ path = "Tape_Horizontal_1frames" },
 	},
 	PatchDisplay = {
 		offset = PATCH_DISPLAY_OFFSET,
@@ -361,6 +365,14 @@ for name, track in pairs(FUNCTION_SELECT_TRACKS) do
 		{ path = FUNCTION_SELECT_CAPTIONS[name], frames = 2 },
 	}
 end
+-- An invisible strip along the foot of the front panel, standing for every
+-- track's live state and the keyboard's controls and switches, since the
+-- host wants a widget on the front panel for every Remote item (see
+-- kDisplayID_Keyboard in Panel.h).
+front.keyboard = {
+	offset = { LAUNCH_LEFT, 2745 },
+	{ size = { 240, 10 } },
+}
 
 -- The setup button looks like a function button, a lamp with a transparent
 -- display on top, centred below the fill-in button. Its caption SETUP stands
@@ -382,70 +394,59 @@ front.caption_setup = {
 	{ path = "Caption_Setup_8frames", frames = 8 },
 }
 
--- The back panel carries the model label at the top left, with the tape
--- right below it and centred under it, the sticker at the top right, and the
--- power label to the left of the power cord (see tools/make-back-decals.sh).
+-- The back panel is one picture, GUI2D/Launchnik_Back_Panel_1frame.png, with
+-- every caption, line and decoration drawn in; the widgets sit on it where its
+-- design has them (issue #33). The tape is the stock one.
 back = {
 	Bg = {
-		{ path = "Panel_Back_8U" },
-	},
-	Labels = {
-		offset = { 0, 0 },
-		{ path = "Labels_Back" },
-	},
-	ModelLabel = {
-		offset = { 260, 75 },
-		{ path = "Model_Label" },
+		{ path = "Launchnik_Back_Panel_1frame" },
 	},
 	DeviceName = {
-		offset = { 335, 455 },
-		{ path = "TapeHorz" },
-	},
-	Sticker = {
-		offset = { 2775, 75 },
-		{ path = "Sticker" },
-	},
-	PowerLabel = {
-		offset = { 2550, 2400 },
-		{ path = "Power_Label" },
-	},
-	PowerCord = {
-		offset = { 3170, 2405 },
-		{ path = "Powercord_11_1frames" },
+		offset = { BACK_TAPE_LEFT, BACK_TAPE_TOP },
+		{ path = "Tape_Horizontal_1frames" },
 	},
 }
 
 -- Six CV outputs, A to F from the top, for each track, 300 pixels apart
--- across, which leaves room for the track names, and 240 down, which leaves
--- room for the CV output names, each with the switch for its CV mode to its
--- left: the stock bypass switch, whose frames from the bottom position up
--- stand for bipolar, unipolar and pattern. Their captions are in Labels_Back
--- (see tools/make-cv-labels.py).
+-- across and 200 down, each with the switch for its CV mode to its left: the
+-- stock bypass switch, whose frames from the bottom position up stand for
+-- bipolar, unipolar and pattern. Above each its name, and above the outputs
+-- of a track the track name.
 local JACK_LEFT = 840
-local JACK_TOP = 965
+local JACK_TOP = 610
 local JACK_PITCH = 300
-local OUTPUT_PITCH = 240
+local OUTPUT_PITCH = 200
+local SWITCH_LEFT = 750
+local SWITCH_TOP = 595
+local OUTPUT_NAME_LEFT = 695
+local OUTPUT_NAME_TOP = 540
+local TRACK_NAME_LEFT = 685
+local TRACK_NAME_TOP = 410
 for track = 1, TRACK_COUNT do
-	-- Names are centred over the switches and the jacks.
-	local column_centre = JACK_LEFT + JACK_PITCH * (track - 1) - 5
+	local across = JACK_PITCH * (track - 1)
 	for output, letter in ipairs(OUTPUT_LETTERS) do
-		local left = JACK_LEFT + JACK_PITCH * (track - 1)
-		local top = JACK_TOP + OUTPUT_PITCH * (output - 1)
+		local down = OUTPUT_PITCH * (output - 1)
 		back["cv_out_track" .. track .. "_" .. letter] = {
-			offset = { left, top },
+			offset = { JACK_LEFT + across, JACK_TOP + down },
 			{ path = "SharedCVJack", frames = 3 },
 		}
 		back["cv_mode_track" .. track .. "_" .. letter] = {
-			offset = { left - 90, top + 45 - 60 },
+			offset = { SWITCH_LEFT + across, SWITCH_TOP + down },
 			{ path = "CV_Mode_Switch_3frames", frames = 3 },
 		}
-		-- The CV output's name right above its switch, like a clip name above
-		-- its launch button.
-		add_name_areas(back, "track" .. track .. "_output_" .. letter .. "_name", column_centre - NAME_WIDTH / 2, top - 70, "Name_Area")
+		add_name_areas(back, "track" .. track .. "_output_" .. letter .. "_name",
+			OUTPUT_NAME_LEFT + across, OUTPUT_NAME_TOP + down, "Name_Area")
 	end
-	-- The track name above the name of output A, as wide as the columns are
-	-- apart and as tall as on the front.
-	add_name_areas(back, "track" .. track .. "_name", column_centre - JACK_PITCH / 2, JACK_TOP - 135, "Name_Area_Back")
+	add_name_areas(back, "track" .. track .. "_name", TRACK_NAME_LEFT + across, TRACK_NAME_TOP, "Name_Area_Back")
+
+	-- The live outputs below the CV outputs, in line with them: gate, note
+	-- and control from the top.
+	for index, kind in ipairs({ "gate", "note", "control" }) do
+		back["live_" .. kind .. "_track" .. track] = {
+			offset = { JACK_LEFT + across, LIVE_JACK_TOP + OUTPUT_PITCH * (index - 1) },
+			{ path = "SharedCVJack", frames = 3 },
+		}
+	end
 end
 
 folded_front = {
@@ -462,7 +463,7 @@ folded_front = {
 	},
 	DeviceName = {
 		offset = TAPE_OFFSET,
-		{ path = "TapeHorz" },
+		{ path = "Tape_Horizontal_1frames" },
 	},
 	PatchDisplay = {
 		offset = PATCH_DISPLAY_OFFSET,
@@ -486,7 +487,7 @@ folded_back = {
 	},
 	DeviceName = {
 		offset = { 240, 42 },
-		{ path = "TapeHorz" },
+		{ path = "Tape_Horizontal_1frames" },
 	},
 	Logo = {
 		offset = { 3285, 30 },

@@ -44,10 +44,23 @@ const char* const kCVOutputPaths[CLauncher::kTrackCount][CLauncher::kOutputCount
 	{ "/cv_outputs/track8_a", "/cv_outputs/track8_b", "/cv_outputs/track8_c", "/cv_outputs/track8_d", "/cv_outputs/track8_e", "/cv_outputs/track8_f" },
 };
 
+// The live outputs of each track in motherboard_def.lua: gate, note, control.
+const char* const kLiveOutputPaths[CLauncher::kTrackCount][3] = {
+	{ "/cv_outputs/track1_live_gate", "/cv_outputs/track1_live_note", "/cv_outputs/track1_live_control" },
+	{ "/cv_outputs/track2_live_gate", "/cv_outputs/track2_live_note", "/cv_outputs/track2_live_control" },
+	{ "/cv_outputs/track3_live_gate", "/cv_outputs/track3_live_note", "/cv_outputs/track3_live_control" },
+	{ "/cv_outputs/track4_live_gate", "/cv_outputs/track4_live_note", "/cv_outputs/track4_live_control" },
+	{ "/cv_outputs/track5_live_gate", "/cv_outputs/track5_live_note", "/cv_outputs/track5_live_control" },
+	{ "/cv_outputs/track6_live_gate", "/cv_outputs/track6_live_note", "/cv_outputs/track6_live_control" },
+	{ "/cv_outputs/track7_live_gate", "/cv_outputs/track7_live_note", "/cv_outputs/track7_live_control" },
+	{ "/cv_outputs/track8_live_gate", "/cv_outputs/track8_live_note", "/cv_outputs/track8_live_control" },
+};
+
 } // namespace
 
 CLaunchnik::CLaunchnik(TJBox_Float32 iSampleRate)
 	:
+	fNoteStates(JBox_GetMotherboardObjectRef("/note_states")),
 	fCustomProps(JBox_GetMotherboardObjectRef("/custom_properties")),
 	fTransport(JBox_GetMotherboardObjectRef("/transport")),
 	fSampleRate(iSampleRate),
@@ -84,6 +97,9 @@ CLaunchnik::CLaunchnik(TJBox_Float32 iSampleRate)
 			fWrittenCVValues[track][output] = -2.0;
 			fWrittenCVModes[track][output] = kNothingWritten;
 		}
+		for (int kind = 0; kind < 3; ++kind) {
+			fLiveOutputs[track][kind] = JBox_GetMotherboardObjectRef(kLiveOutputPaths[track][kind]);
+		}
 		fWrittenFunctionLights[track] = kNothingWritten;
 		fWrittenFunctionLightFrames[track] = kNothingWritten;
 		for (int row = 0; row < CLauncher::kRowCount; ++row) {
@@ -96,7 +112,7 @@ CLaunchnik::CLaunchnik(TJBox_Float32 iSampleRate)
 		fWrittenSceneLightFrames[scene] = kNothingWritten;
 		fWrittenSceneLabelFrames[scene] = kNothingWritten;
 	}
-	for (int function = 0; function < CLauncher::kFunctionCount; ++function) {
+	for (int function = 0; function < CLauncher::kFunctionSelectCount; ++function) {
 		fWrittenFunctionSelectLightFrames[function] = kNothingWritten;
 		fWrittenFunctionSelectCaptionFrames[function] = kNothingWritten;
 	}
@@ -111,7 +127,18 @@ void CLaunchnik::RenderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UI
 	}
 	HandleChanges(iPropertyDiffs, iDiffCount);
 	fLauncher.Advance(ReadTransport());
+	fLive.Advance();
 	WriteOutputs();
+	WriteLiveOutputs();
+}
+
+void CLaunchnik::WriteLiveOutputs() {
+	// Poly CV needs a value every batch, for its handshake and its events.
+	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+		JBox_StoreMOMPropertyAsNumber(fLiveOutputs[track][0], kJBox_CVOutputValue, fLive.GetGateValue(track));
+		JBox_StoreMOMPropertyAsNumber(fLiveOutputs[track][1], kJBox_CVOutputValue, fLive.GetNoteValue(track));
+		JBox_StoreMOMPropertyAsNumber(fLiveOutputs[track][2], kJBox_CVOutputValue, fLive.GetControlValue(track));
+	}
 }
 
 void CLaunchnik::LoadEverything() {
@@ -120,6 +147,7 @@ void CLaunchnik::LoadEverything() {
 	HandleChange(kCustomPropsTag_Function, JBox_LoadMOMPropertyByTag(fCustomProps, kCustomPropsTag_Function));
 	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
 		HandleChange(SelectionTag(track), JBox_LoadMOMPropertyByTag(fCustomProps, SelectionTag(track)));
+		HandleChange(LiveTag(track), JBox_LoadMOMPropertyByTag(fCustomProps, LiveTag(track)));
 		for (int output = 0; output < CLauncher::kOutputCount; ++output) {
 			HandleChange(CVModeTag(track, output), JBox_LoadMOMPropertyByTag(fCustomProps, CVModeTag(track, output)));
 		}
@@ -144,10 +172,39 @@ void CLaunchnik::LoadEverything() {
 void CLaunchnik::HandleChanges(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UInt32 iDiffCount) {
 	for (TJBox_UInt32 i = 0; i < iDiffCount; ++i) {
 		const TJBox_PropertyDiff& diff = iPropertyDiffs[i];
-		if (diff.fObjectRef == fCustomProps) {
+		if (diff.fObjectRef == fNoteStates) {
+			// The tag is the note number, the value its velocity, 0 once it ends.
+			fLive.SetNote(static_cast<int>(diff.fPropertyTag), static_cast<int>(JBox_GetNumber(diff.fCurrentValue)));
+			continue;
+		}
+		if (diff.fObjectRef == fCustomProps && !HandleKeyboardChange(diff.fPropertyTag, diff.fCurrentValue)) {
 			HandleChange(diff.fPropertyTag, diff.fCurrentValue);
 		}
 	}
+}
+
+bool CLaunchnik::HandleKeyboardChange(TJBox_Tag iTag, const TJBox_Value& iValue) {
+	if (iTag == kCustomPropsTag_KeyboardPitchBend) {
+		fLive.SetPitchBend(JBox_GetNumber(iValue));
+		return true;
+	}
+	if (iTag == kCustomPropsTag_KeyboardModWheel) {
+		fLive.SetModWheel(JBox_GetNumber(iValue));
+		return true;
+	}
+	if (iTag == kCustomPropsTag_KeyboardAftertouch) {
+		fLive.SetAftertouch(JBox_GetNumber(iValue));
+		return true;
+	}
+	if (iTag >= KeyboardControlTag(0) && iTag <= KeyboardControlTag(CLive::kControlCount - 1)) {
+		fLive.SetControl(static_cast<int>(iTag - KeyboardControlTag(0)), static_cast<int>(JBox_GetNumber(iValue)));
+		return true;
+	}
+	if (iTag >= KeyboardSwitchTag(0) && iTag <= KeyboardSwitchTag(CLive::kSwitchCount - 1)) {
+		fLive.SetSwitch(static_cast<int>(iTag - KeyboardSwitchTag(0)), JBox_GetBoolean(iValue));
+		return true;
+	}
+	return false;
 }
 
 void CLaunchnik::HandleChange(TJBox_Tag iTag, const TJBox_Value& iValue) {
@@ -178,6 +235,12 @@ void CLaunchnik::HandleChange(TJBox_Tag iTag, const TJBox_Value& iValue) {
 	}
 	if (iTag >= SoloTag(0) && iTag <= SoloTag(CLauncher::kTrackCount - 1)) {
 		fLauncher.SetSoloPressed(static_cast<int>(iTag - SoloTag(0)), JBox_GetBoolean(iValue));
+		return;
+	}
+	if (iTag >= LiveTag(0) && iTag <= LiveTag(CLauncher::kTrackCount - 1)) {
+		const int track = static_cast<int>(iTag - LiveTag(0));
+		fLauncher.SetLive(track, JBox_GetBoolean(iValue));
+		fLive.SetLive(track, JBox_GetBoolean(iValue));
 		return;
 	}
 	if (iTag >= RelaunchTag(0) && iTag <= RelaunchTag(CLauncher::kTrackCount - 1)) {
@@ -368,7 +431,7 @@ void CLaunchnik::WriteOutputs() {
 		Write(OutputLabelsFrameTag(output), fLauncher.GetOutputLabelsFrame(output), fWrittenOutputLabelsFrames[output]);
 	}
 
-	for (int function = 0; function < CLauncher::kFunctionCount; ++function) {
+	for (int function = 0; function < CLauncher::kFunctionSelectCount; ++function) {
 		Write(FunctionSelectLightFrameTag(function), fLauncher.GetFunctionSelectLightFrame(function), fWrittenFunctionSelectLightFrames[function]);
 		Write(FunctionSelectCaptionFrameTag(function), fLauncher.GetFunctionSelectCaptionFrame(function), fWrittenFunctionSelectCaptionFrames[function]);
 	}

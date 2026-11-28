@@ -1,0 +1,342 @@
+// Command-line tests for the live outputs. Run with tests/run.sh.
+//
+// What CLive emits is read back with Blamsoft's reference receiver, the way a
+// Poly CV instrument, or Launchnik Rec'n'Run, would read it.
+
+#include "../Live.h"
+
+#include "Check.h"
+
+namespace {
+
+// Reads one track's three live outputs, as a receiver at the other end of
+// the cables would.
+class CListener {
+	public: explicit CListener(int iTrack) : fTrack(iTrack), fNotesValid(false), fControlValid(false), fEventCount(0) {
+		for (int& value : fControllers) {
+			value = -1;
+		}
+		for (int& velocity : fVelocities) {
+			velocity = 0;
+		}
+	}
+
+	// Reads one batch.
+	public: void Listen(const CLive& iLive) {
+		const float gate = iLive.GetGateValue(fTrack);
+		const float note = iLive.GetNoteValue(fTrack);
+		const float control = iLive.GetControlValue(fTrack);
+		CHECK(gate < 0.0f && gate >= -1.0f);
+		CHECK(note < 0.0f && note >= -1.0f);
+		CHECK(control < 0.0f && control >= -1.0f);
+		if (!fNotesValid) {
+			const bool gateValid = fNotes.gate_handshake(gate) == 1;
+			fNotesValid = fNotes.note_handshake(note) == 1 && gateValid;
+		}
+		else {
+			fNotes.receive_values(note, gate);
+			PolyCV_event_t event;
+			while (fNotes.pop_event(&event)) {
+				fVelocities[event.note] = event.gate;
+				++fEventCount;
+			}
+		}
+		if (!fControlValid) {
+			fControlValid = fControl.note_handshake(control) == 1;
+		}
+		else {
+			fControl.receive_note_value(control);
+			// A batch carries a controller's number and its value; an event
+			// comes only for whichever of the two has changed.
+			bool changed = false;
+			PolyCV_event_t event;
+			while (fControl.pop_event(&event)) {
+				if (event.channel == CLive::kNumberChannel) {
+					fNumber = event.note;
+				}
+				else if (event.channel == CLive::kValueChannel) {
+					fValue = event.note;
+				}
+				changed = true;
+			}
+			if (changed) {
+				fControllers[fNumber] = fValue;
+			}
+		}
+	}
+
+	public: bool IsReady() const { return fNotesValid && fControlValid; }
+	public: int GetVelocity(int iNote) const { return fVelocities[iNote]; }
+	public: int GetController(int iNumber) const { return fControllers[iNumber]; }
+	public: int GetEventCount() const { return fEventCount; }
+	public: int GetPitchBend() const {
+		return fControllers[CLive::kPitchBendMSBNumber] * 128 + fControllers[CLive::kPitchBendLSBNumber];
+	}
+
+	private: int fTrack;
+	private: PolyCV_receiver_t fNotes;
+	private: PolyCV_receiver_t fControl;
+	private: bool fNotesValid;
+	private: bool fControlValid;
+	private: int fVelocities[CLive::kNoteCount];
+	private: int fControllers[128];
+	private: int fNumber = 0;
+	private: int fValue = 0;
+	private: int fEventCount;
+};
+
+void Run(CLive& ioLive, CListener& ioListener, int iBatches) {
+	for (int i = 0; i < iBatches; ++i) {
+		ioLive.Advance();
+		ioListener.Listen(ioLive);
+	}
+}
+
+// Until the receiver has had the handshake.
+void Connect(CLive& ioLive, CListener& ioListener) {
+	for (int i = 0; i < 300 && !ioListener.IsReady(); ++i) {
+		ioLive.Advance();
+		ioListener.Listen(ioLive);
+	}
+	CHECK(ioListener.IsReady());
+}
+
+void TestNewDeviceHasNoTrackLive() {
+	CLive live;
+	for (int track = 0; track < CLive::kTrackCount; ++track) {
+		CHECK(!live.IsLive(track));
+	}
+}
+
+void TestOutputsSendTheHandshake() {
+	CLive live;
+	CListener listener(4);
+	Connect(live, listener);
+}
+
+void TestALiveTrackPassesNotesOn() {
+	CLive live;
+	CListener listener(2);
+	Connect(live, listener);
+	live.SetLive(2, true);
+	live.SetNote(60, 100);
+	Run(live, listener, 2);
+	CHECK(listener.GetVelocity(60) == 100);
+	live.SetNote(60, 0);
+	Run(live, listener, 2);
+	CHECK(listener.GetVelocity(60) == 0);
+}
+
+void TestATrackThatIsNotLivePassesNothing() {
+	CLive live;
+	CListener listener(3);
+	Connect(live, listener);
+	live.SetLive(2, true);
+	live.SetNote(60, 100);
+	Run(live, listener, 4);
+	CHECK(listener.GetVelocity(60) == 0);
+	CHECK(listener.GetEventCount() == 0);
+}
+
+void TestAChordReachesEveryLiveTrack() {
+	CLive live;
+	CListener first(0);
+	CListener last(7);
+	Connect(live, first);
+	Connect(live, last);
+	live.SetLive(0, true);
+	live.SetLive(7, true);
+	const int chord[] = { 48, 52, 55, 59, 62, 64, 67 };
+	for (int note : chord) {
+		live.SetNote(note, 90);
+	}
+	// Two notes a batch.
+	for (int i = 0; i < 4; ++i) {
+		live.Advance();
+		first.Listen(live);
+		last.Listen(live);
+	}
+	for (int note : chord) {
+		CHECK(first.GetVelocity(note) == 90);
+		CHECK(last.GetVelocity(note) == 90);
+	}
+	for (int note : chord) {
+		live.SetNote(note, 0);
+	}
+	for (int i = 0; i < 4; ++i) {
+		live.Advance();
+		first.Listen(live);
+		last.Listen(live);
+	}
+	for (int note : chord) {
+		CHECK(first.GetVelocity(note) == 0);
+		CHECK(last.GetVelocity(note) == 0);
+	}
+}
+
+void TestANoteHeldWhenATrackBecomesLiveDoesNotSound() {
+	CLive live;
+	CListener listener(1);
+	Connect(live, listener);
+	live.SetNote(60, 100);
+	live.SetLive(1, true);
+	Run(live, listener, 4);
+	CHECK(listener.GetVelocity(60) == 0);
+	// Nor does letting go of it send anything.
+	live.SetNote(60, 0);
+	Run(live, listener, 4);
+	CHECK(listener.GetEventCount() == 0);
+	// The next one does.
+	live.SetNote(62, 80);
+	Run(live, listener, 2);
+	CHECK(listener.GetVelocity(62) == 80);
+}
+
+void TestATrackNoLongerLiveEndsItsNotes() {
+	CLive live;
+	CListener listener(5);
+	Connect(live, listener);
+	live.SetLive(5, true);
+	live.SetNote(60, 100);
+	live.SetNote(64, 100);
+	Run(live, listener, 2);
+	CHECK(listener.GetVelocity(60) == 100);
+	CHECK(listener.GetVelocity(64) == 100);
+	live.SetLive(5, false);
+	Run(live, listener, 2);
+	CHECK(listener.GetVelocity(60) == 0);
+	CHECK(listener.GetVelocity(64) == 0);
+	// Letting go of the keys later sends nothing more.
+	const int events = listener.GetEventCount();
+	live.SetNote(60, 0);
+	live.SetNote(64, 0);
+	Run(live, listener, 4);
+	CHECK(listener.GetEventCount() == events);
+}
+
+void TestEveryKeyAtOnceGetsThrough() {
+	CLive live;
+	CListener listener(0);
+	Connect(live, listener);
+	live.SetLive(0, true);
+	for (int note = 0; note < CLive::kNoteCount; ++note) {
+		live.SetNote(note, 1 + note % 127);
+	}
+	Run(live, listener, CLive::kNoteCount / 2);
+	for (int note = 0; note < CLive::kNoteCount; ++note) {
+		CHECK(listener.GetVelocity(note) == 1 + note % 127);
+	}
+	live.SetLive(0, false);
+	Run(live, listener, CLive::kNoteCount / 2);
+	for (int note = 0; note < CLive::kNoteCount; ++note) {
+		CHECK(listener.GetVelocity(note) == 0);
+	}
+}
+
+void TestALiveTrackPassesControllersOn() {
+	CLive live;
+	CListener listener(6);
+	Connect(live, listener);
+	live.SetLive(6, true);
+	Run(live, listener, 30);
+	live.SetModWheel(1.0);
+	live.SetAftertouch(0.5);
+	live.SetPitchBend(0.75);
+	live.SetControl(0, 10);
+	live.SetControl(7, 127);
+	live.SetSwitch(3, true);
+	Run(live, listener, 30);
+	CHECK(listener.GetController(CLive::kModWheelNumber) == 127);
+	CHECK(listener.GetController(CLive::kAftertouchNumber) == 64);
+	CHECK(listener.GetPitchBend() == 12288);
+	CHECK(listener.GetController(71) == 10);
+	CHECK(listener.GetController(92) == 127);
+	CHECK(listener.GetController(78) == 127);
+	CHECK(listener.GetController(75) == 0);
+	live.SetSwitch(3, false);
+	Run(live, listener, 2);
+	CHECK(listener.GetController(78) == 0);
+}
+
+void TestATrackThatBecomesLiveSendsEveryController() {
+	CLive live;
+	CListener listener(4);
+	Connect(live, listener);
+	live.SetModWheel(0.5);
+	live.SetControl(2, 33);
+	live.SetLive(4, true);
+	Run(live, listener, 30);
+	CHECK(listener.GetController(CLive::kModWheelNumber) == 64);
+	CHECK(listener.GetController(73) == 33);
+	CHECK(listener.GetController(CLive::kAftertouchNumber) == 0);
+	CHECK(listener.GetPitchBend() == 8192);
+	for (int control = 0; control < CLive::kControlCount; ++control) {
+		CHECK(listener.GetController(CLive::ControlNumber(control)) >= 0);
+		CHECK(listener.GetController(CLive::SwitchNumber(control)) == 0);
+	}
+}
+
+void TestAMovingPitchBendHoldsNothingUp() {
+	CLive live;
+	CListener listener(0);
+	Connect(live, listener);
+	live.SetLive(0, true);
+	Run(live, listener, 30);
+	live.SetModWheel(1.0);
+	for (int i = 0; i < 6; ++i) {
+		live.SetPitchBend(0.5 + 0.05 * i);
+		live.Advance();
+		listener.Listen(live);
+	}
+	CHECK(listener.GetController(CLive::kModWheelNumber) == 127);
+}
+
+void TestPitchBendIsSentInFourteenBits() {
+	CLive live;
+	CListener listener(0);
+	Connect(live, listener);
+	live.SetLive(0, true);
+	Run(live, listener, 30);
+	live.SetPitchBend(0.0);
+	Run(live, listener, 4);
+	CHECK(listener.GetPitchBend() == 0);
+	live.SetPitchBend(1.0);
+	Run(live, listener, 4);
+	CHECK(listener.GetPitchBend() == 16383);
+	live.SetPitchBend(0.5 + 1.0 / 16384);
+	Run(live, listener, 4);
+	CHECK(listener.GetPitchBend() == 8193);
+}
+
+void TestControllerNumbers() {
+	CHECK(CLive::ControlNumber(0) == 71);
+	CHECK(CLive::ControlNumber(3) == 74);
+	CHECK(CLive::ControlNumber(4) == 89);
+	CHECK(CLive::ControlNumber(7) == 92);
+	CHECK(CLive::SwitchNumber(0) == 75);
+	CHECK(CLive::SwitchNumber(3) == 78);
+	CHECK(CLive::SwitchNumber(4) == 93);
+	CHECK(CLive::SwitchNumber(7) == 96);
+	CHECK(CLive::ControlNumber(8) == -1);
+	CHECK(CLive::SwitchNumber(-1) == -1);
+}
+
+} // namespace
+
+int main() {
+	TestNewDeviceHasNoTrackLive();
+	TestOutputsSendTheHandshake();
+	TestALiveTrackPassesNotesOn();
+	TestATrackThatIsNotLivePassesNothing();
+	TestAChordReachesEveryLiveTrack();
+	TestANoteHeldWhenATrackBecomesLiveDoesNotSound();
+	TestATrackNoLongerLiveEndsItsNotes();
+	TestEveryKeyAtOnceGetsThrough();
+	TestALiveTrackPassesControllersOn();
+	TestATrackThatBecomesLiveSendsEveryController();
+	TestAMovingPitchBendHoldsNothingUp();
+	TestPitchBendIsSentInFourteenBits();
+	TestControllerNumbers();
+
+	return ReportChecks("Live");
+}

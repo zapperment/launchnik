@@ -38,6 +38,10 @@ format_version = "3.0"
 --   mute button of track t, held down or not: 110 + t
 --   solo button of track t, held down or not: 120 + t
 --   relaunch press of track t, held down or not: 130 + t
+--   whether track t is live:         160 + t
+--   pitch bend, mod wheel and channel aftertouch of the keyboard: 170, 171, 172
+--   keyboard control c, from 1:      180 + c
+--   keyboard switch s, from 1:       190 + s
 --   light of the function button:   1000 + 10 * t
 --   light of a launch button:       1000 + 10 * t + r
 --   light of the scene button of row r:      1090 + r
@@ -102,8 +106,12 @@ local LIGHT_COUNT = 1 + 3 * COLOUR_COUNT
 -- each colour
 local LIGHT_FRAME_COUNT = 1 + 2 * COLOUR_COUNT
 
--- Stop, mute and solo, numbered from 0, with the names used in properties
+-- Stop, mute and solo, numbered from 0, with the names used in properties:
+-- the functions with a function select button. Live, the fourth function, is
+-- chosen by clicking the button of the function already chosen, and shown by
+-- none of them being lit.
 local FUNCTIONS = { "stop", "mute", "solo" }
+local FUNCTION_COUNT = #FUNCTIONS + 1
 
 -- Immediate, one beat, half a bar, then 1, 2, 4, 8 and 16 bars
 local LENGTH_COUNT = 8
@@ -160,14 +168,16 @@ end
 -- Reason only offers automation for properties that have a number in the MIDI
 -- CC chart. Numbers from 256 upwards enable automation without responding to
 -- any MIDI CC, so nothing a Launchpad sends can reach a selection by accident.
--- Only the selections, the fill-in button, the mute and solo buttons and the
--- relaunch presses are automatable; clips, CV modes, the setup state and the
--- function are not.
+-- Only the selections, the fill-in button, the mute and solo buttons, the
+-- relaunch presses and whether a track is live are automatable; clips, CV
+-- modes, the setup state, the function and the keyboard's controls and
+-- switches are not.
 local FIRST_SELECTION_MIDI_CC = 256
 local FILL_IN_MIDI_CC = FIRST_SELECTION_MIDI_CC + TRACK_COUNT
 local FIRST_MUTE_MIDI_CC = FILL_IN_MIDI_CC + 1
 local FIRST_SOLO_MIDI_CC = FIRST_MUTE_MIDI_CC + TRACK_COUNT
 local FIRST_RELAUNCH_MIDI_CC = FIRST_SOLO_MIDI_CC + TRACK_COUNT
+local FIRST_LIVE_MIDI_CC = FIRST_RELAUNCH_MIDI_CC + TRACK_COUNT
 local midi_cc_chart = {}
 
 -- 0 = launch mode, 1 = clip picking, 2..65 = clip editing, 66..129 = fill-in
@@ -212,18 +222,18 @@ document_properties.fill_in = jbox.boolean{
 midi_cc_chart[FILL_IN_MIDI_CC] = "/custom_properties/fill_in"
 add_remote_item("fill_in", "Fill-In")
 
--- What the function buttons do: 0 = stop, 1 = mute, 2 = solo. Written by the
+-- What the function buttons do: 0 = stop, 1 = mute, 2 = solo, 3 = live. Written by the
 -- panel and by control surfaces, which look it up to tell what a press of a
--- function button means. Not saved, so that a song opens with stop, and not
+-- function button means. Not saved, so that a song opens with live, and not
 -- automatable: automation records the mute and solo presses themselves (see
 -- docs/adr/0005).
 document_properties.selected_function = jbox.number{
 	property_tag = 74,
-	default = 0,
-	steps = #FUNCTIONS,
+	default = FUNCTION_COUNT - 1,
+	steps = FUNCTION_COUNT,
 	persistence = "none",
 	ui_name = jbox.ui_text("text_selected_function"),
-	ui_type = jbox.ui_selector{ jbox.ui_text("text_stop"), jbox.ui_text("text_mute"), jbox.ui_text("text_solo") },
+	ui_type = jbox.ui_selector{ jbox.ui_text("text_stop"), jbox.ui_text("text_mute"), jbox.ui_text("text_solo"), jbox.ui_text("text_live") },
 }
 add_remote_item("selected_function", "Function")
 
@@ -245,6 +255,37 @@ for index, name in ipairs(FUNCTIONS) do
 		ui_name = jbox.ui_text("text_function_select_" .. name),
 		ui_type = plain_number(1),
 	}
+end
+
+-- What the keyboard assigned to Launchnik plays, passed on through the live
+-- outputs of every live track (see "Keyboard" in CONTEXT.md). Notes arrive in
+-- /note_states. Pitch bend, mod wheel and channel aftertouch are the host's
+-- performance properties; the keyboard controls and switches are Remote items,
+-- which the user maps to the keyboard's control changes 71 to 78 and 89 to 96
+-- in its Remote map. None of them is saved or automatable.
+document_properties.keyboard_pitch_bend = jbox.performance_pitchbend{ property_tag = 170 }
+document_properties.keyboard_mod_wheel = jbox.performance_modwheel{ property_tag = 171 }
+document_properties.keyboard_aftertouch = jbox.performance_aftertouch{ property_tag = 172 }
+for index = 1, 8 do
+	local control = "keyboard_control" .. index
+	document_properties[control] = jbox.number{
+		property_tag = 180 + index,
+		default = 0,
+		steps = 128,
+		persistence = "none",
+		ui_name = jbox.ui_text("text_" .. control),
+		ui_type = plain_number(127),
+	}
+	add_remote_item(control, "Control " .. index)
+	local switch = "keyboard_switch" .. index
+	document_properties[switch] = jbox.boolean{
+		property_tag = 190 + index,
+		default = false,
+		persistence = "none",
+		ui_name = jbox.ui_text("text_" .. switch),
+		ui_type = jbox.ui_selector{ jbox.ui_text("text_off"), jbox.ui_text("text_on") },
+	}
+	add_remote_item(switch, "Switch " .. index)
 end
 
 -- What the fill-in button and the forward button show, for control surfaces,
@@ -570,6 +611,21 @@ for track = 1, TRACK_COUNT do
 		add_remote_item(press, "Track " .. track .. " " .. (name == "mute" and "Mute" or "Solo"))
 	end
 
+	-- Whether the track is live: it passes on what the keyboard plays through
+	-- its live outputs. A state, not a press (see docs/adr/0013): saved with
+	-- the song but not in patches, automatable, and written by the panel and
+	-- by control surfaces.
+	local live = "track" .. track .. "_live"
+	document_properties[live] = jbox.boolean{
+		property_tag = 160 + track,
+		default = false,
+		persistence = "song",
+		ui_name = jbox.ui_text("text_" .. live),
+		ui_type = jbox.ui_selector{ jbox.ui_text("text_off"), jbox.ui_text("text_on") },
+	}
+	midi_cc_chart[FIRST_LIVE_MIDI_CC + track - 1] = "/custom_properties/" .. live
+	add_remote_item(live, "Track " .. track .. " Live")
+
 	-- 1 while a launch on the track is held down: every launch in launch mode
 	-- holds it, and the realtime code relaunches the active clip when it is
 	-- the one launched, so that it lands at the next switch point. Recorded
@@ -590,6 +646,7 @@ for track = 1, TRACK_COUNT do
 	-- function: unlit (the track has no clips), dim (stopped), vibrant (a clip
 	-- is active), flashing (about to stop). In mute function vibrant, dim while
 	-- muted; in solo function dim, vibrant while soloed; unlit without clips.
+	-- In live function dim, vibrant while live, also without clips.
 	-- Computed by the realtime code.
 	local function_button = "track" .. track .. "_function"
 	rt_properties[function_button .. "_light"] = jbox.number{
@@ -754,6 +811,13 @@ for track = 1, TRACK_COUNT do
 	for _, letter in ipairs(OUTPUT_LETTERS) do
 		cv_outputs["track" .. track .. "_" .. letter] = jbox.cv_output{
 			ui_name = jbox.ui_text("text_cv_out_track" .. track .. "_" .. letter)
+		}
+	end
+	-- The live outputs: gate and note in Poly CV, control in Launchnik's own
+	-- extension of it (see docs/adr/0014).
+	for _, kind in ipairs({ "gate", "note", "control" }) do
+		cv_outputs["track" .. track .. "_live_" .. kind] = jbox.cv_output{
+			ui_name = jbox.ui_text("text_live_" .. kind .. "_out_track" .. track)
 		}
 	end
 end
