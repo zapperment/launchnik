@@ -9,7 +9,11 @@ The displays do not list the names among their values, only the setup state and 
 ## Considered options
 
 - **Two widgets per name, as before.** One for the name, one for the default, each with its own visibility function. Simple, but too slow.
-- **No widget for names at all**, with every name drawn by our own displays. Saves the most time, but the host's text field opens only from a text widget, so names would have to be edited somewhere else, such as one field for whatever has been selected.
+- **No widget for names at all**, with every name drawn by one display of our own (the names packed into a realtime string, so that the display lists few values). Saves the most time, about a second, but a custom display cannot take typed text: SDK 5 gives it taps, drags, double-taps and context menus, but no keyboard input and no way to open the host's text field, which opens only from a text widget bound to the string, and widgets cannot move. Names would have to be edited somewhere else:
+  - **one shared entry field**, a single text widget that is copied into the name chosen on the grid. Since neither the realtime code nor a display's notifications can write a saved string, only a click can copy it, so naming takes an extra click and makes two undo steps;
+  - **names chosen from a context menu** of fixed names, with no free text at all.
+
+  Both give up typing a name in place, which we keep.
 - **One widget for the clip names of both places** on the front panel, above the launch buttons and in the editing steps. Saves another 64 widgets, but the editing steps would have to show the clip name where the grid shows it.
 
 ## Consequences
