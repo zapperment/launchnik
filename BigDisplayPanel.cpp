@@ -2,6 +2,8 @@
 
 #include "BigDisplay.h"
 #include "Launcher.h"
+#include "Names.h"
+#include "NamesPanel.h"
 
 namespace {
 
@@ -12,7 +14,10 @@ const TJBox_UInt32 kParam_FirstTrackName = 2;
 const TJBox_UInt32 kParam_FirstClipName = kParam_FirstTrackName + CLauncher::kTrackCount;
 const TJBox_UInt32 kParam_State = kParam_FirstClipName + CLauncher::kButtonCount;
 const TJBox_UInt32 kParam_FirstOutputName = kParam_State + 1;
-const TJBox_UInt32 kParamCount = kParam_FirstOutputName + CLauncher::kTrackCount * CLauncher::kOutputCount;
+const TJBox_UInt32 kParam_NameField = kParam_FirstOutputName + CLauncher::kTrackCount * CLauncher::kOutputCount;
+const TJBox_UInt32 kParam_NameSelected = kParam_NameField + 1;
+const TJBox_UInt32 kParam_NameEntry = kParam_NameSelected + 1;
+const TJBox_UInt32 kParamCount = kParam_NameEntry + 1;
 
 // The layout, in pixels of the panel from the top left corner of the display,
 // as measured in the screen design. The display counts in units of five
@@ -214,6 +219,15 @@ void DrawBlock(const char* iOutputName, const CLauncher::TValueTable& iTable, TJ
 	}
 }
 
+// The name at iParam, or what the back panel's name field holds while it is
+// open for that name and not yet written.
+const TJBox_Value& NameValue(const TJBox_DisplayArgs& iArgs, TJBox_UInt32 iParam, int iName) {
+	if (IsPendingName(iArgs.fParams[kParam_NameField], iArgs.fParams[kParam_NameSelected], iName)) {
+		return iArgs.fParams[kParam_NameEntry];
+	}
+	return iArgs.fParams[iParam];
+}
+
 } // namespace
 
 void DrawBigDisplay(const TJBox_DisplayArgs& iArgs) {
@@ -230,7 +244,7 @@ void DrawBigDisplay(const TJBox_DisplayArgs& iArgs) {
 		const int track = shownButton / CLauncher::kRowCount;
 		const int row = shownButton % CLauncher::kRowCount + 1;
 		char name[kMaxNameLength + 1];
-		if (!LoadName(iArgs.fParams[kParam_FirstTrackName + track], name)) {
+		if (!LoadName(NameValue(iArgs, kParam_FirstTrackName + track, CNames::TrackNameNumber(track)), name)) {
 			CBigDisplay::DefaultTrackName(track, name);
 		}
 		DrawRowText(name, kJBox_Font_BoldLCD, kNameLeft, kTrackRowTop);
@@ -249,7 +263,8 @@ void DrawBigDisplay(const TJBox_DisplayArgs& iArgs) {
 	const CBigDisplay::TState state = LoadState(iArgs.fParams[kParam_State]);
 	for (int output = 0; output < CLauncher::kOutputCount; ++output) {
 		char name[kMaxNameLength + 1];
-		if (!LoadName(iArgs.fParams[kParam_FirstOutputName + blockTrack * CLauncher::kOutputCount + output], name)) {
+		const TJBox_UInt32 param = kParam_FirstOutputName + blockTrack * CLauncher::kOutputCount + output;
+		if (!LoadName(NameValue(iArgs, param, CNames::OutputNameNumber(blockTrack, output)), name)) {
 			CBigDisplay::DefaultOutputName(blockTrack, output, name);
 		}
 		const TJBox_Float32 blockTop = kFirstBlockTop + kBlockPitch * output;

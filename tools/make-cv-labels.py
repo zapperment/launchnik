@@ -6,16 +6,16 @@
 """Builds the labels of the CV outputs (see "Label" and "CV output" in
 CONTEXT.md):
 
-- GUI2D/Labels_Output_56frames.png holds the labels below the launch buttons
-  of one scene from 3 to 8, each of which stands for a CV output in clip
-  editing, fill-in editing, landing editing, intro editing and outro
-  editing. Every launch button has two
-  lines: on top the unipolar value on the left and the bipolar value on the
-  right, or in the last track the transitions OFF A B C D; below it the
-  pattern. The frames are: all unlit, then in yellow, orange, blue, pink and
-  turquoise each the patterns lit, the unipolar values lit with each of the five
-  transitions, and the bipolar values lit with each of the five transitions.
-  The six scenes share it.
+- GUI2D/Labels_Output_Words_27frames.png holds the words of the labels below
+  the launch buttons of scenes 3 to 8, each of which stands for a CV output
+  in clip editing, fill-in editing, landing editing, intro editing and outro
+  editing. Every launch button has two lines: on top the unipolar value on
+  the left and the bipolar value on the right, or in the last track the
+  transitions OFF A B C D; below it the pattern. The strip holds each word
+  in white, in a frame as wide as a launch button, placed within it as on the
+  panel: the unipolar values and the bipolar values of tracks 1 to 7, OFF A B
+  C D, then PATTERN 1 to 8. LabelsPanel.cpp draws them in the colour they
+  are lit in, or grey (see Labels.h and docs/adr/0016).
 - GUI2D/Transition_Diagrams_6frames.png holds the five sets of transition
   diagrams in two columns: TRANSITION alone in the first row, FILL-IN and
   LANDING in the second, INTRO and OUTRO in the third, each with its letters A to D
@@ -52,18 +52,14 @@ ORANGE = "#fe881c"
 BLUE = "#0598fe"
 PINK = "#fd3aa9"
 TURQUOISE = "#21ffc2"
-EDITING_COLOURS = (YELLOW, ORANGE, BLUE, PINK, TURQUOISE)
 
-# The launch buttons, as in tools/make-label-strips.sh.
-TRACK_PITCH = 283
+# The width of a launch button, as in tools/make-label-strips.sh.
 BUTTON_WIDTH = 205
-LAUNCH_MARGIN = 25
-LAUNCH_WIDTH = 2240
 
-# One frame of the labels of a scene: the values on top, the pattern 32
-# pixels below them.
-OUTPUT_FRAME_HEIGHT = 75
-PATTERN_LINE_TOP = 32
+# The labels of a scene: the values on top, the pattern 32 pixels below them
+# (CLabels::kPatternTop). A frame of the strip of words is high enough for
+# either.
+WORD_FRAME_HEIGHT = 45
 VALUE_SIZE = 32
 PATTERN_SIZE = 36
 
@@ -105,44 +101,37 @@ def draw_text(draw, xy, text, fill, typeface, anchor):
 	draw.text(xy, text, fill=fill, font=typeface, anchor=anchor)
 
 
-def output_frame(top_colour, bottom_colour, lit):
-	"""One frame of a scene's labels. lit is "patterns", ("unipolar", t) or
-	("bipolar", t); everything else is unlit."""
-	image = Image.new("RGBA", (LAUNCH_WIDTH, OUTPUT_FRAME_HEIGHT))
-	draw = ImageDraw.Draw(image)
+def make_output_words():
+	"""Every word of the labels of the CV outputs, white, in a frame as wide as
+	a launch button and placed within it as on the panel, for LabelsPanel.cpp
+	to draw in the colour it is lit in (see Labels.h)."""
 	values = font(BOLD, VALUE_SIZE)
 	patterns = font(BOLD, PATTERN_SIZE)
-	kind, transition = lit if isinstance(lit, tuple) else (lit, None)
+	frames = []
+
+	def frame():
+		image = Image.new("RGBA", (BUTTON_WIDTH, WORD_FRAME_HEIGHT))
+		frames.append(image)
+		return ImageDraw.Draw(image)
+
+	for text in UNIPOLAR:
+		draw_text(frame(), (0, 0), text, "white", values, "la")
+	for text in BIPOLAR:
+		draw_text(frame(), (BUTTON_WIDTH, 0), text, "white", values, "ra")
+	# OFF A B C D, centred as a whole.
+	measure = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+	space = measure.textlength(" ", font=values)
+	widths = [measure.textlength(word, font=values) for word in TRANSITIONS]
+	x = BUTTON_WIDTH // 2 - (sum(widths) + space * (len(TRANSITIONS) - 1)) / 2
+	for index, word in enumerate(TRANSITIONS):
+		draw_text(frame(), (x, 0), word, "white", values, "la")
+		x += widths[index] + space
 	for track in range(8):
-		left = LAUNCH_MARGIN + TRACK_PITCH * track
-		centre = left + BUTTON_WIDTH // 2
-		if track < 7:
-			draw_text(draw, (left, 0), UNIPOLAR[track], top_colour if kind == "unipolar" else UNLIT, values, "la")
-			draw_text(draw, (left + BUTTON_WIDTH, 0), BIPOLAR[track], top_colour if kind == "bipolar" else UNLIT, values, "ra")
-		else:
-			# OFF A B C D, centred as a whole, the chosen transition lit.
-			space = draw.textlength(" ", font=values)
-			widths = [draw.textlength(word, font=values) for word in TRANSITIONS]
-			x = centre - (sum(widths) + space * (len(TRANSITIONS) - 1)) / 2
-			for index, word in enumerate(TRANSITIONS):
-				colour = top_colour if transition == index else UNLIT
-				draw_text(draw, (x, 0), word, colour, values, "la")
-				x += widths[index] + space
-		draw_text(draw, (centre, PATTERN_LINE_TOP), f"PATTERN {track + 1}", bottom_colour if kind == "patterns" else UNLIT, patterns, "ma")
-	return image
-
-
-def make_output_labels():
-	frames = [output_frame(UNLIT, UNLIT, None)]
-	for colour in EDITING_COLOURS:
-		frames.append(output_frame(colour, colour, "patterns"))
-		for kind in ("unipolar", "bipolar"):
-			for transition in range(len(TRANSITIONS)):
-				frames.append(output_frame(colour, colour, (kind, transition)))
-	strip = Image.new("RGBA", (LAUNCH_WIDTH, OUTPUT_FRAME_HEIGHT * len(frames)))
-	for index, frame in enumerate(frames):
-		strip.paste(frame, (0, OUTPUT_FRAME_HEIGHT * index))
-	target = GUI / f"Labels_Output_{len(frames)}frames.png"
+		draw_text(frame(), (BUTTON_WIDTH // 2, 0), f"PATTERN {track + 1}", "white", patterns, "ma")
+	strip = Image.new("RGBA", (BUTTON_WIDTH, WORD_FRAME_HEIGHT * len(frames)))
+	for index, image in enumerate(frames):
+		strip.paste(image, (0, WORD_FRAME_HEIGHT * index))
+	target = GUI / f"Labels_Output_Words_{len(frames)}frames.png"
 	strip.save(target)
 	print(f"Wrote {target.relative_to(ROOT)}")
 
@@ -179,6 +168,6 @@ def copy_graphics():
 
 
 if __name__ == "__main__":
-	make_output_labels()
+	make_output_words()
 	make_transition_diagrams()
 	copy_graphics()

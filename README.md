@@ -2,7 +2,7 @@
 
 Launchnik is a utility Rack Extension for Reason that launches Player patterns the way clips are launched in the session view of Ableton Live. It sends pattern-selecting CV to Combinators that wrap Player devices, and changes patterns only at regular points in the song, every four bars unless set otherwise, so that everything stays in time. Each track has six CV outputs: one or more of them select patterns, the others send unipolar or bipolar values that can glide from clip to clip, for filter sweeps or risers. What each launch button sends, and in which colour it shows, is set up on the panel itself.
 
-Version 1.0.0d39, a development build. Requires Reason 14 or later.
+Version 1.0.0d41, a development build. Requires Reason 14 or later.
 
 ## The panel
 
@@ -103,7 +103,9 @@ Names you change on the panel change on the display at once. A name too long for
 
 Every track, launch button, scene and CV output has a name, so that you can tell at a glance what each is for: the instrument a track plays, the pattern a clip sends, the part of the song a scene belongs to, what a CV output controls. A **track name** stands above the track on the front panel and above the track's CV outputs on the back panel; a **clip name** stands above its launch button, a **scene name** above its scene button, and a **CV output name** above its CV output and switch on the back panel. A new device names them Track 1 to Track 8, Clip 1 to Clip 8 (by scene, on every track), Scene 1 to Scene 8, and CV Out 1A to CV Out 8F.
 
-Double-click a name to change it: a text field opens with the name selected. Type the new name and press Return, or press Escape to leave it as it was. Clear the field and press Return to give the name back its default, such as "Track 3". Changing a track name on one panel changes it on the other.
+To change a name, click it: it turns cyan, in a black box, and the panel's **name field** opens with the name in it. On the front panel the field is above the first row of launch buttons, to the right of the back and forward buttons; on the back panel to the right of the tape with the device name. Double-click the field, type the new name and press Return, or press Escape to leave it as it was. Clear the field and press Return to give the name back its default, such as "Track 3"; while a name has its default, the field says "Double-click to set track name" (or clip, scene or output name). Click the name again, beside the names or on any button to close the field. Changing a track name on one panel changes it on the other.
+
+On the front panel the new name is stored as soon as you press Return. On the back panel it shows at once, but is only stored with your next click, on the back panel's names or on any button: save the song after that click, or the old name is saved.
 
 If you would rather see nothing much than "Track 3" or "Clip 5", double-click the Launchnik logo: every name that still shows its default, on tracks, launch buttons, scenes and CV outputs, becomes a single underscore. Names you have typed stay as they are. It is one step in the undo history, and an underscore is a name like any other, so clearing it gives the default back.
 
@@ -444,7 +446,7 @@ The panel, the CV output into a Combinator, automation and Remote can only be te
 | `JukeBoxExports.cpp` | Entry points the host calls. |
 | `motherboard_def.lua` | Properties, Remote items, automation and CV outputs. |
 | `realtime_controller.lua` | Which property changes are passed to the realtime code. |
-| `GUI2D/` | Panel layout and the graphics it uses; `gui_functions.lua`, written by `tools/make-gui-functions.py`, decides when the names are shown. |
+| `GUI2D/` | Panel layout and the graphics it uses; `gui_functions.lua` shows and hides the name fields. |
 | `Image_Sources/` | Source graphics that are not stock images. |
 | `tools/` | Scripts that build the film strips of the buttons, of the labels and of the logo, and `GUI2D/gui_functions.lua`; `preview.sh` renders the graphics, builds for Recon and clears Recon's graphics cache in one go. |
 | `Resources/English/` | Texts shown by the host. |

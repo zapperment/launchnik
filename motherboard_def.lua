@@ -450,6 +450,31 @@ rt_properties.back_button_frame = jbox.number{
 -- system clock, wrapped round at its number of steps. Owned by the panel, so
 -- it is neither saved nor part of the undo history, and not a Remote item.
 local gui_properties = {}
+-- Which name field is open (0 none, 1 the front panel's, 2 the back
+-- panel's), which name is selected, numbered as in Names.h, and what the back
+-- panel's name field holds, which is written to the selected name on the next
+-- click on the back panel's names (see docs/adr/0015). Owned by the panel, so
+-- selecting a name and typing in the back panel's field make no step of the
+-- undo history.
+gui_properties.name_field = jbox.number{
+	property_tag = 90,
+	default = 0,
+	steps = 3,
+	ui_name = jbox.ui_text("text_name_field"),
+	ui_type = plain_number(2),
+}
+gui_properties.name_entry = jbox.string{
+	property_tag = 92,
+	default = "",
+	ui_name = jbox.ui_text("text_name_entry"),
+}
+gui_properties.name_selected = jbox.number{
+	property_tag = 91,
+	default = 0,
+	steps = 8 + 64 + 8 + 48,
+	ui_name = jbox.ui_text("text_name_selected"),
+	ui_type = plain_number(8 + 64 + 8 + 48 - 1),
+}
 gui_properties.back_pressed_at = jbox.number{
 	property_tag = 89,
 	default = 0,
@@ -533,6 +558,17 @@ add_remote_item("show", "Show Clip")
 -- output graph. A realtime string has no tag.
 rt_properties.big_display = jbox.string{
 	max_size = 6 * (21 + 117),
+}
+
+-- Goes up by one, round from 255 to 0, whenever any track, clip, scene or CV
+-- output name changes, so that the displays of the names, which read the
+-- names themselves instead of listing them, draw again (see docs/adr/0015).
+rt_properties.name_changes = jbox.number{
+	property_tag = 153,
+	default = 0,
+	steps = 256,
+	ui_name = jbox.ui_text("text_name_changes"),
+	ui_type = plain_number(255),
 }
 
 for scene = 1, ROW_COUNT do

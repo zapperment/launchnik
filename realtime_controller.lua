@@ -30,7 +30,8 @@ sample_rate_setup = {
 -- of the switch interval, of the fill-in button, of the function, of a track's
 -- selection, mute, solo and relaunch presses, whether it is live and CV modes,
 -- and of what a launch button holds, whether it comes from a click, automation
--- or a control surface; and of everything the keyboard plays.
+-- or a control surface; of every track, clip, scene and CV output name, to
+-- tell the panels which are empty; and of everything the keyboard plays.
 local OUTPUT_LETTERS = { "a", "b", "c", "d", "e", "f" }
 local notify = { "/custom_properties/setup", "/custom_properties/switch_interval", "/custom_properties/fill_in", "/custom_properties/selected_function", "/custom_properties/show" }
 for track = 1, 8 do
@@ -39,11 +40,14 @@ for track = 1, 8 do
 	table.insert(notify, "/custom_properties/track" .. track .. "_solo")
 	table.insert(notify, "/custom_properties/track" .. track .. "_relaunch")
 	table.insert(notify, "/custom_properties/track" .. track .. "_live")
+	table.insert(notify, "/custom_properties/track" .. track .. "_name")
 	for _, letter in ipairs(OUTPUT_LETTERS) do
 		table.insert(notify, "/custom_properties/track" .. track .. "_cv_mode_" .. letter)
+		table.insert(notify, "/custom_properties/track" .. track .. "_output_" .. letter .. "_name")
 	end
 	for row = 1, 8 do
 		local clip = "/custom_properties/track" .. track .. "_clip" .. row
+		table.insert(notify, clip .. "_name")
 		for _, kind in ipairs({ "", "_fill_in", "_landing", "_intro", "_outro" }) do
 			table.insert(notify, clip .. kind .. "_switches")
 			for _, letter in ipairs(OUTPUT_LETTERS) do
@@ -51,6 +55,10 @@ for track = 1, 8 do
 			end
 		end
 	end
+end
+
+for scene = 1, 8 do
+	table.insert(notify, "/custom_properties/scene" .. scene .. "_name")
 end
 
 table.insert(notify, "/note_states/*")

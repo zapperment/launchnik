@@ -85,7 +85,10 @@ CLaunchnik::CLaunchnik(TJBox_Float32 iSampleRate)
 	fWrittenShownClip(kNothingWritten),
 	fBigDisplay(JBox_MakePropertyRef(fCustomProps, "big_display")),
 	fHasWrittenBigDisplay(false),
-	fBatchesSinceBigDisplay(0)
+	fBatchesSinceBigDisplay(0),
+	fNameChanges(0),
+	fHasNameChanged(false),
+	fWrittenNameChanges(kNothingWritten)
 {
 	for (int output = 0; output < CLauncher::kOutputCount; ++output) {
 		fWrittenOutputLabelsFrames[output] = kNothingWritten;
@@ -177,7 +180,14 @@ void CLaunchnik::HandleChanges(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_
 			fLive.SetNote(static_cast<int>(diff.fPropertyTag), static_cast<int>(JBox_GetNumber(diff.fCurrentValue)));
 			continue;
 		}
-		if (diff.fObjectRef == fCustomProps && !HandleKeyboardChange(diff.fPropertyTag, diff.fCurrentValue)) {
+		if (diff.fObjectRef != fCustomProps) {
+			continue;
+		}
+		if (CNames::NameNumberOfTag(static_cast<int>(diff.fPropertyTag)) >= 0) {
+			fHasNameChanged = true;
+			continue;
+		}
+		if (!HandleKeyboardChange(diff.fPropertyTag, diff.fCurrentValue)) {
 			HandleChange(diff.fPropertyTag, diff.fCurrentValue);
 		}
 	}
@@ -387,6 +397,11 @@ void CLaunchnik::WriteBigDisplay() {
 
 void CLaunchnik::WriteOutputs() {
 	WriteBigDisplay();
+	if (fHasNameChanged) {
+		fNameChanges = (fNameChanges + 1) % 256;
+		fHasNameChanged = false;
+	}
+	Write(kCustomPropsTag_NameChanges, fNameChanges, fWrittenNameChanges);
 	Write(kCustomPropsTag_SetupLightFrame, fLauncher.GetSetupLightFrame(), fWrittenSetupLightFrame);
 	Write(kCustomPropsTag_SetupCaptionFrame, fLauncher.GetSetupCaptionFrame(), fWrittenSetupCaptionFrame);
 

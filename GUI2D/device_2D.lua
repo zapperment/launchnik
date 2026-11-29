@@ -140,24 +140,22 @@ front.click_scenes = {
 
 -- The labels sit centred below their buttons, their tops 8 pixels above the
 -- bottom of the buttons' images, right below the buttons themselves. Those of
--- the launch buttons in scenes 1 and 2 are one lamp whose film strip starts
--- 25 pixels left of the grid: all unlit, or SET/CLEAR or all in yellow,
--- orange, blue, pink or turquoise (see tools/make-label-strips.sh). Each of scenes 3
--- to 8, which stand for the CV outputs A to F, has a lamp of its own, with
--- two lines below every launch button (see tools/make-cv-labels.py). Each
--- scene button has a lamp of its own, 250 pixels wide and unlit, white or
--- green.
+-- the launch buttons are drawn word by word by displays that start 25 pixels
+-- left of the grid (see LabelsPanel.cpp and docs/adr/0016): one for scenes 1
+-- and 2, and one for each of scenes 3 to 8, which stand for the CV outputs A
+-- to F, with two lines below every launch button. Each scene button has a
+-- lamp of its own, 250 pixels wide and unlit, white or green.
 local LABEL_GAP = -8
 local SCENE_LABEL_WIDTH = 250
 front.labels_launch = {
 	offset = { LAUNCH_LEFT - 25, LAUNCH_TOP + BUTTON_HEIGHT + LABEL_GAP },
-	{ path = "Labels_Launch_11frames", frames = 11 },
+	{ size = { 2240, 280 } },
 }
 local OUTPUT_LETTERS = { "a", "b", "c", "d", "e", "f" }
 for output, letter in ipairs(OUTPUT_LETTERS) do
 	front["labels_output_" .. letter] = {
 		offset = { LAUNCH_LEFT - 25, LAUNCH_TOP + ROW_PITCH * (output + 1) + BUTTON_HEIGHT + LABEL_GAP },
-		{ path = "Labels_Output_56frames", frames = 56 },
+		{ size = { 2240, 80 } },
 	}
 end
 
@@ -180,9 +178,11 @@ for scene = 1, ROW_COUNT do
 end
 
 -- The names the user types (see "Track name", "Clip name" and "Scene name" in
--- CONTEXT.md) are drawn by the host into transparent areas as wide as a track,
--- centred over their buttons. Each name has two areas on top of each other:
--- one for the name, one for the default that stands in while it is empty.
+-- CONTEXT.md) sit in areas as wide as a track, centred over their buttons. On
+-- each panel a display that covers every name draws them, and they are typed
+-- into the name field of the panel (see NamesPanel.cpp and docs/adr/0015).
+-- The areas are no nodes of their own, only entries of name_areas, which
+-- tools/make-name-areas.lua writes to NameAreas.h.
 -- A clip name sits right above its launch button, in the space between the
 -- labels of the scene above and the button; a scene name likewise above its
 -- scene button, in a narrower area that keeps clear of the clip names of
@@ -197,9 +197,49 @@ local TRACK_NAME_HEIGHT = 60
 local NAME_INSET = math.floor((BUTTON_WIDTH - NAME_WIDTH) / 2)
 local TRACK_NAME_SHIFT = 5
 local NAME_SHIFT = 5
-local function add_name_areas(panel, name, left, top, path)
-	panel[name .. "_value"] = { offset = { left, top }, { path = path } }
-	panel[name .. "_default"] = { offset = { left, top }, { path = path } }
+-- The sizes of the name areas: a clip name or a CV output name, a track name
+-- on the front panel, a scene name, a track name on the back panel.
+local NAME_AREA_SIZES = {
+	Name_Area = { 280, 50 },
+	Name_Area_Track = { 280, 60 },
+	Name_Area_Scene = { 250, 50 },
+	Name_Area_Back = { 300, 60 },
+}
+-- Each panel's name areas by name, { left, top, width, height } in pixels of
+-- the panel, and the bounds of all of them and of the name field together.
+name_areas = {}
+local name_bounds = {}
+local function extend_name_bounds(panel, left, top, width, height)
+	local bounds = name_bounds[panel] or { left, top, left, top }
+	bounds[1] = math.min(bounds[1], left)
+	bounds[2] = math.min(bounds[2], top)
+	bounds[3] = math.max(bounds[3], left + width)
+	bounds[4] = math.max(bounds[4], top + height)
+	name_bounds[panel] = bounds
+end
+local function add_name_areas(panel, name, left, top, kind)
+	local size = NAME_AREA_SIZES[kind]
+	name_areas[panel] = name_areas[panel] or {}
+	name_areas[panel][name] = { left, top, size[1], size[2] }
+	extend_name_bounds(panel, left, top, size[1], size[2])
+end
+-- The name field of a panel: the host's text field in which the name clicked
+-- last is typed, shown only while one is selected. Its image is transparent;
+-- the display of the names draws its background.
+local function add_name_field(panel, left, top, width, height, path)
+	panel.name_field = { offset = { left, top }, { path = path } }
+	extend_name_bounds(panel, left, top, width, height)
+end
+-- The display of the names covers every name area of the panel and its name
+-- field, in multiples of five pixels, since one unit of its coordinate system
+-- is five pixels (see display_width_pixels in hdgui_2D.lua).
+local function add_names_display(panel)
+	local bounds = name_bounds[panel]
+	local left = math.floor(bounds[1] / 5) * 5
+	local top = math.floor(bounds[2] / 5) * 5
+	local right = math.ceil(bounds[3] / 5) * 5
+	local bottom = math.ceil(bounds[4] / 5) * 5
+	panel.names = { offset = { left, top }, { size = { right - left, bottom - top } } }
 end
 for track = 1, TRACK_COUNT do
 	local left = LAUNCH_LEFT + TRACK_PITCH * (track - 1) + NAME_INSET
@@ -228,6 +268,11 @@ for scene = 1, ROW_COUNT do
 	local top = LAUNCH_TOP + ROW_PITCH * (scene - 1) - NAME_HEIGHT + NAME_SHIFT
 	add_name_areas(front, "scene" .. scene .. "_name", SCENE_LEFT + (SCENE_WIDTH - SCENE_NAME_WIDTH) / 2, top, "Name_Area_Scene")
 end
+-- The front panel's name field stands to the right of the labels of the
+-- forward button, as far as the right edge of the grid, level with the
+-- middle of the back button and the forward button.
+add_name_field(front, 1935, 218, 1390, 60, "Name_Field_Front")
+add_names_display(front)
 
 -- A function button is a lamp showing one frame of a film strip laid out like
 -- the launch buttons'. One transparent display lies on top of all eight; its
@@ -448,6 +493,11 @@ for track = 1, TRACK_COUNT do
 		}
 	end
 end
+
+-- The back panel's name field stands to the right of the device name's tape,
+-- level with its middle.
+add_name_field(back, 2135, 207, 950, 60, "Name_Field_Back")
+add_names_display(back)
 
 folded_front = {
 	Bg = {

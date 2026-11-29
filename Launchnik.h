@@ -4,10 +4,12 @@
 #include "BigDisplay.h"
 #include "Launcher.h"
 #include "Live.h"
+#include "Names.h"
 
 // Connects the rules in CLauncher to the host: feeds it selections, clips, CV
 // modes, the setup state, the function, mute and solo presses and the
-// transport, and writes states, lights, lamps, labels and CV back. Passes on
+// transport, and writes states, lights, lamps, labels and CV back, and how
+// often names have changed. Passes on
 // what the keyboard plays to CLive, which drives the live outputs.
 class CLaunchnik {
 	public: explicit CLaunchnik(TJBox_Float32 iSampleRate);
@@ -63,6 +65,11 @@ class CLaunchnik {
 	private: unsigned char fWrittenBigDisplay[CBigDisplay::kStateSize];
 	private: bool fHasWrittenBigDisplay;
 	private: int fBatchesSinceBigDisplay;
+	// How often names have changed, modulo 256, and whether any has changed
+	// in this batch, for the displays of the names.
+	private: TJBox_Int32 fNameChanges;
+	private: bool fHasNameChanged;
+	private: TJBox_Int32 fWrittenNameChanges;
 	private: TJBox_Int32 fWrittenOutputLabelsFrames[CLauncher::kOutputCount];
 	private: TJBox_Int32 fWrittenSceneLabelFrames[CLauncher::kRowCount];
 	private: TJBox_Int32 fWrittenFunctionLights[CLauncher::kTrackCount];

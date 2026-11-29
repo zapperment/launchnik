@@ -31,6 +31,14 @@ const TJBox_DisplayID kDisplayID_BigDisplay = 15;
 // track's live state and the keyboard's controls and switches: the host wants
 // a widget on the front panel for every Remote item. It takes no clicks.
 const TJBox_DisplayID kDisplayID_Keyboard = 16;
+// The displays of the names on the front panel and the back panel, drawn by
+// NamesPanel.cpp, which take the clicks on the names (see docs/adr/0015).
+const TJBox_DisplayID kDisplayID_FrontNames = 17;
+const TJBox_DisplayID kDisplayID_BackNames = 18;
+// The labels below the launch buttons: all six rows of the CV outputs share
+// one id (see LabelsPanel.h).
+const TJBox_DisplayID kDisplayID_OutputLabels = 19;
+const TJBox_DisplayID kDisplayID_LaunchLabels = 20;
 
 void HandlePanelGesture(TJBox_GestureArgs& iArgs);
 
