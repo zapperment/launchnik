@@ -31,6 +31,10 @@ const TJBox_DisplayID kDisplayID_BigDisplay = 15;
 // track's live state and the keyboard's controls and switches: the host wants
 // a widget on the front panel for every Remote item. It takes no clicks.
 const TJBox_DisplayID kDisplayID_Keyboard = 16;
+// The displays of the default names on the front panel and the back panel,
+// drawn by NameDefaultsPanel.cpp, underneath the names. They take no clicks.
+const TJBox_DisplayID kDisplayID_FrontNameDefaults = 17;
+const TJBox_DisplayID kDisplayID_BackNameDefaults = 18;
 
 void HandlePanelGesture(TJBox_GestureArgs& iArgs);
 

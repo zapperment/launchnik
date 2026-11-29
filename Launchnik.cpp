@@ -85,8 +85,14 @@ CLaunchnik::CLaunchnik(TJBox_Float32 iSampleRate)
 	fWrittenShownClip(kNothingWritten),
 	fBigDisplay(JBox_MakePropertyRef(fCustomProps, "big_display")),
 	fHasWrittenBigDisplay(false),
-	fBatchesSinceBigDisplay(0)
+	fBatchesSinceBigDisplay(0),
+	fEmptyNamesRef(JBox_MakePropertyRef(fCustomProps, "empty_names")),
+	fHasWrittenEmptyNames(false),
+	fBatchesSinceEmptyNames(0)
 {
+	for (int name = 0; name < CNameDefaults::kNameCount; ++name) {
+		fEmptyNames[name] = CNameDefaults::kEmpty;
+	}
 	for (int output = 0; output < CLauncher::kOutputCount; ++output) {
 		fWrittenOutputLabelsFrames[output] = kNothingWritten;
 	}
@@ -142,6 +148,10 @@ void CLaunchnik::WriteLiveOutputs() {
 }
 
 void CLaunchnik::LoadEverything() {
+	for (int name = 0; name < CNameDefaults::kNameCount; ++name) {
+		const TJBox_Value value = JBox_LoadMOMPropertyByTag(fCustomProps, CNameDefaults::NameTag(name));
+		fEmptyNames[name] = JBox_GetStringLength(value) == 0 ? CNameDefaults::kEmpty : CNameDefaults::kSet;
+	}
 	HandleChange(kCustomPropsTag_Setup, JBox_LoadMOMPropertyByTag(fCustomProps, kCustomPropsTag_Setup));
 	HandleChange(kCustomPropsTag_Length, JBox_LoadMOMPropertyByTag(fCustomProps, kCustomPropsTag_Length));
 	HandleChange(kCustomPropsTag_Function, JBox_LoadMOMPropertyByTag(fCustomProps, kCustomPropsTag_Function));
@@ -177,7 +187,15 @@ void CLaunchnik::HandleChanges(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_
 			fLive.SetNote(static_cast<int>(diff.fPropertyTag), static_cast<int>(JBox_GetNumber(diff.fCurrentValue)));
 			continue;
 		}
-		if (diff.fObjectRef == fCustomProps && !HandleKeyboardChange(diff.fPropertyTag, diff.fCurrentValue)) {
+		if (diff.fObjectRef != fCustomProps) {
+			continue;
+		}
+		const int name = CNameDefaults::NameNumberOfTag(static_cast<int>(diff.fPropertyTag));
+		if (name >= 0) {
+			fEmptyNames[name] = JBox_GetStringLength(diff.fCurrentValue) == 0 ? CNameDefaults::kEmpty : CNameDefaults::kSet;
+			continue;
+		}
+		if (!HandleKeyboardChange(diff.fPropertyTag, diff.fCurrentValue)) {
 			HandleChange(diff.fPropertyTag, diff.fCurrentValue);
 		}
 	}
@@ -385,8 +403,26 @@ void CLaunchnik::WriteBigDisplay() {
 	JBox_SetRTStringData(fBigDisplay, CBigDisplay::kStateSize, bytes);
 }
 
+void CLaunchnik::WriteEmptyNames() {
+	const int minimumBatches = static_cast<int>(0.03 * fSampleRate / kBatchSize) + 1;
+	if (fBatchesSinceEmptyNames < minimumBatches) {
+		++fBatchesSinceEmptyNames;
+		if (fHasWrittenEmptyNames) {
+			return;
+		}
+	}
+	if (fHasWrittenEmptyNames && std::memcmp(fEmptyNames, fWrittenEmptyNames, CNameDefaults::kNameCount) == 0) {
+		return;
+	}
+	std::memcpy(fWrittenEmptyNames, fEmptyNames, CNameDefaults::kNameCount);
+	fHasWrittenEmptyNames = true;
+	fBatchesSinceEmptyNames = 0;
+	JBox_SetRTStringData(fEmptyNamesRef, CNameDefaults::kNameCount, reinterpret_cast<const TJBox_UInt8*>(fEmptyNames));
+}
+
 void CLaunchnik::WriteOutputs() {
 	WriteBigDisplay();
+	WriteEmptyNames();
 	Write(kCustomPropsTag_SetupLightFrame, fLauncher.GetSetupLightFrame(), fWrittenSetupLightFrame);
 	Write(kCustomPropsTag_SetupCaptionFrame, fLauncher.GetSetupCaptionFrame(), fWrittenSetupCaptionFrame);
 

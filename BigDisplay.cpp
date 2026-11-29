@@ -95,6 +95,10 @@ void CBigDisplay::DefaultClipName(int iRow, char oName[]) {
 	WriteNumberedName("Clip", iRow, oName);
 }
 
+void CBigDisplay::DefaultSceneName(int iScene, char oName[]) {
+	WriteNumberedName("Scene", iScene + 1, oName);
+}
+
 void CBigDisplay::DefaultOutputName(int iTrack, int iOutput, char oName[]) {
 	int length = 0;
 	Append("CV Out ", oName, length, kDefaultNameSize);

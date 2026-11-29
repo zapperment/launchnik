@@ -181,8 +181,6 @@ for track = 1, 8 do
 	texts[relaunch .. "_shortest"] = "T" .. track .. "Rl"
 
 	texts["text_track" .. track .. "_name"] = "Track " .. track .. " Name"
-	-- What the panel shows while the name is empty (see docs/adr/0007).
-	texts["text_default_track_name" .. track] = "Track " .. track
 
 	local live = "text_track" .. track .. "_live"
 	texts[live] = "Track " .. track .. " Live"
@@ -206,8 +204,6 @@ for track = 1, 8 do
 		texts[copy .. "_short"] = "T" .. track .. " " .. upper .. "Mode"
 		texts[copy .. "_shortest"] = "M" .. track .. upper
 		texts["text_track" .. track .. "_output_" .. letter .. "_name"] = "Track " .. track .. " Output " .. upper .. " Name"
-		-- What the panel shows while the name is empty.
-		texts["text_default_output_name" .. track .. "_" .. letter] = "CV Out " .. track .. upper
 	end
 
 	for row = 1, 8 do
@@ -255,10 +251,6 @@ for scene = 1, 8 do
 	texts[light .. "_shortest"] = "SL" .. scene
 	texts["text_scene" .. scene .. "_label"] = "Scene " .. scene .. " Label"
 	texts["text_scene" .. scene .. "_name"] = "Scene " .. scene .. " Name"
-	-- What the panel shows while the name is empty: a clip name's default
-	-- goes by its scene, whatever its track.
-	texts["text_default_scene_name" .. scene] = "Scene " .. scene
-	texts["text_default_clip_name" .. scene] = "Clip " .. scene
 end
 
 for number = 1, 8 do

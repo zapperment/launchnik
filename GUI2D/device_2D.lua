@@ -181,8 +181,9 @@ end
 
 -- The names the user types (see "Track name", "Clip name" and "Scene name" in
 -- CONTEXT.md) are drawn by the host into transparent areas as wide as a track,
--- centred over their buttons. Each name has two areas on top of each other:
--- one for the name, one for the default that stands in while it is empty.
+-- centred over their buttons, one area for each name. While a name is empty,
+-- its default is drawn underneath it by a display that covers every name of
+-- the panel (see NameDefaultsPanel.cpp and docs/adr/0015).
 -- A clip name sits right above its launch button, in the space between the
 -- labels of the scene above and the button; a scene name likewise above its
 -- scene button, in a narrower area that keeps clear of the clip names of
@@ -197,9 +198,35 @@ local TRACK_NAME_HEIGHT = 60
 local NAME_INSET = math.floor((BUTTON_WIDTH - NAME_WIDTH) / 2)
 local TRACK_NAME_SHIFT = 5
 local NAME_SHIFT = 5
+-- The sizes of the images of the name areas, for the bounds of each panel's
+-- display of the default names.
+local NAME_AREA_SIZES = {
+	Name_Area = { 280, 50 },
+	Name_Area_Track = { 280, 60 },
+	Name_Area_Scene = { 250, 50 },
+	Name_Area_Back = { 300, 60 },
+}
+local name_bounds = {}
 local function add_name_areas(panel, name, left, top, path)
 	panel[name .. "_value"] = { offset = { left, top }, { path = path } }
-	panel[name .. "_default"] = { offset = { left, top }, { path = path } }
+	local size = NAME_AREA_SIZES[path]
+	local bounds = name_bounds[panel] or { left, top, left, top }
+	bounds[1] = math.min(bounds[1], left)
+	bounds[2] = math.min(bounds[2], top)
+	bounds[3] = math.max(bounds[3], left + size[1])
+	bounds[4] = math.max(bounds[4], top + size[2])
+	name_bounds[panel] = bounds
+end
+-- The display of the default names covers every name area of the panel, in
+-- multiples of five pixels, since one unit of its coordinate system is five
+-- pixels (see display_width_pixels in hdgui_2D.lua).
+local function add_name_defaults(panel)
+	local bounds = name_bounds[panel]
+	local left = math.floor(bounds[1] / 5) * 5
+	local top = math.floor(bounds[2] / 5) * 5
+	local right = math.ceil(bounds[3] / 5) * 5
+	local bottom = math.ceil(bounds[4] / 5) * 5
+	panel.name_defaults = { offset = { left, top }, { size = { right - left, bottom - top } } }
 end
 for track = 1, TRACK_COUNT do
 	local left = LAUNCH_LEFT + TRACK_PITCH * (track - 1) + NAME_INSET
@@ -228,6 +255,7 @@ for scene = 1, ROW_COUNT do
 	local top = LAUNCH_TOP + ROW_PITCH * (scene - 1) - NAME_HEIGHT + NAME_SHIFT
 	add_name_areas(front, "scene" .. scene .. "_name", SCENE_LEFT + (SCENE_WIDTH - SCENE_NAME_WIDTH) / 2, top, "Name_Area_Scene")
 end
+add_name_defaults(front)
 
 -- A function button is a lamp showing one frame of a film strip laid out like
 -- the launch buttons'. One transparent display lies on top of all eight; its
@@ -448,6 +476,8 @@ for track = 1, TRACK_COUNT do
 		}
 	end
 end
+
+add_name_defaults(back)
 
 folded_front = {
 	Bg = {

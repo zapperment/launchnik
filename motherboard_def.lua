@@ -535,6 +535,12 @@ rt_properties.big_display = jbox.string{
 	max_size = 6 * (21 + 117),
 }
 
+-- Which names are empty, one character for each (see NameDefaults.h), for
+-- the displays that draw the defaults in their place (see docs/adr/0015).
+rt_properties.empty_names = jbox.string{
+	max_size = 8 + 64 + 8 + 48,
+}
+
 for scene = 1, ROW_COUNT do
 	rt_properties["scene" .. scene .. "_label_frame"] = jbox.number{
 		property_tag = 60 + scene,

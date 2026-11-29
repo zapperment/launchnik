@@ -25,6 +25,10 @@ class CBigDisplay {
 	public: static void DefaultClipName(int iRow, char oName[]);
 	// CV Out 1A to CV Out 8F, counting tracks and CV outputs from 0.
 	public: static void DefaultOutputName(int iTrack, int iOutput, char oName[]);
+	// Scene 1 to Scene 8, counting scenes from 0. The big display shows no
+	// scene names, but the display of the default names does (see
+	// NameDefaults.h).
+	public: static void DefaultSceneName(int iScene, char oName[]);
 
 	// The heading of a column of a value table, counted from 0: Clip, Fill,
 	// Lnd, Int or Out, followed in unipolar and bipolar mode by the letter of

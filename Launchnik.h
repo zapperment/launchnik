@@ -4,10 +4,12 @@
 #include "BigDisplay.h"
 #include "Launcher.h"
 #include "Live.h"
+#include "NameDefaults.h"
 
 // Connects the rules in CLauncher to the host: feeds it selections, clips, CV
 // modes, the setup state, the function, mute and solo presses and the
-// transport, and writes states, lights, lamps, labels and CV back. Passes on
+// transport, and writes states, lights, lamps, labels and CV back, and which
+// names are empty. Passes on
 // what the keyboard plays to CLive, which drives the live outputs.
 class CLaunchnik {
 	public: explicit CLaunchnik(TJBox_Float32 iSampleRate);
@@ -27,6 +29,8 @@ class CLaunchnik {
 	// Tells the big display what to show, unless it knows already; the host
 	// takes a new string only every 25 milliseconds.
 	private: void WriteBigDisplay();
+	// Tells the displays of the default names which names are empty, likewise.
+	private: void WriteEmptyNames();
 	// Stores a number unless it is what was last stored.
 	private: void Write(TJBox_Tag iTag, TJBox_Int32 iValue, TJBox_Int32& ioWritten);
 
@@ -63,6 +67,11 @@ class CLaunchnik {
 	private: unsigned char fWrittenBigDisplay[CBigDisplay::kStateSize];
 	private: bool fHasWrittenBigDisplay;
 	private: int fBatchesSinceBigDisplay;
+	private: TJBox_PropertyRef fEmptyNamesRef;
+	private: char fEmptyNames[CNameDefaults::kNameCount];
+	private: char fWrittenEmptyNames[CNameDefaults::kNameCount];
+	private: bool fHasWrittenEmptyNames;
+	private: int fBatchesSinceEmptyNames;
 	private: TJBox_Int32 fWrittenOutputLabelsFrames[CLauncher::kOutputCount];
 	private: TJBox_Int32 fWrittenSceneLabelFrames[CLauncher::kRowCount];
 	private: TJBox_Int32 fWrittenFunctionLights[CLauncher::kTrackCount];
