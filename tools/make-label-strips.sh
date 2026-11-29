@@ -3,16 +3,15 @@
 # buttons, and beside the back button and the forward button (see "Label" in
 # CONTEXT.md):
 #
-# - GUI2D/Labels_Launch_11frames.png holds the labels of the launch buttons in
-#   scenes 1 and 2, placed as on the panel: all unlit, then SET/CLEAR lit and
-#   all lit, in yellow, in orange, in blue, in pink and in turquoise. Yellow
-#   is for clip editing, orange for fill-in editing, blue for landing
-#   editing, pink for intro editing, turquoise for outro editing; 1 BAR PATT,
-#   the one-bar pattern switch of a fill-in, a landing, an intro or an outro,
-#   is lit only in the frames with all lit in orange, blue, pink and
-#   turquoise. The labels of colours stay unlit while there is nothing to set
-#   up. The labels of the CV outputs in scenes 3 to 8 are made by
-#   tools/make-cv-labels.py.
+# - GUI2D/Labels_Launch_Words_16frames.png holds the words of the labels of the
+#   launch buttons in scenes 1 and 2, white, each in a frame wider than a
+#   launch button and centred on it: SET/CLEAR, the colours of scene
+#   1, those of scene 2, then 1 BAR PATT. LabelsPanel.cpp draws them in the
+#   colour they are lit in, or grey (see Labels.h and docs/adr/0016): SET/CLEAR
+#   in every launch button's editing, the colours only while there is
+#   something to set up, 1 BAR PATT, the one-bar pattern switch of a fill-in,
+#   a landing, an intro or an outro, only in their editing. The labels of the
+#   CV outputs in scenes 3 to 8 are made by tools/make-cv-labels.py.
 # - GUI2D/Label_Scene<n>_3frames.png holds the label of scene button n:
 #   unlit, then lit in white, then lit in green.
 # - GUI2D/Label_Back_7frames.png holds the labels to the left of the back
@@ -66,16 +65,7 @@ FUCHSIA="#f225fe"
 PINK="#fd3aa9"
 TURQUOISE="#21ffc2"
 
-# Launch buttons are 205 pixels wide, 283 apart, with 250 pixels from one
-# scene to the next. The strip starts 25 pixels left of the first track and
-# level with the top of the labels of scene 1, and covers scenes 1 and 2; one
-# label is 30 pixels high.
-TRACK_PITCH=283
-ROW_PITCH=250
-BUTTON_WIDTH=205
-LAUNCH_MARGIN=25
-LAUNCH_WIDTH=2240
-LAUNCH_SIZE=${LAUNCH_WIDTH}x280
+# One label is 30 pixels high.
 SCENE_SIZE=250x30
 # The labels beside the back button and the forward button: one line every 29
 # pixels, centred on the button, which is 135 pixels high, in a strip 20
@@ -90,70 +80,20 @@ STEP_CAP_HEIGHT=20
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
-# Each label of the launch buttons: whether it is a control, which is lit in
-# every launch button's clip editing, a setting, which is lit only while the
-# launch button holds a clip, or an overlay setting, which is lit only in
-# fill-in editing of a fill-in, and so on; its track and
-# scene, both from 1; and its text, with "|" for a space.
-LAUNCH_LABELS="
-control 8 1 SET/CLEAR
-setting 1 1 WHITE
-setting 2 1 RED
-setting 3 1 ORANGE
-setting 4 1 YELLOW
-setting 5 1 LIME
-setting 6 1 GREEN
-setting 7 1 TURQUOISE
-setting 1 2 CYAN
-setting 2 2 LIGHT|BLUE
-setting 3 2 BLUE
-setting 4 2 DARK|BLUE
-setting 5 2 PURPLE
-setting 6 2 FUCHSIA
-setting 7 2 PINK
-overlay 8 2 1|BAR|PATT
-"
-
-# Draws every label of the launch buttons, the controls in one colour, the
-# settings in another and the overlay settings in a third. With north gravity
-# the x offset of a text counts from the middle of the strip.
-draw_launch_labels() {
-	control_colour=$1
-	setting_colour=$2
-	overlay_colour=$3
-	target=$4
-	set -- -size "$LAUNCH_SIZE" xc:none -font "$FONT" -pointsize "$POINTSIZE" -gravity north
-	while read -r kind track scene text; do
-		[ -n "$kind" ] || continue
-		if [ "$kind" = control ]; then
-			colour=$control_colour
-		elif [ "$kind" = overlay ]; then
-			colour=$overlay_colour
-		else
-			colour=$setting_colour
-		fi
-		x=$(( LAUNCH_MARGIN + TRACK_PITCH * (track - 1) + BUTTON_WIDTH / 2 - LAUNCH_WIDTH / 2 ))
-		y=$(( ROW_PITCH * (scene - 1) ))
-		set -- "$@" -fill "$colour" -annotate "$(printf '%+d%+d' "$x" "$y")" "$(echo "$text" | tr '|' ' ')"
-	done <<LABELS
-$LAUNCH_LABELS
-LABELS
-	magick "$@" "PNG32:$target"
-}
-
-draw_launch_labels "$UNLIT" "$UNLIT" "$UNLIT" "$WORK/launch0.png"
-draw_launch_labels "$YELLOW" "$UNLIT" "$UNLIT" "$WORK/launch1.png"
-draw_launch_labels "$YELLOW" "$YELLOW" "$UNLIT" "$WORK/launch2.png"
-draw_launch_labels "$ORANGE" "$UNLIT" "$UNLIT" "$WORK/launch3.png"
-draw_launch_labels "$ORANGE" "$ORANGE" "$ORANGE" "$WORK/launch4.png"
-draw_launch_labels "$BLUE" "$UNLIT" "$UNLIT" "$WORK/launch5.png"
-draw_launch_labels "$BLUE" "$BLUE" "$BLUE" "$WORK/launch6.png"
-draw_launch_labels "$PINK" "$UNLIT" "$UNLIT" "$WORK/launch7.png"
-draw_launch_labels "$PINK" "$PINK" "$PINK" "$WORK/launch8.png"
-draw_launch_labels "$TURQUOISE" "$UNLIT" "$UNLIT" "$WORK/launch9.png"
-draw_launch_labels "$TURQUOISE" "$TURQUOISE" "$TURQUOISE" "$WORK/launch10.png"
-magick "$WORK"/launch[0-9].png "$WORK"/launch10.png -background none -append +repage "PNG32:GUI2D/Labels_Launch_11frames.png"
-echo "Wrote GUI2D/Labels_Launch_11frames.png"
+# The words of the labels of the launch buttons, in the order of
+# CLabels::LaunchWord, with "|" for a space. A frame is 260 pixels wide, room
+# enough for TURQUOISE, and starts 28 pixels left of its button
+# (CLabels::kLaunchWordInset), so that its middle is the button's.
+LAUNCH_WORDS="SET/CLEAR WHITE RED ORANGE YELLOW LIME GREEN TURQUOISE CYAN LIGHT|BLUE BLUE DARK|BLUE PURPLE FUCHSIA PINK 1|BAR|PATT"
+LAUNCH_WORD_SIZE=260x30
+index=0
+for word in $LAUNCH_WORDS; do
+	magick -size "$LAUNCH_WORD_SIZE" xc:none -font "$FONT" -pointsize "$POINTSIZE" -fill white -gravity north \
+		-annotate +0+0 "$(echo "$word" | tr '|' ' ')" "PNG32:$WORK/word$(printf '%02d' "$index").png"
+	index=$((index + 1))
+done
+magick "$WORK"/word*.png -background none -append +repage "PNG32:GUI2D/Labels_Launch_Words_${index}frames.png"
+echo "Wrote GUI2D/Labels_Launch_Words_${index}frames.png"
 
 scene=1
 for text in "16 BARS" "8 BARS" "4 BARS" "2 BARS" "1 BAR" "1/2 BAR" "1 BEAT" "IMMEDIATE"; do

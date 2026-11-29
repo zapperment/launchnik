@@ -35,6 +35,10 @@ const TJBox_DisplayID kDisplayID_Keyboard = 16;
 // drawn by NameDefaultsPanel.cpp, underneath the names. They take no clicks.
 const TJBox_DisplayID kDisplayID_FrontNameDefaults = 17;
 const TJBox_DisplayID kDisplayID_BackNameDefaults = 18;
+// The labels below the launch buttons: all six rows of the CV outputs share
+// one id (see LabelsPanel.h).
+const TJBox_DisplayID kDisplayID_OutputLabels = 19;
+const TJBox_DisplayID kDisplayID_LaunchLabels = 20;
 
 void HandlePanelGesture(TJBox_GestureArgs& iArgs);
 

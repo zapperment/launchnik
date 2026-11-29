@@ -7,6 +7,7 @@ clang++ -std=c++17 -Wall -Wextra -o build/LauncherTest LauncherTest.cpp ../Launc
 clang++ -std=c++17 -Wall -Wextra -o build/PressTest PressTest.cpp ../Press.cpp ../Launcher.cpp
 clang++ -std=c++17 -Wall -Wextra -o build/BigDisplayTest BigDisplayTest.cpp ../BigDisplay.cpp ../Launcher.cpp
 clang++ -std=c++17 -Wall -Wextra -o build/NameDefaultsTest NameDefaultsTest.cpp ../NameDefaults.cpp ../BigDisplay.cpp ../Launcher.cpp
+clang++ -std=c++17 -Wall -Wextra -o build/LabelsTest LabelsTest.cpp ../Labels.cpp ../Launcher.cpp
 # Live.h uses Blamsoft's PolyCV.h, which needs the SDK's JukeboxTypes.h.
 clang++ -std=c++17 -Wall -Wextra -I../../../API -o build/LiveTest LiveTest.cpp ../Live.cpp ../PolyCV.cpp
 ./build/LauncherTest
@@ -15,6 +16,7 @@ clang++ -std=c++17 -Wall -Wextra -I../../../API -o build/LiveTest LiveTest.cpp .
 ./build/NameDefaultsTest
 ./build/LiveTest
 cd ..
+./tests/build/LabelsTest
 luajit tools/check-names.lua
 # NameAreas.h must be up to date with device_2D.lua, and the C++ code must
 # show the defaults exactly where gui_functions.lua shows the names.

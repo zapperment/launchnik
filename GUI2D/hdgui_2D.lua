@@ -1,5 +1,11 @@
 format_version = "2.0"
 
+-- The words of the labels below the launch buttons, drawn by LabelsPanel.cpp.
+custom_display_images = {
+	jbox.image{ path = "Labels_Launch_Words_16frames" },
+	jbox.image{ path = "Labels_Output_Words_27frames" },
+}
+
 local TRACK_COUNT = 8
 local ROW_COUNT = 8
 local OUTPUT_LETTERS = { "a", "b", "c", "d", "e", "f" }
@@ -124,15 +130,25 @@ for _, name in ipairs(FUNCTIONS) do
 	})
 end
 
-table.insert(front_widgets, jbox.sequence_meter{
-	graphics = { node = "labels_launch" },
-	value = "/custom_properties/launch_labels_frame",
-})
+-- The labels below the launch buttons, drawn by LabelsPanel.cpp from the
+-- frame number the realtime code writes for each row: one unit of their
+-- coordinate system is five pixels of the panel.
+local function labels_display(node, display_id, height, value)
+	return jbox.custom_display{
+		graphics = { node = node },
+		background = "transparent",
+		display_width_pixels = 2240 / 5,
+		display_height_pixels = height / 5,
+		display_id = display_id,
+		values = { value },
+		show_remote_box = false,
+		show_automation_rect = false,
+	}
+end
+table.insert(front_widgets, labels_display("labels_launch", 20, 280, "/custom_properties/launch_labels_frame"))
 for _, letter in ipairs(OUTPUT_LETTERS) do
-	table.insert(front_widgets, jbox.sequence_meter{
-		graphics = { node = "labels_output_" .. letter },
-		value = "/custom_properties/output_" .. letter .. "_labels_frame",
-	})
+	table.insert(front_widgets, labels_display("labels_output_" .. letter, 19, 80,
+		"/custom_properties/output_" .. letter .. "_labels_frame"))
 end
 table.insert(front_widgets, jbox.sequence_meter{
 	graphics = { node = "transition_diagrams" },

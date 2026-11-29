@@ -140,24 +140,22 @@ front.click_scenes = {
 
 -- The labels sit centred below their buttons, their tops 8 pixels above the
 -- bottom of the buttons' images, right below the buttons themselves. Those of
--- the launch buttons in scenes 1 and 2 are one lamp whose film strip starts
--- 25 pixels left of the grid: all unlit, or SET/CLEAR or all in yellow,
--- orange, blue, pink or turquoise (see tools/make-label-strips.sh). Each of scenes 3
--- to 8, which stand for the CV outputs A to F, has a lamp of its own, with
--- two lines below every launch button (see tools/make-cv-labels.py). Each
--- scene button has a lamp of its own, 250 pixels wide and unlit, white or
--- green.
+-- the launch buttons are drawn word by word by displays that start 25 pixels
+-- left of the grid (see LabelsPanel.cpp and docs/adr/0016): one for scenes 1
+-- and 2, and one for each of scenes 3 to 8, which stand for the CV outputs A
+-- to F, with two lines below every launch button. Each scene button has a
+-- lamp of its own, 250 pixels wide and unlit, white or green.
 local LABEL_GAP = -8
 local SCENE_LABEL_WIDTH = 250
 front.labels_launch = {
 	offset = { LAUNCH_LEFT - 25, LAUNCH_TOP + BUTTON_HEIGHT + LABEL_GAP },
-	{ path = "Labels_Launch_11frames", frames = 11 },
+	{ size = { 2240, 280 } },
 }
 local OUTPUT_LETTERS = { "a", "b", "c", "d", "e", "f" }
 for output, letter in ipairs(OUTPUT_LETTERS) do
 	front["labels_output_" .. letter] = {
 		offset = { LAUNCH_LEFT - 25, LAUNCH_TOP + ROW_PITCH * (output + 1) + BUTTON_HEIGHT + LABEL_GAP },
-		{ path = "Labels_Output_56frames", frames = 56 },
+		{ size = { 2240, 80 } },
 	}
 end
 

@@ -3,6 +3,7 @@
 #include "Launchnik.h" 
 #include "BigDisplayPanel.h"
 #include "NameDefaultsPanel.h"
+#include "LabelsPanel.h"
 #include "Panel.h"
 
 void* JBox_Export_CreateNativeObject(const char iOperation[], const TJBox_Value iParams[], TJBox_UInt32 iCount) {
@@ -25,9 +26,9 @@ void JBox_Export_RenderRealtime(void* privateState, const TJBox_PropertyDiff iPr
 }
 
 
-// All displays but the big display and the displays of the default names
-// are transparent and only take clicks; what lies underneath them is drawn
-// by lamps.
+// All displays but the big display, the displays of the default names and
+// those of the labels are transparent and only take clicks; what lies
+// underneath them is drawn by lamps.
 void JBox_Export_Draw(const TJBox_DisplayArgs* iArgs) {
 	if (iArgs->fDisplayInfo.fID == kDisplayID_BigDisplay) {
 		DrawBigDisplay(*iArgs);
@@ -38,13 +39,21 @@ void JBox_Export_Draw(const TJBox_DisplayArgs* iArgs) {
 	else if (iArgs->fDisplayInfo.fID == kDisplayID_BackNameDefaults) {
 		DrawBackNameDefaults(*iArgs);
 	}
+	else if (iArgs->fDisplayInfo.fID == kDisplayID_OutputLabels) {
+		DrawOutputLabels(*iArgs);
+	}
+	else if (iArgs->fDisplayInfo.fID == kDisplayID_LaunchLabels) {
+		DrawLaunchLabels(*iArgs);
+	}
 }
 
 void JBox_Export_Gesture(TJBox_GestureArgs* iArgs) {
 	// These are only for reading.
 	if (iArgs->fDisplayInfo.fID == kDisplayID_BigDisplay
 		|| iArgs->fDisplayInfo.fID == kDisplayID_FrontNameDefaults
-		|| iArgs->fDisplayInfo.fID == kDisplayID_BackNameDefaults) {
+		|| iArgs->fDisplayInfo.fID == kDisplayID_BackNameDefaults
+		|| iArgs->fDisplayInfo.fID == kDisplayID_OutputLabels
+		|| iArgs->fDisplayInfo.fID == kDisplayID_LaunchLabels) {
 		return;
 	}
 	HandlePanelGesture(*iArgs);
