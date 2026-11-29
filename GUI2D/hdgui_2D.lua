@@ -171,28 +171,38 @@ end
 -- function buttons in mute and solo function. The handler reads and
 -- writes properties that are not listed here; the setup state is listed only
 -- because a display needs at least one value.
--- The defaults of empty names are drawn by NameDefaultsPanel.cpp, underneath
--- the names and the click displays (see docs/adr/0015). Each panel has a
--- display of its own that covers all of its names. Both list only the setup
--- state and which names are empty, as the realtime code tells them, not the
--- names: for a display this large, every value it lists makes the rack window
--- take noticeably longer to open (see the ADR). As in the big display, one
--- unit of their coordinate system is five pixels of the panel;
+-- The names are drawn by NamesPanel.cpp, one display for each panel that
+-- covers all of its names and its name field, on the front panel underneath
+-- the click displays, which let clicks that are not on their buttons through
+-- to it (see docs/adr/0015). Neither lists the names: for a display this
+-- large, every value it lists makes the rack window take noticeably longer
+-- to open. They read them themselves, and list how often names have changed,
+-- which the realtime code counts, to draw again when one does, and which
+-- name is selected, to draw it in cyan and the field's background, and what
+-- the back panel's field holds, which both show in place of the selected
+-- name until it is written. As in the big display, one unit of
+-- their coordinate system is five pixels of the panel;
 -- tools/make-name-areas.lua checks the sizes.
-local name_defaults_values = { "/custom_properties/setup", "/custom_properties/empty_names" }
-local function name_defaults_display(display_id, width, height)
+local NAMES_VALUES = {
+	"/custom_properties/setup",
+	"/custom_properties/name_changes",
+	"/custom_properties/name_field",
+	"/custom_properties/name_selected",
+	"/custom_properties/name_entry",
+}
+local function names_display(display_id, width, height, values)
 	return jbox.custom_display{
-		graphics = { node = "name_defaults" },
+		graphics = { node = "names" },
 		background = "transparent",
 		display_width_pixels = width,
 		display_height_pixels = height,
 		display_id = display_id,
-		values = name_defaults_values,
+		values = values,
 		show_remote_box = false,
 		show_automation_rect = false,
 	}
 end
-table.insert(front_widgets, name_defaults_display(17, 504, 372))
+table.insert(front_widgets, names_display(17, 504, 400, NAMES_VALUES))
 
 -- The big display is drawn by BigDisplayPanel.cpp, which finds its values by
 -- their place in this list: the setup state, the shown clip, the eight track
@@ -215,6 +225,11 @@ for track = 1, 8 do
 		table.insert(big_display_values, "/custom_properties/track" .. track .. "_output_" .. letter .. "_name")
 	end
 end
+-- Which name field is open for which name, and what the back panel's holds,
+-- which stands in for the name until it is written.
+table.insert(big_display_values, "/custom_properties/name_field")
+table.insert(big_display_values, "/custom_properties/name_selected")
+table.insert(big_display_values, "/custom_properties/name_entry")
 table.insert(front_widgets, jbox.custom_display{
 	graphics = { node = "big_display_area" },
 	background = "transparent",
@@ -328,63 +343,45 @@ for index, name in ipairs(FUNCTIONS) do
 	})
 end
 
--- The names (see docs/adr/0007): each is two text widgets on top of each
--- other, bound to the same property, that open the host's text field on a
--- double click. One shows the name while it is not empty, the other the
--- default name while it is. They come after the click displays, so that
--- clicks on a name reach the name. Track names are larger than clip and scene
--- names, all in the light grey of the labels; the functions that show or hide
--- them are in gui_functions.lua.
-local NAME_COLOUR = { 208, 208, 208 }
-local TRACK_NAME_STYLE = "Arial medium small font"
-local NAME_STYLE = "Arial small font"
-
--- node is the name of the area in device_2D.lua without "_value", name the
--- property; shown names the function that shows or hides it, which reads the
--- setup state. The widget shows nothing while the name is empty, but still
--- opens the host's text field on a double click; the default underneath is
--- drawn by the display of the default names.
-local function add_name_widget(widgets, node, name, text_style, shown)
-	table.insert(widgets, jbox.value_display{
-		graphics = { node = node .. "_value" },
-		value = "/custom_properties/" .. name,
-		text_style = text_style,
-		text_color = NAME_COLOUR,
-		show_remote_box = false,
-		show_automation_rect = false,
-		visibility = shown and { values = { "/custom_properties/setup" }, func = shown } or nil,
-	})
-end
-
--- On the front panel, every name depends on the setup state: track names,
--- clip names and CV output names have functions of their own, since in the
--- editing steps only those of the launch button being edited and its track
--- are shown.
-local function add_front_name_widget(node, name, text_style)
-	add_name_widget(front_widgets, node, name, text_style, "is_" .. node .. "_shown")
-end
-
+-- The name field of the front panel (see docs/adr/0015): one text widget bound
+-- to every name, which edits the one name_selected picks, numbered as in
+-- Names.h. It opens the host's text field on a double click, and is shown
+-- while a name is selected; a click on the name selects it. There is only
+-- one such field: a second one, on the back panel, made the rack window take
+-- a second or more longer to open, even bound to other names, and so did a
+-- text widget for each name of the back panel. The back panel's name field is
+-- bound to name_entry instead, a scratch string, and NamesPanel.cpp writes
+-- it to the selected name on the next click on the back panel's names.
+-- The text of the name fields is in the cyan of the big display's text, as
+-- the selected name is (kSelectedColour in NamesPanel.cpp).
+local FIELD_COLOUR = { 0, 179, 179 }
+local ALL_NAMES = {}
 for track = 1, TRACK_COUNT do
-	local track_name = "track" .. track .. "_name"
-	add_front_name_widget(track_name, track_name, TRACK_NAME_STYLE)
+	table.insert(ALL_NAMES, "/custom_properties/track" .. track .. "_name")
+end
+for track = 1, TRACK_COUNT do
 	for row = 1, ROW_COUNT do
-		-- Above its launch button, and in the editing steps above the first
-		-- launch button of its track
-		local clip_name = "track" .. track .. "_clip" .. row .. "_name"
-		add_front_name_widget(clip_name, clip_name, NAME_STYLE)
-		add_front_name_widget(clip_name .. "_edit", clip_name, NAME_STYLE)
-	end
-	-- The same properties as on the back panel, so that a change on either
-	-- panel shows on both
-	for _, letter in ipairs(OUTPUT_LETTERS) do
-		local output_name = "track" .. track .. "_output_" .. letter .. "_name"
-		add_front_name_widget(output_name .. "_front", output_name, NAME_STYLE)
+		table.insert(ALL_NAMES, "/custom_properties/track" .. track .. "_clip" .. row .. "_name")
 	end
 end
 for scene = 1, ROW_COUNT do
-	local scene_name = "scene" .. scene .. "_name"
-	add_name_widget(front_widgets, scene_name, scene_name, NAME_STYLE, "is_name_shown_in_launch_mode")
+	table.insert(ALL_NAMES, "/custom_properties/scene" .. scene .. "_name")
 end
+for track = 1, TRACK_COUNT do
+	for _, letter in ipairs(OUTPUT_LETTERS) do
+		table.insert(ALL_NAMES, "/custom_properties/track" .. track .. "_output_" .. letter .. "_name")
+	end
+end
+table.insert(front_widgets, jbox.value_display{
+	graphics = { node = "name_field" },
+	values = ALL_NAMES,
+	value_switch = "/custom_properties/name_selected",
+	text_style = "Arial medium small font",
+	text_color = FIELD_COLOUR,
+	show_remote_box = false,
+	show_automation_rect = false,
+	visibility = { values = { "/custom_properties/name_field" }, func = "is_front_name_field_shown" },
+})
 
 front = jbox.panel{
 	graphics = { node = "Bg" },
@@ -395,7 +392,7 @@ local back_widgets = {
 	jbox.device_name{
 		graphics = { node = "DeviceName" },
 	},
-	name_defaults_display(18, 480, 236),
+	names_display(18, 480, 277, NAMES_VALUES),
 }
 
 -- Each CV output with the switch for its CV mode, a vertical fader with
@@ -421,14 +418,16 @@ for track = 1, TRACK_COUNT do
 	end
 end
 
--- The track names and the CV output names on the back panel are always shown.
-for track = 1, TRACK_COUNT do
-	add_name_widget(back_widgets, "track" .. track .. "_name", "track" .. track .. "_name", TRACK_NAME_STYLE)
-	for _, letter in ipairs(OUTPUT_LETTERS) do
-		local output_name = "track" .. track .. "_output_" .. letter .. "_name"
-		add_name_widget(back_widgets, output_name, output_name, NAME_STYLE)
-	end
-end
+-- The back panel's name field.
+table.insert(back_widgets, jbox.value_display{
+	graphics = { node = "name_field" },
+	value = "/custom_properties/name_entry",
+	text_style = "Arial medium small font",
+	text_color = FIELD_COLOUR,
+	show_remote_box = false,
+	show_automation_rect = false,
+	visibility = { values = { "/custom_properties/name_field" }, func = "is_back_name_field_shown" },
+})
 
 back = jbox.panel{
 	graphics = { node = "Bg" },

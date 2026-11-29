@@ -2,7 +2,7 @@
 #include "Jukebox.h"
 #include "Launchnik.h" 
 #include "BigDisplayPanel.h"
-#include "NameDefaultsPanel.h"
+#include "NamesPanel.h"
 #include "LabelsPanel.h"
 #include "Panel.h"
 
@@ -26,18 +26,18 @@ void JBox_Export_RenderRealtime(void* privateState, const TJBox_PropertyDiff iPr
 }
 
 
-// All displays but the big display, the displays of the default names and
-// those of the labels are transparent and only take clicks; what lies
-// underneath them is drawn by lamps.
+// All displays but the big display, the displays of the names and those of
+// the labels are transparent and only take clicks; what lies underneath them
+// is drawn by lamps.
 void JBox_Export_Draw(const TJBox_DisplayArgs* iArgs) {
 	if (iArgs->fDisplayInfo.fID == kDisplayID_BigDisplay) {
 		DrawBigDisplay(*iArgs);
 	}
-	else if (iArgs->fDisplayInfo.fID == kDisplayID_FrontNameDefaults) {
-		DrawFrontNameDefaults(*iArgs);
+	else if (iArgs->fDisplayInfo.fID == kDisplayID_FrontNames) {
+		DrawFrontNames(*iArgs);
 	}
-	else if (iArgs->fDisplayInfo.fID == kDisplayID_BackNameDefaults) {
-		DrawBackNameDefaults(*iArgs);
+	else if (iArgs->fDisplayInfo.fID == kDisplayID_BackNames) {
+		DrawBackNames(*iArgs);
 	}
 	else if (iArgs->fDisplayInfo.fID == kDisplayID_OutputLabels) {
 		DrawOutputLabels(*iArgs);
@@ -50,13 +50,23 @@ void JBox_Export_Draw(const TJBox_DisplayArgs* iArgs) {
 void JBox_Export_Gesture(TJBox_GestureArgs* iArgs) {
 	// These are only for reading.
 	if (iArgs->fDisplayInfo.fID == kDisplayID_BigDisplay
-		|| iArgs->fDisplayInfo.fID == kDisplayID_FrontNameDefaults
-		|| iArgs->fDisplayInfo.fID == kDisplayID_BackNameDefaults
 		|| iArgs->fDisplayInfo.fID == kDisplayID_OutputLabels
 		|| iArgs->fDisplayInfo.fID == kDisplayID_LaunchLabels) {
 		return;
 	}
+	if (iArgs->fDisplayInfo.fID == kDisplayID_FrontNames) {
+		HandleFrontNamesGesture(*iArgs);
+		return;
+	}
+	if (iArgs->fDisplayInfo.fID == kDisplayID_BackNames) {
+		HandleBackNamesGesture(*iArgs);
+		return;
+	}
 	HandlePanelGesture(*iArgs);
+	// A click on any button closes the name field (see docs/adr/0015).
+	if (iArgs->fCall == kJBox_OnTap && iArgs->fConsumeFlag) {
+		CloseNameField(*iArgs);
+	}
 }
 
 void JBox_Export_DisplaySetup(const TJBox_DisplayArgs* iArgs) {

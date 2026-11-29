@@ -1,9 +1,9 @@
-// Command-line tests for which default names are drawn, and where. Run with
-// tests/run.sh.
+// Command-line tests for which names are drawn, where, and what a click on
+// one does. Run with tests/run.sh.
 
 #include "../Launcher.h"
 #include "../NameAreas.h"
-#include "../NameDefaults.h"
+#include "../Names.h"
 
 #include "Check.h"
 
@@ -12,7 +12,7 @@
 
 namespace {
 
-typedef CNameDefaults N;
+typedef CNames N;
 
 bool Same(const char* iText, const char* iExpected) {
 	return std::strcmp(iText, iExpected) == 0;
@@ -73,19 +73,19 @@ void TestEveryNameHasItsAreas() {
 }
 
 void TestAreasLieInsideTheirDisplay() {
-	CHECK(static_cast<int>(kFrontNameDefaultsWidth) % 5 == 0);
-	CHECK(static_cast<int>(kFrontNameDefaultsHeight) % 5 == 0);
-	CHECK(static_cast<int>(kBackNameDefaultsWidth) % 5 == 0);
-	CHECK(static_cast<int>(kBackNameDefaultsHeight) % 5 == 0);
+	CHECK(static_cast<int>(kFrontNamesWidth) % 5 == 0);
+	CHECK(static_cast<int>(kFrontNamesHeight) % 5 == 0);
+	CHECK(static_cast<int>(kBackNamesWidth) % 5 == 0);
+	CHECK(static_cast<int>(kBackNamesHeight) % 5 == 0);
 	for (int i = 0; i < kFrontNameAreaCount; ++i) {
 		const N::TArea& area = kFrontNameAreas[i];
 		CHECK(area.fLeft >= 0 && area.fTop >= 0 && area.fRight > area.fLeft && area.fBottom > area.fTop);
-		CHECK(area.fRight <= kFrontNameDefaultsWidth && area.fBottom <= kFrontNameDefaultsHeight);
+		CHECK(area.fRight <= kFrontNamesWidth && area.fBottom <= kFrontNamesHeight);
 	}
 	for (int i = 0; i < kBackNameAreaCount; ++i) {
 		const N::TArea& area = kBackNameAreas[i];
 		CHECK(area.fLeft >= 0 && area.fTop >= 0 && area.fRight > area.fLeft && area.fBottom > area.fTop);
-		CHECK(area.fRight <= kBackNameDefaultsWidth && area.fBottom <= kBackNameDefaultsHeight);
+		CHECK(area.fRight <= kBackNamesWidth && area.fBottom <= kBackNamesHeight);
 	}
 }
 
@@ -246,44 +246,131 @@ void TestOnlyTrackNamesAreLarge() {
 	CHECK(!N::IsLarge(*Find(N::kKind_Output, N::kPlace_Back, 0, 0)));
 }
 
-const char* KindName(N::TKind iKind) {
-	switch (iKind) {
-		case N::kKind_Track: return "kKind_Track";
-		case N::kKind_Clip: return "kKind_Clip";
-		case N::kKind_Scene: return "kKind_Scene";
-		case N::kKind_Output: return "kKind_Output";
-	}
-	return "";
+void TestAnEmptyNameFieldSaysWhatToDo() {
+	CHECK(std::strcmp(N::FieldHint(N::TrackNameNumber(0)), "Double-click to set track name") == 0);
+	CHECK(std::strcmp(N::FieldHint(N::TrackNameNumber(7)), "Double-click to set track name") == 0);
+	CHECK(std::strcmp(N::FieldHint(N::ClipNameNumber(0)), "Double-click to set clip name") == 0);
+	CHECK(std::strcmp(N::FieldHint(N::ClipNameNumber(63)), "Double-click to set clip name") == 0);
+	CHECK(std::strcmp(N::FieldHint(N::SceneNameNumber(0)), "Double-click to set scene name") == 0);
+	CHECK(std::strcmp(N::FieldHint(N::SceneNameNumber(7)), "Double-click to set scene name") == 0);
+	CHECK(std::strcmp(N::FieldHint(N::OutputNameNumber(0, 0)), "Double-click to set output name") == 0);
+	CHECK(std::strcmp(N::FieldHint(N::OutputNameNumber(7, 5)), "Double-click to set output name") == 0);
 }
 
-const char* PlaceName(N::TPlace iPlace) {
-	switch (iPlace) {
-		case N::kPlace_Launch: return "kPlace_Launch";
-		case N::kPlace_Edit: return "kPlace_Edit";
-		case N::kPlace_Back: return "kPlace_Back";
-	}
-	return "";
+// The middle of an area, in pixels relative to its display.
+float MiddleX(const N::TArea& iArea) {
+	return (iArea.fLeft + iArea.fRight) / 2.0f;
 }
 
-// What IsShown says for every area in every setup state, in the form of
-// luajit tools/make-name-areas.lua --visibility, which tests/run.sh compares
-// it with.
-void PrintVisibility(const N::TArea iAreas[], int iCount) {
-	for (int i = 0; i < iCount; ++i) {
-		const N::TArea& area = iAreas[i];
-		for (int setup = 0; setup < CLauncher::kSetupCount; ++setup) {
-			std::printf("%s %s %d %d %d %d\n", KindName(area.fKind), PlaceName(area.fPlace), area.fTrack, area.fIndex,
-				setup, N::IsShown(area, setup) ? 1 : 0);
+float MiddleY(const N::TArea& iArea) {
+	return (iArea.fTop + iArea.fBottom) / 2.0f;
+}
+
+void TestTheNameFieldsLieInsideTheirDisplayAndClearOfTheNames() {
+	const N::TRect fields[] = { kFrontNameField, kBackNameField };
+	const float widths[] = { kFrontNamesWidth, kBackNamesWidth };
+	const float heights[] = { kFrontNamesHeight, kBackNamesHeight };
+	const N::TArea* areas[] = { kFrontNameAreas, kBackNameAreas };
+	const int counts[] = { kFrontNameAreaCount, kBackNameAreaCount };
+	for (int panel = 0; panel < 2; ++panel) {
+		const N::TRect& field = fields[panel];
+		CHECK(field.fLeft >= 0 && field.fTop >= 0 && field.fRight <= widths[panel] && field.fBottom <= heights[panel]);
+		// Tall enough for the host's font, which asserts in smaller fields.
+		CHECK(field.fBottom - field.fTop >= 60);
+		for (int i = 0; i < counts[panel]; ++i) {
+			const N::TArea& area = areas[panel][i];
+			CHECK(area.fRight <= field.fLeft || area.fLeft >= field.fRight || area.fBottom <= field.fTop || area.fTop >= field.fBottom);
 		}
 	}
+}
+
+void TestAClickFindsTheShownNameUnderIt() {
+	const N::TArea& clip = *Find(N::kKind_Clip, N::kPlace_Launch, 2, 4);
+	CHECK(N::AreaAt(kFrontNameAreas, kFrontNameAreaCount, CLauncher::kSetupLaunchMode, MiddleX(clip), MiddleY(clip)) == &clip);
+	CHECK(N::AreaAt(kFrontNameAreas, kFrontNameAreaCount, CLauncher::kSetupLaunchMode, clip.fLeft, clip.fTop) == &clip);
+	CHECK(N::AreaAt(kFrontNameAreas, kFrontNameAreaCount, CLauncher::kSetupLaunchMode, clip.fRight, MiddleY(clip)) != &clip);
+	// Where the editing steps show the edited clip's name, the clip names of
+	// row 1 stand in launch mode.
+	const N::TArea& edit = *Find(N::kKind_Clip, N::kPlace_Edit, 2, 4);
+	const N::TArea& rowOne = *Find(N::kKind_Clip, N::kPlace_Launch, 2, 0);
+	CHECK(N::AreaAt(kFrontNameAreas, kFrontNameAreaCount, CLauncher::kSetupLaunchMode, MiddleX(edit), MiddleY(edit)) == &rowOne);
+	const int editing = CLauncher::kSetupFirstClipEditing + CLauncher::ButtonIndex(2, 5);
+	CHECK(N::AreaAt(kFrontNameAreas, kFrontNameAreaCount, editing, MiddleX(edit), MiddleY(edit)) == &edit);
+	// A hidden name takes no click: scene names in clip picking.
+	const N::TArea& scene = *Find(N::kKind_Scene, N::kPlace_Launch, 0, 3);
+	CHECK(N::AreaAt(kFrontNameAreas, kFrontNameAreaCount, CLauncher::kSetupClipPicking, MiddleX(scene), MiddleY(scene)) == nullptr);
+	// Nothing between the names.
+	CHECK(N::AreaAt(kFrontNameAreas, kFrontNameAreaCount, CLauncher::kSetupLaunchMode, 0.0f, 0.0f) == nullptr);
+	// Every shown name can be clicked in every setup state.
+	for (int setup = 0; setup < CLauncher::kSetupCount; ++setup) {
+		for (int i = 0; i < kFrontNameAreaCount; ++i) {
+			const N::TArea& area = kFrontNameAreas[i];
+			if (N::IsShown(area, setup)) {
+				CHECK(N::AreaAt(kFrontNameAreas, kFrontNameAreaCount, setup, MiddleX(area), MiddleY(area)) == &area);
+			}
+		}
+	}
+}
+
+void TestAClickOnANameOpensTheField() {
+	const N::TArea& track = *Find(N::kKind_Track, N::kPlace_Launch, 3, 0);
+	const N::TSelection closed = { N::kField_None, 0 };
+	const N::TSelection opened = N::Click(closed, N::kField_Front, &track);
+	CHECK(opened.fField == N::kField_Front);
+	CHECK(opened.fName == N::TrackNameNumber(3));
+	CHECK(N::IsSelected(opened, N::kField_Front, track));
+	// Another name moves the field to it.
+	const N::TArea& output = *Find(N::kKind_Output, N::kPlace_Edit, 5, 2);
+	const N::TSelection moved = N::Click(opened, N::kField_Front, &output);
+	CHECK(moved.fField == N::kField_Front);
+	CHECK(moved.fName == N::OutputNameNumber(5, 2));
+	CHECK(!N::IsSelected(moved, N::kField_Front, track));
+	// The same name again closes it.
+	const N::TSelection again = N::Click(moved, N::kField_Front, &output);
+	CHECK(again.fField == N::kField_None);
+	CHECK(!N::IsSelected(again, N::kField_Front, output));
+	// Then it opens once more.
+	CHECK(N::Click(again, N::kField_Front, &output).fField == N::kField_Front);
+	// The same name in another place is selected there too.
+	const N::TSelection clip = N::Click(closed, N::kField_Front, Find(N::kKind_Clip, N::kPlace_Launch, 4, 6));
+	CHECK(N::IsSelected(clip, N::kField_Front, *Find(N::kKind_Clip, N::kPlace_Edit, 4, 6)));
+	CHECK(clip.fName == N::ClipNameNumber(CLauncher::ButtonIndex(4, 7)));
+}
+
+void TestEachPanelHasItsOwnField() {
+	const N::TArea& backTrack = *Find(N::kKind_Track, N::kPlace_Back, 2, 0);
+	const N::TArea& frontTrack = *Find(N::kKind_Track, N::kPlace_Launch, 2, 0);
+	const N::TSelection closed = { N::kField_None, 0 };
+	const N::TSelection back = N::Click(closed, N::kField_Back, &backTrack);
+	CHECK(back.fField == N::kField_Back);
+	CHECK(back.fName == N::TrackNameNumber(2));
+	CHECK(N::IsSelected(back, N::kField_Back, backTrack));
+	// The same name is not drawn as selected on the other panel.
+	CHECK(!N::IsSelected(back, N::kField_Front, frontTrack));
+	// Clicking it on the front panel opens the front panel's field.
+	const N::TSelection front = N::Click(back, N::kField_Front, &frontTrack);
+	CHECK(front.fField == N::kField_Front);
+	CHECK(N::IsSelected(front, N::kField_Front, frontTrack));
+	CHECK(!N::IsSelected(front, N::kField_Back, backTrack));
+	// And on the back panel again, the back panel's.
+	CHECK(N::Click(front, N::kField_Back, &backTrack).fField == N::kField_Back);
+}
+
+void TestAClickBesideTheNamesClosesTheField() {
+	const N::TSelection open = { N::kField_Front, 12 };
+	const N::TSelection closed = N::Click(open, N::kField_Front, nullptr);
+	CHECK(closed.fField == N::kField_None);
+	CHECK(closed.fName == 12);
+	CHECK(N::Click(closed, N::kField_Front, nullptr).fField == N::kField_None);
 }
 
 } // namespace
 
 int main(int argc, char* argv[]) {
-	if (argc > 1 && std::strcmp(argv[1], "--visibility") == 0) {
-		PrintVisibility(kFrontNameAreas, kFrontNameAreaCount);
-		PrintVisibility(kBackNameAreas, kBackNameAreaCount);
+	if (argc > 1 && std::strcmp(argv[1], "--field-tags") == 0) {
+		for (int name = 0; name < N::kNameCount; ++name) {
+			std::printf("front %d %d\n", name, N::NameTag(name));
+		}
 		return 0;
 	}
 	if (argc > 1 && std::strcmp(argv[1], "--name-tags") == 0) {
@@ -304,6 +391,12 @@ int main(int argc, char* argv[]) {
 	TestShownAreasNeverOverlap();
 	TestDefaultNamesAreThoseOfTheTexts();
 	TestOnlyTrackNamesAreLarge();
+	TestAnEmptyNameFieldSaysWhatToDo();
+	TestTheNameFieldsLieInsideTheirDisplayAndClearOfTheNames();
+	TestAClickFindsTheShownNameUnderIt();
+	TestAClickOnANameOpensTheField();
+	TestEachPanelHasItsOwnField();
+	TestAClickBesideTheNamesClosesTheField();
 
-	return ReportChecks("NameDefaults");
+	return ReportChecks("Names");
 }

@@ -89,6 +89,7 @@ texts = {
 	-- Names of the changes made by clicking the panel, as shown in the undo
 	-- history. The click handler refers to them by these keys.
 	["gesture_selection"] = "Change track selection",
+	["gesture_rename"] = "Change name",
 	["gesture_scene"] = "Launch scene",
 	["gesture_length"] = "Change switch interval",
 	["gesture_setup"] = "Change setup mode",
@@ -143,6 +144,10 @@ texts = {
 	["text_cv_mode_pattern"] = "Pattern",
 	["text_transition_diagrams"] = "Transition Diagrams",
 	["text_shown_clip"] = "Shown Clip",
+	["text_name_changes"] = "Name Changes",
+	["text_name_field"] = "Name Field",
+	["text_name_selected"] = "Name Selected",
+	["text_name_entry"] = "Name Entry",
 	["text_show"] = "Show Clip",
 	["text_show_short"] = "Show",
 	["text_show_shortest"] = "Show",

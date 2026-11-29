@@ -1,4 +1,4 @@
-#include "NameDefaults.h"
+#include "Names.h"
 
 #include "BigDisplay.h"
 #include "Launcher.h"
@@ -9,23 +9,36 @@ const int kFirstSceneName = kFirstClipName + CLauncher::kButtonCount;
 const int kFirstOutputName = kFirstSceneName + CLauncher::kRowCount;
 } // namespace
 
-int CNameDefaults::TrackNameNumber(int iTrack) {
+int CNames::TrackNameNumber(int iTrack) {
 	return iTrack;
 }
 
-int CNameDefaults::ClipNameNumber(int iButton) {
+int CNames::ClipNameNumber(int iButton) {
 	return kFirstClipName + iButton;
 }
 
-int CNameDefaults::SceneNameNumber(int iScene) {
+int CNames::SceneNameNumber(int iScene) {
 	return kFirstSceneName + iScene;
 }
 
-int CNameDefaults::OutputNameNumber(int iTrack, int iOutput) {
+int CNames::OutputNameNumber(int iTrack, int iOutput) {
 	return kFirstOutputName + iTrack * CLauncher::kOutputCount + iOutput;
 }
 
-int CNameDefaults::NameNumber(const TArea& iArea) {
+const char* CNames::FieldHint(int iName) {
+	if (iName < kFirstClipName) {
+		return "Double-click to set track name";
+	}
+	if (iName < kFirstSceneName) {
+		return "Double-click to set clip name";
+	}
+	if (iName < kFirstOutputName) {
+		return "Double-click to set scene name";
+	}
+	return "Double-click to set output name";
+}
+
+int CNames::NameNumber(const TArea& iArea) {
 	switch (iArea.fKind) {
 		case kKind_Track: return TrackNameNumber(iArea.fTrack);
 		case kKind_Clip: return ClipNameNumber(iArea.fTrack * CLauncher::kRowCount + iArea.fIndex);
@@ -35,7 +48,7 @@ int CNameDefaults::NameNumber(const TArea& iArea) {
 	return -1;
 }
 
-int CNameDefaults::NameTag(int iNumber) {
+int CNames::NameTag(int iNumber) {
 	const int clips = kFirstClipName;
 	const int scenes = kFirstSceneName;
 	const int outputs = kFirstOutputName;
@@ -53,7 +66,7 @@ int CNameDefaults::NameTag(int iNumber) {
 	return 500 + 10 * (output / CLauncher::kOutputCount + 1) + output % CLauncher::kOutputCount + 1;
 }
 
-int CNameDefaults::NameNumberOfTag(int iTag) {
+int CNames::NameNumberOfTag(int iTag) {
 	// Most tags the realtime code hears of are not names'.
 	if (!((iTag > 400 && iTag < 420) || (iTag > 510 && iTag < 590) || (iTag > 4010 && iTag < 4090))) {
 		return -1;
@@ -66,7 +79,7 @@ int CNameDefaults::NameNumberOfTag(int iTag) {
 	return -1;
 }
 
-bool CNameDefaults::IsShown(const TArea& iArea, int iSetup) {
+bool CNames::IsShown(const TArea& iArea, int iSetup) {
 	if (iArea.fPlace == kPlace_Back) {
 		return true;
 	}
@@ -89,7 +102,7 @@ bool CNameDefaults::IsShown(const TArea& iArea, int iSetup) {
 	return false;
 }
 
-void CNameDefaults::DefaultName(const TArea& iArea, char oName[]) {
+void CNames::DefaultName(const TArea& iArea, char oName[]) {
 	switch (iArea.fKind) {
 		case kKind_Track:
 			CBigDisplay::DefaultTrackName(iArea.fTrack, oName);
@@ -105,4 +118,33 @@ void CNameDefaults::DefaultName(const TArea& iArea, char oName[]) {
 			return;
 	}
 	oName[0] = '\0';
+}
+
+const CNames::TArea* CNames::AreaAt(const TArea iAreas[], int iCount, int iSetup, float iX, float iY) {
+	for (int i = 0; i < iCount; ++i) {
+		const TArea& area = iAreas[i];
+		if (iX >= area.fLeft && iX < area.fRight && iY >= area.fTop && iY < area.fBottom && IsShown(area, iSetup)) {
+			return &area;
+		}
+	}
+	return nullptr;
+}
+
+CNames::TSelection CNames::Click(const TSelection& iSelection, TField iPanel, const TArea* iArea) {
+	if (iArea == nullptr) {
+		return { kField_None, iSelection.fName };
+	}
+	const int name = NameNumber(*iArea);
+	if (iSelection.fField == iPanel && iSelection.fName == name) {
+		return { kField_None, name };
+	}
+	return { iPanel, name };
+}
+
+bool CNames::IsSelected(const TSelection& iSelection, TField iPanel, const TArea& iArea) {
+	return IsSelected(iSelection, iPanel, NameNumber(iArea));
+}
+
+bool CNames::IsSelected(const TSelection& iSelection, TField iPanel, int iName) {
+	return iSelection.fField == iPanel && iSelection.fName == iName;
 }

@@ -7,15 +7,33 @@
 -- Run from the root of the Rack Extension: luajit tools/check-names.lua
 --
 -- With --name-tags, prints instead the number and the tag of every track,
--- clip, scene and CV output name, numbered as in NameDefaults.h, in the form
--- tests/NameDefaultsTest --name-tags prints them (tests/run.sh compares the
--- two).
+-- clip, scene and CV output name, numbered as in Names.h, in the form
+-- tests/NamesTest --name-tags prints them; with --field-tags, the tags of the
+-- names the name field is bound to, in order, as tests/NamesTest
+-- --field-tags prints them (tests/run.sh compares both).
 
 jbox = setmetatable({ ui_text = function(key) return key end }, {
 	__index = function() return function(value) return value end end,
 })
 dofile("motherboard_def.lua")
 dofile("Resources/English/texts.lua")
+
+if arg[1] == "--field-tags" then
+	local properties = custom_properties.document_owner.properties
+	dofile("GUI2D/hdgui_2D.lua")
+	-- The back panel's name field is bound to a scratch string instead.
+	for _, panel in ipairs({ "front" }) do
+		for _, widget in ipairs(_G[panel].widgets) do
+			if widget.graphics and widget.graphics.node == "name_field" then
+				for index, path in ipairs(widget.values) do
+					local name = path:match("^/custom_properties/(.+)$")
+					print(string.format("%s %d %d", panel, index - 1, properties[name].property_tag))
+				end
+			end
+		end
+	end
+	os.exit(0)
+end
 
 if arg[1] == "--name-tags" then
 	local properties = custom_properties.document_owner.properties

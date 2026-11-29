@@ -29,6 +29,11 @@ const TJBox_Tag kCustomPropsTag_BackPressedAt = 89;
 const TJBox_Tag kCustomPropsTag_TransitionDiagramsFrame = 150;
 const TJBox_Tag kCustomPropsTag_ShownClip = 151;
 const TJBox_Tag kCustomPropsTag_Show = 152;
+const TJBox_Tag kCustomPropsTag_NameChanges = 153;
+// Owned by the panel (see docs/adr/0015).
+const TJBox_Tag kCustomPropsTag_NameField = 90;
+const TJBox_Tag kCustomPropsTag_NameSelected = 91;
+const TJBox_Tag kCustomPropsTag_NameEntry = 92;
 const TJBox_Tag kCustomPropsTag_KeyboardPitchBend = 170;
 const TJBox_Tag kCustomPropsTag_KeyboardModWheel = 171;
 const TJBox_Tag kCustomPropsTag_KeyboardAftertouch = 172;
