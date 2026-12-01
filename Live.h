@@ -2,8 +2,8 @@
 
 #include "PolyCV.h"
 
-// Vocabulary follows CONTEXT.md: keyboard, live, live outputs, keyboard
-// controls and keyboard switches.
+// Vocabulary follows CONTEXT.md: keyboard, live, live outputs, pedals,
+// keyboard controls and keyboard switches.
 //
 // Passes on what the keyboard plays through the live outputs of every live
 // track, one batch at a time: notes through the gate and note outputs in Poly
@@ -17,12 +17,15 @@ class CLive {
 	public: static const int kSwitchCount = 8;
 
 	// The controller numbers on the control output (see docs/adr/0014). Mod
-	// wheel, controls and switches are their MIDI control change numbers;
+	// wheel, pedals, controls and switches are their MIDI control change numbers;
 	// pitch bend and channel aftertouch take numbers MIDI leaves undefined.
 	public: static const int kModWheelNumber = 1;
+	public: static const int kExpressionNumber = 11;
 	public: static const int kPitchBendMSBNumber = 14;
 	public: static const int kAftertouchNumber = 15;
 	public: static const int kPitchBendLSBNumber = 46;
+	public: static const int kSustainNumber = 64;
+	public: static const int kFootSwitchNumber = 68;
 	public: static int ControlNumber(int iControl);
 	public: static int SwitchNumber(int iSwitch);
 
@@ -40,6 +43,11 @@ class CLive {
 	public: void SetPitchBend(double iValue);
 	public: void SetModWheel(double iValue);
 	public: void SetAftertouch(double iValue);
+	// The pedals: sustain and expression from 0 to 1, sustain being on from
+	// 0.5, and the foot switch.
+	public: void SetSustain(double iValue);
+	public: void SetExpression(double iValue);
+	public: void SetFootSwitch(bool iOn);
 	// A keyboard control from 0 to 127, a keyboard switch on or off; both
 	// counted from 0.
 	public: void SetControl(int iControl, int iValue);
@@ -47,7 +55,7 @@ class CLive {
 
 	// Makes a track live or not. Becoming live, it sends every controller as
 	// it is, but no note already held; no longer live, it ends every note it
-	// is sounding.
+	// is sounding and sends the sustain pedal and the foot switch as off.
 	public: void SetLive(int iTrack, bool iLive);
 	public: bool IsLive(int iTrack) const;
 
@@ -60,17 +68,22 @@ class CLive {
 	public: float GetControlValue(int iTrack) const;
 
 	// The controllers in the order the control output sends them, the least
-	// significant bits of pitch bend right before the most significant ones.
+	// significant bits of pitch bend right before the most significant ones;
+	// sustain goes before all others.
 	private: enum EController {
 		kPitchBendLSB,
 		kPitchBendMSB,
 		kModWheel,
 		kAftertouch,
+		kSustain,
+		kExpression,
+		kFootSwitch,
 		kFirstControl,
 		kFirstSwitch = kFirstControl + kControlCount,
 		kControllerCount = kFirstSwitch + kSwitchCount
 	};
 	private: static int ControllerNumber(int iController);
+	private: static bool GoesOffWhenNotLive(int iController);
 	private: void SetController(int iController, int iValue);
 
 	// Note events waiting for the gate and note outputs, which take two a
@@ -96,6 +109,7 @@ class CLive {
 		float fControlValue;
 	};
 	private: void Queue(TTrack& ioTrack, int iNote, int iVelocity);
+	private: int NextDirtyController(const TTrack& iTrack) const;
 	private: void AdvanceTrack(TTrack& ioTrack);
 
 	private: int fControllers[kControllerCount];

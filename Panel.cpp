@@ -34,7 +34,7 @@ const char* const kLiveKeys[CLauncher::kTrackCount] = {
 
 // What the keyboard strip stands for, in the order of its values in
 // hdgui_2D.lua: whether each track is live, then the keyboard's controls and
-// switches.
+// switches and its foot switch.
 const char* const kKeyboardKeys[] = {
 	"track1_live", "track2_live", "track3_live", "track4_live",
 	"track5_live", "track6_live", "track7_live", "track8_live",
@@ -42,8 +42,9 @@ const char* const kKeyboardKeys[] = {
 	"keyboard_control5", "keyboard_control6", "keyboard_control7", "keyboard_control8",
 	"keyboard_switch1", "keyboard_switch2", "keyboard_switch3", "keyboard_switch4",
 	"keyboard_switch5", "keyboard_switch6", "keyboard_switch7", "keyboard_switch8",
+	"keyboard_foot_switch",
 };
-const int kKeyboardKeyCount = 24;
+const int kKeyboardKeyCount = 25;
 const TJBox_Float32 kKeyboardBoxSize = 10.0f;
 
 // The size of the fill-in button's display.

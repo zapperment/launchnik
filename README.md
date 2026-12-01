@@ -2,7 +2,7 @@
 
 Launchnik is a utility Rack Extension for Reason that launches Player patterns the way clips are launched in the session view of Ableton Live. It sends pattern-selecting CV to Combinators that wrap Player devices, and changes patterns only at regular points in the song, every four bars unless set otherwise, so that everything stays in time. Each track has six CV outputs: one or more of them select patterns, the others send unipolar or bipolar values that can glide from clip to clip, for filter sweeps or risers. What each launch button sends, and in which colour it shows, is set up on the panel itself.
 
-Version 1.0.0d41, a development build. Requires Reason 14 or later.
+Version 1.0.0d42, a development build. Requires Reason 14 or later.
 
 ## The panel
 
@@ -50,7 +50,7 @@ The function buttons and the function select buttons work in launch mode and set
 
 ## Live: playing a keyboard through Launchnik
 
-Besides the control surface, you can assign a MIDI keyboard to Launchnik in Reason. What you play on it, notes with velocity, pitch bend, mod wheel, channel aftertouch and eight controls and eight switches (see below), goes out through the **live outputs** of every **live** track: gate, note and control, below the CV outputs on the back panel. They carry Blamsoft's Poly CV, so one gate cable and one note cable carry every note you hold. Connect them to an instrument that understands Poly CV, or to Launchnik Rec'n'Run to record what you play. An instrument that understands only ordinary gate and note CV ignores them.
+Besides the control surface, you can assign a MIDI keyboard to Launchnik in Reason. What you play on it, notes with velocity, pitch bend, mod wheel, channel aftertouch, three pedals and eight controls and eight switches (see below), goes out through the **live outputs** of every **live** track: gate, note and control, below the CV outputs on the back panel. They carry Blamsoft's Poly CV, so one gate cable and one note cable carry every note you hold. Connect them to an instrument that understands Poly CV, or to Launchnik Rec'n'Run to record what you play. An instrument that understands only ordinary gate and note CV ignores them.
 
 A song opens with the function **live**, in which the function buttons are **live buttons**, dim cyan, or vibrant cyan while their track is live, and no function select button is lit, as with a Launchpad in Ableton Live. To come back to it from stop, mute or solo, click the function select button that is lit. Click a live button to make its track live, again to make it not live; this works on tracks without clips too. Any number of tracks can be live at once. Click one of the function select buttons to leave the live function: the tracks stay live.
 
@@ -59,9 +59,9 @@ A song opens with the function **live**, in which the function buttons are **liv
 | Dim cyan | The track is not live. |
 | Vibrant cyan | The track is live: what the keyboard plays goes out through its live outputs. |
 
-A track becomes live, or stops being live, at once, not at a switch point. A note you are holding when its track becomes live does not sound; the next one does, and the control output sends every controller as it is at that moment. When a track stops being live, every note it is sounding ends. Stop, mute, solo and launching clips have no effect on the live outputs. Whether a track is live is saved with the song, but not in patches; each change is a step in the undo history, and it can be automated and set from a control surface. A new device has no track live.
+A track becomes live, or stops being live, at once, not at a switch point. A note you are holding when its track becomes live does not sound; the next one does, and the control output sends every controller as it is at that moment. When a track stops being live, every note it is sounding ends, and its sustain pedal and foot switch go off. Stop, mute, solo and launching clips have no effect on the live outputs. Whether a track is live is saved with the song, but not in patches; each change is a step in the undo history, and it can be automated and set from a control surface. A new device has no track live.
 
-The **control output** speaks Launchnik's own extension of Poly CV, which only Launchnik Rec'n'Run understands; do not connect it to another vendor's Poly CV input (see [0014](docs/adr/0014-the-control-output-extends-poly-cv.md)). It carries pitch bend in fine steps, mod wheel, channel aftertouch, and the Remote items `Control 1` to `Control 8` and `Switch 1` to `Switch 8`. To use the controls and switches, map your keyboard's knobs and buttons to them in its Remote map; they are meant for control changes 71–74 and 89–92 (controls) and 75–78 and 93–96 (switches).
+The **control output** speaks Launchnik's own extension of Poly CV, which only Launchnik Rec'n'Run understands; do not connect it to another vendor's Poly CV input (see [0014](docs/adr/0014-the-control-output-extends-poly-cv.md)). It carries pitch bend in fine steps, mod wheel, channel aftertouch, the sustain pedal (control change 64), the expression pedal (11), and the Remote items `Foot Switch`, `Control 1` to `Control 8` and `Switch 1` to `Switch 8`. Pitch bend, mod wheel, aftertouch, sustain and expression need no mapping for Launchnik: it is enough that your keyboard's Remote map has them for the Master Keyboard. To use the foot switch, controls and switches, map your keyboard's foot switch, knobs and buttons to them in its Remote map; they are meant for control changes 68 (foot switch), 71–74 and 89–92 (controls) and 75–78 and 93–96 (switches).
 
 ## Scenes and the interval meter
 
@@ -330,6 +330,7 @@ For control surfaces, Launchnik provides these Remote items (N is the track, M t
 | `Track N Live` (8 items) | Input and output | 1 while the track is live, 0 otherwise; a codec writes the opposite of what it reads when a live button is pressed |
 | `Control 1` to `Control 8` | Input | 0–127, passed on through the control output of every live track; for the keyboard's Remote map |
 | `Switch 1` to `Switch 8` | Input | Off or on, passed on likewise |
+| `Foot Switch` | Input | Off or on, passed on likewise |
 | `Track N Clip M Light` (64 items) | Output only | 0 = unlit, then three values per colour: dim, vibrant, flashing (1–3 white, 4–6 red, … 40–42 pink) |
 | `Scene M Light` (8 items) | Output only | As for a launch button; in practice 0 = unlit, 4 = dim red, 10 = dim yellow, 16 = dim green, in clip picking 3 = flashing white, 18 = flashing green, in clear mode 6 = flashing red, and in duplicate mode 39 = flashing fuchsia, 38 = vibrant fuchsia |
 | `Track N Clip M Switches` (64 items) | Input and output | 1 if the launch button holds a clip, + 2 × its colour (0–13 for white to pink), 0–27; see [0008](docs/adr/0008-settings-and-switches-are-packed.md) |

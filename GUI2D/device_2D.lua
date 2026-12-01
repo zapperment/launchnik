@@ -411,12 +411,12 @@ for name, track in pairs(FUNCTION_SELECT_TRACKS) do
 	}
 end
 -- An invisible strip along the foot of the front panel, standing for every
--- track's live state and the keyboard's controls and switches, since the
--- host wants a widget on the front panel for every Remote item (see
+-- track's live state and the keyboard's controls, switches and foot
+-- switch, since the host wants a widget on the front panel for every Remote item (see
 -- kDisplayID_Keyboard in Panel.h).
 front.keyboard = {
 	offset = { LAUNCH_LEFT, 2745 },
-	{ size = { 240, 10 } },
+	{ size = { 250, 10 } },
 }
 
 -- The setup button looks like a function button, a lamp with a transparent
