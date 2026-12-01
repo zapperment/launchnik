@@ -61,6 +61,9 @@ class CListener {
 			}
 			if (changed) {
 				fControllers[fNumber] = fValue;
+				if (fNumber == CLive::kPitchBendMSBNumber) {
+					fAppliedBend = GetPitchBend();
+				}
 			}
 		}
 	}
@@ -73,6 +76,8 @@ class CListener {
 		return fControllers[CLive::kPitchBendMSBNumber] * 128 + fControllers[CLive::kPitchBendLSBNumber];
 	}
 
+	public: int GetAppliedBend() const { return fAppliedBend; }
+
 	private: int fTrack;
 	private: PolyCV_receiver_t fNotes;
 	private: PolyCV_receiver_t fControl;
@@ -82,6 +87,7 @@ class CListener {
 	private: int fControllers[128];
 	private: int fNumber = 0;
 	private: int fValue = 0;
+	private: int fAppliedBend = -1;
 	private: int fEventCount;
 };
 
@@ -276,6 +282,89 @@ void TestATrackThatBecomesLiveSendsEveryController() {
 	}
 }
 
+void TestALiveTrackPassesPedalsOn() {
+	CLive live;
+	CListener listener(6);
+	Connect(live, listener);
+	live.SetLive(6, true);
+	Run(live, listener, 30);
+	CHECK(listener.GetController(64) == 0);
+	CHECK(listener.GetController(11) == 0);
+	CHECK(listener.GetController(68) == 0);
+	live.SetSustain(0.5);
+	live.SetExpression(0.5);
+	live.SetFootSwitch(true);
+	Run(live, listener, 4);
+	CHECK(listener.GetController(64) == 127);
+	CHECK(listener.GetController(11) == 64);
+	CHECK(listener.GetController(68) == 127);
+	live.SetSustain(0.49);
+	live.SetExpression(1.0);
+	live.SetFootSwitch(false);
+	Run(live, listener, 4);
+	CHECK(listener.GetController(64) == 0);
+	CHECK(listener.GetController(11) == 127);
+	CHECK(listener.GetController(68) == 0);
+}
+
+void TestATrackNoLongerLivePutsItsPedalsOff() {
+	CLive live;
+	CListener listener(3);
+	Connect(live, listener);
+	live.SetLive(3, true);
+	live.SetSustain(1.0);
+	live.SetExpression(1.0);
+	live.SetFootSwitch(true);
+	live.SetModWheel(1.0);
+	Run(live, listener, 30);
+	live.SetLive(3, false);
+	Run(live, listener, 4);
+	CHECK(listener.GetController(64) == 0);
+	CHECK(listener.GetController(68) == 0);
+	CHECK(listener.GetController(11) == 127);
+	CHECK(listener.GetController(CLive::kModWheelNumber) == 127);
+	// Live again with the pedals still down, they are sent as down.
+	live.SetLive(3, true);
+	Run(live, listener, 30);
+	CHECK(listener.GetController(64) == 127);
+	CHECK(listener.GetController(68) == 127);
+}
+
+void TestSustainGoesFirst() {
+	CLive live;
+	CListener listener(0);
+	Connect(live, listener);
+	live.SetLive(0, true);
+	Run(live, listener, 30);
+	live.SetPitchBend(1.0);
+	live.SetModWheel(1.0);
+	live.SetControl(0, 99);
+	live.SetSustain(1.0);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(64) == 127);
+	CHECK(listener.GetController(CLive::kModWheelNumber) == 0);
+	Run(live, listener, 4);
+	CHECK(listener.GetPitchBend() == 16383);
+	CHECK(listener.GetController(CLive::kModWheelNumber) == 127);
+	CHECK(listener.GetController(71) == 99);
+}
+
+// A receiver that, like Rec'n'Run, applies the bend when the most significant
+// bits arrive gets a bend that changes only the least significant ones.
+void TestTheMostSignificantBitsAlwaysFollow() {
+	CLive live;
+	CListener listener(0);
+	Connect(live, listener);
+	live.SetLive(0, true);
+	Run(live, listener, 30);
+	live.SetPitchBend(0.5 + 8.0 / 16384);
+	Run(live, listener, 4);
+	CHECK(listener.GetAppliedBend() == 8200);
+	live.SetPitchBend(0.5);
+	Run(live, listener, 4);
+	CHECK(listener.GetAppliedBend() == 8192);
+}
+
 void TestAMovingPitchBendHoldsNothingUp() {
 	CLive live;
 	CListener listener(0);
@@ -334,6 +423,10 @@ int main() {
 	TestEveryKeyAtOnceGetsThrough();
 	TestALiveTrackPassesControllersOn();
 	TestATrackThatBecomesLiveSendsEveryController();
+	TestALiveTrackPassesPedalsOn();
+	TestATrackNoLongerLivePutsItsPedalsOff();
+	TestSustainGoesFirst();
+	TestTheMostSignificantBitsAlwaysFollow();
 	TestAMovingPitchBendHoldsNothingUp();
 	TestPitchBendIsSentInFourteenBits();
 	TestControllerNumbers();

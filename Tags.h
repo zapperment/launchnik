@@ -37,6 +37,9 @@ const TJBox_Tag kCustomPropsTag_NameEntry = 92;
 const TJBox_Tag kCustomPropsTag_KeyboardPitchBend = 170;
 const TJBox_Tag kCustomPropsTag_KeyboardModWheel = 171;
 const TJBox_Tag kCustomPropsTag_KeyboardAftertouch = 172;
+const TJBox_Tag kCustomPropsTag_KeyboardSustain = 173;
+const TJBox_Tag kCustomPropsTag_KeyboardExpression = 174;
+const TJBox_Tag kCustomPropsTag_KeyboardFootSwitch = 175;
 
 // Keyboard controls and switches are numbered from 0 here, as in Live.h.
 inline TJBox_Tag KeyboardControlTag(int iControl) {

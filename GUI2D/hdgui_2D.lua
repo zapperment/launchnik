@@ -312,8 +312,8 @@ table.insert(front_widgets, jbox.custom_display{
 	display_id = 7,
 	values = { "/custom_properties/selected_function" },
 })
--- Whether each track is live, then the keyboard's controls and switches, in
--- the order of kKeyboardKeys in Panel.cpp; an invisible widget for their
+-- Whether each track is live, then the keyboard's controls and switches and
+-- its foot switch, in the order of kKeyboardKeys in Panel.cpp; an invisible widget for their
 -- Remote items, which takes no clicks.
 local keyboard_values = {}
 for track = 1, TRACK_COUNT do
@@ -324,10 +324,11 @@ for _, kind in ipairs({ "control", "switch" }) do
 		table.insert(keyboard_values, "/custom_properties/keyboard_" .. kind .. index)
 	end
 end
+table.insert(keyboard_values, "/custom_properties/keyboard_foot_switch")
 table.insert(front_widgets, jbox.custom_display{
 	graphics = { node = "keyboard" },
 	background = "transparent",
-	display_width_pixels = 240,
+	display_width_pixels = 250,
 	display_height_pixels = 10,
 	display_id = 16,
 	values = keyboard_values,

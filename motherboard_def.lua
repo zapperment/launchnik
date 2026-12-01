@@ -39,7 +39,8 @@ format_version = "3.0"
 --   solo button of track t, held down or not: 120 + t
 --   relaunch press of track t, held down or not: 130 + t
 --   whether track t is live:         160 + t
---   pitch bend, mod wheel and channel aftertouch of the keyboard: 170, 171, 172
+--   pitch bend, mod wheel, channel aftertouch, sustain pedal, expression pedal
+--     and foot switch of the keyboard: 170 to 175
 --   keyboard control c, from 1:      180 + c
 --   keyboard switch s, from 1:       190 + s
 --   light of the function button:   1000 + 10 * t
@@ -259,13 +260,25 @@ end
 
 -- What the keyboard assigned to Launchnik plays, passed on through the live
 -- outputs of every live track (see "Keyboard" in CONTEXT.md). Notes arrive in
--- /note_states. Pitch bend, mod wheel and channel aftertouch are the host's
--- performance properties; the keyboard controls and switches are Remote items,
--- which the user maps to the keyboard's control changes 71 to 78 and 89 to 96
--- in its Remote map. None of them is saved or automatable.
+-- /note_states. Pitch bend, mod wheel, channel aftertouch, the sustain pedal and
+-- the expression pedal are the host's performance properties; the foot switch
+-- and the keyboard controls and switches are Remote items, which the user maps
+-- to the keyboard's control changes 68, 71 to 78 and 89 to 96 in its Remote
+-- map. The host adds Remote items for its performance properties by itself, and
+-- they need no mapping for Launchnik. None of them is saved or automatable.
 document_properties.keyboard_pitch_bend = jbox.performance_pitchbend{ property_tag = 170 }
 document_properties.keyboard_mod_wheel = jbox.performance_modwheel{ property_tag = 171 }
 document_properties.keyboard_aftertouch = jbox.performance_aftertouch{ property_tag = 172 }
+document_properties.keyboard_sustain = jbox.performance_sustainpedal{ property_tag = 173 }
+document_properties.keyboard_expression = jbox.performance_expression{ property_tag = 174 }
+document_properties.keyboard_foot_switch = jbox.boolean{
+	property_tag = 175,
+	default = false,
+	persistence = "none",
+	ui_name = jbox.ui_text("text_keyboard_foot_switch"),
+	ui_type = jbox.ui_selector{ jbox.ui_text("text_off"), jbox.ui_text("text_on") },
+}
+add_remote_item("keyboard_foot_switch", "Foot Switch")
 for index = 1, 8 do
 	local control = "keyboard_control" .. index
 	document_properties[control] = jbox.number{

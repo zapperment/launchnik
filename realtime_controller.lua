@@ -62,7 +62,10 @@ for scene = 1, 8 do
 end
 
 table.insert(notify, "/note_states/*")
-for _, name in ipairs({ "keyboard_pitch_bend", "keyboard_mod_wheel", "keyboard_aftertouch" }) do
+for _, name in ipairs({
+	"keyboard_pitch_bend", "keyboard_mod_wheel", "keyboard_aftertouch",
+	"keyboard_sustain", "keyboard_expression", "keyboard_foot_switch",
+}) do
 	table.insert(notify, "/custom_properties/" .. name)
 end
 for index = 1, 8 do

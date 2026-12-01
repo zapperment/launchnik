@@ -206,6 +206,18 @@ bool CLaunchnik::HandleKeyboardChange(TJBox_Tag iTag, const TJBox_Value& iValue)
 		fLive.SetAftertouch(JBox_GetNumber(iValue));
 		return true;
 	}
+	if (iTag == kCustomPropsTag_KeyboardSustain) {
+		fLive.SetSustain(JBox_GetNumber(iValue));
+		return true;
+	}
+	if (iTag == kCustomPropsTag_KeyboardExpression) {
+		fLive.SetExpression(JBox_GetNumber(iValue));
+		return true;
+	}
+	if (iTag == kCustomPropsTag_KeyboardFootSwitch) {
+		fLive.SetFootSwitch(JBox_GetBoolean(iValue));
+		return true;
+	}
 	if (iTag >= KeyboardControlTag(0) && iTag <= KeyboardControlTag(CLive::kControlCount - 1)) {
 		fLive.SetControl(static_cast<int>(iTag - KeyboardControlTag(0)), static_cast<int>(JBox_GetNumber(iValue)));
 		return true;

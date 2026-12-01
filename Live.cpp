@@ -34,12 +34,19 @@ int CLive::ControllerNumber(int iController) {
 		case kPitchBendMSB: return kPitchBendMSBNumber;
 		case kModWheel: return kModWheelNumber;
 		case kAftertouch: return kAftertouchNumber;
+		case kSustain: return kSustainNumber;
+		case kExpression: return kExpressionNumber;
+		case kFootSwitch: return kFootSwitchNumber;
 		default: break;
 	}
 	if (iController < kFirstSwitch) {
 		return ControlNumber(iController - kFirstControl);
 	}
 	return SwitchNumber(iController - kFirstSwitch);
+}
+
+bool CLive::GoesOffWhenNotLive(int iController) {
+	return iController == kSustain || iController == kFootSwitch;
 }
 
 CLive::CLive() {
@@ -120,6 +127,18 @@ void CLive::SetAftertouch(double iValue) {
 	SetController(kAftertouch, SevenBits(iValue));
 }
 
+void CLive::SetSustain(double iValue) {
+	SetController(kSustain, iValue >= 0.5 ? 127 : 0);
+}
+
+void CLive::SetExpression(double iValue) {
+	SetController(kExpression, SevenBits(iValue));
+}
+
+void CLive::SetFootSwitch(bool iOn) {
+	SetController(kFootSwitch, iOn ? 127 : 0);
+}
+
 void CLive::SetControl(int iControl, int iValue) {
 	if (iControl >= 0 && iControl < kControlCount) {
 		SetController(kFirstControl + iControl, Clamp(iValue, 0, 127));
@@ -139,7 +158,7 @@ void CLive::SetLive(int iTrack, bool iLive) {
 	TTrack& track = fTracks[iTrack];
 	track.fLive = iLive;
 	for (int controller = 0; controller < kControllerCount; ++controller) {
-		track.fDirty[controller] = iLive;
+		track.fDirty[controller] = iLive || GoesOffWhenNotLive(controller);
 	}
 	track.fNextController = 0;
 	if (!iLive) {
@@ -156,6 +175,19 @@ bool CLive::IsLive(int iTrack) const {
 	return iTrack >= 0 && iTrack < kTrackCount && fTracks[iTrack].fLive;
 }
 
+int CLive::NextDirtyController(const TTrack& iTrack) const {
+	if (iTrack.fDirty[kSustain]) {
+		return kSustain;
+	}
+	for (int i = 0; i < kControllerCount; ++i) {
+		const int controller = (iTrack.fNextController + i) % kControllerCount;
+		if (iTrack.fDirty[controller]) {
+			return controller;
+		}
+	}
+	return -1;
+}
+
 void CLive::AdvanceTrack(TTrack& ioTrack) {
 	// The gate and note outputs take two events a batch.
 	for (int i = 0; i < 2 && ioTrack.fQueueCount > 0; ++i) {
@@ -169,15 +201,21 @@ void CLive::AdvanceTrack(TTrack& ioTrack) {
 
 	// The control output takes one controller a batch, its number and its
 	// value as the two events, taking turns so that a pitch bend that keeps
-	// moving does not hold up the others.
-	for (int i = 0; i < kControllerCount; ++i) {
-		const int controller = (ioTrack.fNextController + i) % kControllerCount;
-		if (ioTrack.fDirty[controller]) {
-			ioTrack.fDirty[controller] = false;
-			ioTrack.fControlSender.push_note_event(kNumberChannel, static_cast<TJBox_UInt8>(ControllerNumber(controller)));
-			ioTrack.fControlSender.push_note_event(kValueChannel, static_cast<TJBox_UInt8>(fControllers[controller]));
+	// moving does not hold up the others. Only sustain goes first, since
+	// Rec'n'Run holds notes with it.
+	const int controller = NextDirtyController(ioTrack);
+	if (controller >= 0) {
+		const int value = !ioTrack.fLive && GoesOffWhenNotLive(controller) ? 0 : fControllers[controller];
+		ioTrack.fDirty[controller] = false;
+		ioTrack.fControlSender.push_note_event(kNumberChannel, static_cast<TJBox_UInt8>(ControllerNumber(controller)));
+		ioTrack.fControlSender.push_note_event(kValueChannel, static_cast<TJBox_UInt8>(value));
+		if (controller != kSustain) {
 			ioTrack.fNextController = (controller + 1) % kControllerCount;
-			break;
+		}
+		// A receiver applies the bend when the most significant bits arrive,
+		// so they follow also when only the least significant ones changed.
+		if (controller == kPitchBendLSB) {
+			ioTrack.fDirty[kPitchBendMSB] = true;
 		}
 	}
 	ioTrack.fControlValue = ioTrack.fControlSender.pop_polynote_value();

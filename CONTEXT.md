@@ -109,12 +109,16 @@ _Avoid_: Track selection (a **selection** is what a track has chosen to play), a
 A **function button** while the **function** is live: clicking it switches its track between **live** and not live. It is dim cyan while its track is not live and vibrant cyan while it is, also on a track without **clips**.
 
 **Keyboard**:
-A MIDI keyboard or other controller that the user assigns to Launchnik in Reason, in addition to the control surface it is played from. Its notes, pitch bend, mod wheel, channel aftertouch, **keyboard controls** and **keyboard switches** reach every **live** track.
+A MIDI keyboard or other controller that the user assigns to Launchnik in Reason, in addition to the control surface it is played from. Its notes, pitch bend, mod wheel, channel aftertouch, **pedals**, **keyboard controls** and **keyboard switches** reach every **live** track.
 _Avoid_: Controller (ambiguous), MIDI input, control surface (that is the Launchpad)
 
 **Keyboard control**, **keyboard switch**:
 One of eight knobs or faders, Control 1 to Control 8, and one of eight buttons, Switch 1 to Switch 8, that a **keyboard** can send to Launchnik through Remote, meant for control changes 71 to 74 and 89 to 92 (controls) and 75 to 78 and 93 to 96 (switches). A control goes from 0 to 127; a switch is either off or on. They are passed on through the **control output** and are neither saved nor automated.
 _Avoid_: Switch (alone; a **switch point** and **switch interval** are something else), knob, CC
+
+**Pedals**:
+The three pedals a **keyboard** can have: the **sustain pedal** and the **foot switch**, each either off or on, and the **expression pedal**, from 0 to 127. They are passed on through the **control output** and are neither saved nor automated. When a track stops being **live**, its sustain pedal and foot switch go off; its expression pedal stays where it was. A pedal that has never been moved is off, the expression pedal 0.
+_Avoid_: Damper, hold (sustain pedal), legato pedal, keyboard switch (foot switch), volume pedal (expression pedal)
 
 **Live output**:
 One of the three jacks of a **track** on the back panel, below its **CV outputs**, that pass on what the **keyboard** plays while the track is **live**: the **gate output**, the **note output** and the **control output**. They carry Poly CV only, so that one cable carries all notes held at once; an instrument that understands only monophonic gate and note CV ignores them.
@@ -124,7 +128,7 @@ _Avoid_: Live CV out, Poly out, CV output (that is one of the six outputs A to F
 The **live outputs** that pass on which notes the **keyboard** plays and how hard: the note output each note's number, the gate output its velocity, and 0 when it ends.
 
 **Control output**:
-The **live output** that passes on the **keyboard**'s pitch bend, mod wheel, channel aftertouch, **keyboard controls** and **keyboard switches**, pitch bend in fine steps. It speaks Launchnik's own extension of Poly CV, which Launchnik Rec'n'Run understands and other Poly CV devices do not; there is room in it for more controllers later.
+The **live output** that passes on the **keyboard**'s pitch bend, mod wheel, channel aftertouch, **pedals**, **keyboard controls** and **keyboard switches**, pitch bend in fine steps. It speaks Launchnik's own extension of Poly CV, which Launchnik Rec'n'Run understands and other Poly CV devices do not; there is room in it for more controllers later.
 _Avoid_: Controller output, CC output, aux
 
 **Track**:

@@ -3,34 +3,37 @@
 Each **track** has three **live outputs**. The gate and note outputs speak Blamsoft's Poly CV 1.0.1 as specified, all notes on channel 0, using Blamsoft's reference code (`PolyCV.h`, `PolyCV.cpp`, MIT licence). Poly CV defines only gate and note, so the **control output** speaks a protocol of our own on top of Poly CV's framing:
 
 - The cable carries Poly CV packets: always negative, the same packing of two (channel, data) events per batch, and the same handshake on channel 15 while idle, sent by the reference sender. A receiver detects it and checks the handshake as it would for a Poly CV note cable.
-- A controller change is one packet, one batch: (channel 0, controller number) and (channel 1, value), each 0 to 127. One controller is sent per batch, taking turns, so a pitch bend that keeps moving holds nothing else up.
+- A controller change is one packet, one batch: (channel 0, controller number) and (channel 1, value), each 0 to 127. One controller is sent per batch, taking turns, so a pitch bend that keeps moving holds nothing else up; only the sustain pedal goes before all others, since Rec'n'Run holds notes with it.
 - Controller numbers are MIDI control change numbers where one exists, and numbers MIDI leaves undefined otherwise:
 
   | Controller | Number |
   |---|---|
   | Mod wheel | 1 |
+  | Expression pedal | 11 |
   | Pitch bend, most significant 7 bits | 14 |
   | Channel aftertouch | 15 |
   | Pitch bend, least significant 7 bits | 46 |
+  | Sustain pedal (0 or 127) | 64 |
+  | Foot switch (0 or 127) | 68 |
   | Control 1 to 4 | 71 to 74 |
   | Switch 1 to 4 (0 or 127) | 75 to 78 |
   | Control 5 to 8 | 89 to 92 |
   | Switch 5 to 8 (0 or 127) | 93 to 96 |
 
-- Pitch bend is 14 bits, 8192 at rest. The least significant bits are sent in the batch right before the most significant ones, so a receiver applies the bend when the most significant bits arrive.
+- Pitch bend is 14 bits, 8192 at rest. The least significant bits are sent before the most significant ones, which always follow them, with nothing in between but the sustain pedal, so a receiver applies the bend when the most significant bits arrive.
 - A receiver reads the cable like a note cable and, after each batch in which channel 0 or channel 1 changed, sets the controller numbered on channel 0 to the value on channel 1. A packet repeating the one before carries nothing new, so it may be ignored.
-- When a track becomes **live**, every controller is sent once, at its current value; after that only changes are sent.
+- When a track becomes **live**, every controller is sent once, at its current value; after that only changes are sent. When it stops being live, the sustain pedal and the foot switch are sent as off; a receiver does the same when the cable is unplugged. Everything else stays where it was.
 
 This leaves room for more controllers later, such as controlling Rec'n'Run's recording.
 
 ## Considered options
 
-- **One Poly CV channel per controller, the value as data.** No pairs, but only 15 channels for 19 controllers, and 7-bit pitch bend, which steps audibly on long bends.
-- **Plain CV per controller.** No protocol, but 19 more jacks per track.
+- **One Poly CV channel per controller, the value as data.** No pairs, but only 15 channels for 22 controllers, and 7-bit pitch bend, which steps audibly on long bends.
+- **Plain CV per controller.** No protocol, but 22 more jacks per track.
 - **A mono/poly switch with mono fallback on the live outputs.** A sender cannot tell what is at the other end of a cable, so this needs a switch; the user chose Poly CV only.
 
 ## Consequences
 
 - Only Launchnik Rec'n'Run understands the control output; another vendor's Poly CV device plugged into it would read controller pairs as notes. The manual must say so.
 - The numbers above are a contract with Rec'n'Run and must not change once released.
-- At one controller per batch (64 frames, about 1.5 ms at 44.1 kHz), all 19 controllers moving at once refresh about every 28 ms.
+- At one controller per batch (64 frames, about 1.5 ms at 44.1 kHz), all 22 controllers moving at once refresh about every 32 ms.
