@@ -26,6 +26,9 @@ class CLive {
 	public: static const int kPitchBendLSBNumber = 46;
 	public: static const int kSustainNumber = 64;
 	public: static const int kFootSwitchNumber = 68;
+	// The record message for Launchnik Rec'n'Run: 0 stop, 64 armed, 127
+	// record.
+	public: static const int kRecordNumber = 102;
 	public: static int ControlNumber(int iControl);
 	public: static int SwitchNumber(int iSwitch);
 
@@ -57,6 +60,10 @@ class CLive {
 	// it is, but no note already held; no longer live, it ends every note it
 	// is sounding and sends the sustain pedal and the foot switch as off.
 	public: void SetLive(int iTrack, bool iLive);
+	// The record message of a track's control output (see CLauncher::
+	// GetRecordMessage). Each change is sent once, before any controller,
+	// also while the track is not live, so that a stop always arrives.
+	public: void SetRecord(int iTrack, int iValue);
 	public: bool IsLive(int iTrack) const;
 
 	// Moves on by one batch: works out what the live outputs emit.
@@ -102,6 +109,8 @@ class CLive {
 		// Which controllers are still to be sent, and where to look first.
 		bool fDirty[kControllerCount];
 		int fNextController;
+		int fRecord;
+		bool fRecordDirty;
 		PolyCV_sender_t fNoteSender;
 		PolyCV_sender_t fControlSender;
 		float fGateValue;

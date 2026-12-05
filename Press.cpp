@@ -229,6 +229,28 @@ CPress::TChanges CPress::ClearModeLaunchButton(int iSetup, int iTrack, int iRow,
 	return changes;
 }
 
+CPress::TChanges CPress::RecordModeLaunchButton(int iSetup, int iTrack, int iRow, const TEdited& iPressed, bool iTrackIsLive, int iCurrentPick) {
+	TChanges changes;
+	changes.fCount = 0;
+	if (iSetup != CLauncher::kSetupRecordMode || !iTrackIsLive) {
+		return changes;
+	}
+	const int button = CLauncher::ButtonIndex(iTrack, iRow);
+	if (!iPressed.fPresent) {
+		changes.fChanges[changes.fCount++] = MakeChange(kClipSwitches, button, Switches(true, iPressed.fColour, false, false));
+		for (int output = 0; output < CLauncher::kOutputCount; ++output) {
+			if (iPressed.fCVModes[output] == CLauncher::kCVModePattern) {
+				const int settings = Pack(iRow - 1, iPressed.fUnipolar[output], iPressed.fBipolar[output], iPressed.fTransitions[output]);
+				changes.fChanges[changes.fCount++] = MakeChange(kClipOutput, button, settings, output);
+			}
+		}
+	}
+	changes.fChanges[changes.fCount++] = MakeChange(kSelection, iTrack, iRow);
+	changes.fChanges[changes.fCount++] = MakeChange(kRecord, 0, CLauncher::RecordPick(button, iCurrentPick));
+	changes.fChanges[changes.fCount++] = MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
+	return changes;
+}
+
 CPress::TChanges CPress::DuplicateModeLaunchButton(int iSetup, int iTrack, int iRow, bool iPressedHoldsClip, const TButton& iSource) {
 	TChanges changes;
 	changes.fCount = 0;
@@ -347,7 +369,7 @@ CPress::TChanges CPress::SceneButton(int iSetup, int iScene, const bool iHoldsCl
 }
 
 CPress::TChange CPress::SetupButton(int iSetup) {
-	if (iSetup == CLauncher::kSetupClearMode || CLauncher::IsDuplicateMode(iSetup)) {
+	if (iSetup == CLauncher::kSetupClearMode || CLauncher::IsDuplicateMode(iSetup) || iSetup == CLauncher::kSetupRecordMode) {
 		return kNoChange;
 	}
 	const bool inSetupMode = iSetup != CLauncher::kSetupLaunchMode;
@@ -374,11 +396,25 @@ CPress::TChange CPress::DuplicateButton(int iSetup) {
 	return kNoChange;
 }
 
+CPress::TChange CPress::RecordButton(int iSetup, int iRecordState) {
+	switch (iRecordState) {
+		case CLauncher::kRecordReady:
+			return iSetup == CLauncher::kSetupLaunchMode ? MakeChange(kSetup, 0, CLauncher::kSetupRecordMode) : kNoChange;
+		case CLauncher::kRecordPicking:
+			return MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
+		case CLauncher::kRecordArmed:
+		case CLauncher::kRecordRecording:
+			return MakeChange(kRecord, 0, 0);
+		default:
+			return kNoChange;
+	}
+}
+
 CPress::TChange CPress::BackButton(int iSetup) {
 	if (iSetup == CLauncher::kSetupLaunchMode) {
 		return kNoChange;
 	}
-	if (iSetup == CLauncher::kSetupClearMode || CLauncher::IsDuplicateMode(iSetup)) {
+	if (iSetup == CLauncher::kSetupClearMode || CLauncher::IsDuplicateMode(iSetup) || iSetup == CLauncher::kSetupRecordMode) {
 		return MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
 	}
 	if (CLauncher::IsOutroEditing(iSetup)) {

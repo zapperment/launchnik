@@ -410,6 +410,35 @@ void TestControllerNumbers() {
 	CHECK(CLive::SwitchNumber(-1) == -1);
 }
 
+// The record message goes before every controller, sustain included, and
+// reaches the other end also from a track that is not live.
+void TestTheRecordMessageGoesFirst() {
+	CLive live;
+	CListener listener(0);
+	Connect(live, listener);
+	live.SetLive(0, true);
+	Run(live, listener, 30);
+	live.SetSustain(1.0);
+	live.SetRecord(0, 64);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kRecordNumber) == 64);
+	CHECK(listener.GetController(64) != 127);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(64) == 127);
+	live.SetRecord(0, 127);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kRecordNumber) == 127);
+	// The same value again is no new message.
+	live.SetRecord(0, 127);
+	live.SetModWheel(1.0);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kModWheelNumber) == 127);
+	live.SetLive(0, false);
+	live.SetRecord(0, 0);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kRecordNumber) == 0);
+}
+
 } // namespace
 
 int main() {
@@ -426,6 +455,7 @@ int main() {
 	TestALiveTrackPassesPedalsOn();
 	TestATrackNoLongerLivePutsItsPedalsOff();
 	TestSustainGoesFirst();
+	TestTheRecordMessageGoesFirst();
 	TestTheMostSignificantBitsAlwaysFollow();
 	TestAMovingPitchBendHoldsNothingUp();
 	TestPitchBendIsSentInFourteenBits();

@@ -1038,6 +1038,244 @@ void TestOutOfRangeLengthIsIgnored() {
 	CHECK(IsLight(launcher.GetSceneLight(3), CLauncher::kFlashing, CLauncher::kColourGreen));
 }
 
+// Picks a launch button as the record clip, as a press in record mode does.
+void PickRecordClip(CLauncher& ioLauncher, int iTrack, int iRow, int& ioPick) {
+	ioLauncher.SetSelection(iTrack, iRow);
+	ioPick = CLauncher::RecordPick(CLauncher::ButtonIndex(iTrack, iRow), ioPick);
+	ioLauncher.SetRecordPick(ioPick);
+	ioLauncher.SetSetup(CLauncher::kSetupLaunchMode);
+}
+
+void TestRecordState() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.Advance(Stopped());
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordNoLiveTrack);
+	launcher.SetLive(3, true);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
+	launcher.SetSetup(CLauncher::kSetupClearMode);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordInactive);
+	launcher.SetSetup(CLauncher::kSetupLaunchMode);
+	launcher.SetLength(CLauncher::kLengthImmediate);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordInactive);
+	launcher.SetLength(CLauncher::kDefaultLength);
+	launcher.SetSetup(CLauncher::kSetupRecordMode);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordPicking);
+}
+
+void TestRecordModeLights() {
+	CLauncher launcher;
+	launcher.SetClipPresent(3, 2, true);
+	launcher.SetClipColour(3, 2, CLauncher::kColourBlue);
+	launcher.SetClipPresent(5, 2, true);
+	launcher.SetLive(3, true);
+	launcher.SetSetup(CLauncher::kSetupRecordMode);
+	launcher.Advance(Stopped());
+	// The launch buttons of live tracks flash, empty ones in white.
+	CHECK(IsLight(launcher.GetLight(3, 2), CLauncher::kFlashing, CLauncher::kColourBlue));
+	CHECK(IsLight(launcher.GetLight(3, 5), CLauncher::kFlashing, CLauncher::kColourWhite));
+	CHECK(IsUnlit(launcher.GetLight(5, 2)));
+	CHECK(IsUnlit(launcher.GetLight(0, 1)));
+	for (int scene = 1; scene <= CLauncher::kRowCount; ++scene) {
+		CHECK(IsUnlit(launcher.GetSceneLight(scene)));
+	}
+	CHECK(launcher.GetModeColour() == CLauncher::kModeRed);
+	CHECK(IsLight(launcher.GetBackButtonLight(), CLauncher::kVibrant, CLauncher::kColourWhite));
+	CHECK(launcher.GetBackLabelFrame() == 1);
+	CHECK(IsUnlit(launcher.GetSetupLight()));
+	CHECK(launcher.GetSetupCaptionFrame() == 1);
+	CHECK(IsUnlit(launcher.GetClearLight()));
+	CHECK(IsUnlit(launcher.GetDuplicateLight()));
+	CHECK(launcher.GetSideButtonsFrame() == CLauncher::kSideButtonsElsewhere);
+	CHECK(!CLauncher::IsSetupMode(CLauncher::kSetupRecordMode));
+	CHECK(!CLauncher::IsDuplicateMode(CLauncher::kSetupRecordMode));
+	CHECK(CLauncher::PickedButton(CLauncher::kSetupRecordMode) == -1);
+}
+
+void TestClipRecording() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.SetLive(2, true);
+	PlayThrough(launcher, kBar, kBar + 100);
+	int pick = 0;
+	PickRecordClip(launcher, 2, 4, pick);
+	launcher.Advance(Playing(kBar + 100));
+	// Armed: the clip is queued and flashes, the message is armed.
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordArmed);
+	CHECK(launcher.GetRecordButton() == CLauncher::ButtonIndex(2, 4));
+	CHECK(launcher.GetRecordMessage(2) == CLauncher::kRecordMessageArmed);
+	CHECK(launcher.GetRecordMessage(1) == CLauncher::kRecordMessageStop);
+	CHECK(launcher.GetLight(2, 4).fBrightness == CLauncher::kFlashing);
+	// Recording starts at the switch point at which the clip becomes active.
+	PlayThrough(launcher, kBar + 120, kInterval - kBatch);
+	CHECK(launcher.GetRecordMessage(2) == CLauncher::kRecordMessageArmed);
+	launcher.Advance(Playing(kInterval - kBatch / 2));
+	CHECK(launcher.GetButtonState(2, 4) == CLauncher::kActive);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordRecording);
+	CHECK(launcher.GetRecordMessage(2) == CLauncher::kRecordMessageRecord);
+	// Not ended by the batch after the switch point.
+	launcher.Advance(Playing(kInterval + kBatch / 2));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordRecording);
+	CHECK(IsLight(launcher.GetLight(2, 4), CLauncher::kVibrant, CLauncher::DefaultColour(2)));
+	// It ends at the next one, and the clip plays on.
+	PlayThrough(launcher, kInterval + 2 * kBatch, 2 * kInterval - kBatch);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordRecording);
+	launcher.Advance(Playing(2 * kInterval - kBatch / 2));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
+	CHECK(launcher.GetRecordMessage(2) == CLauncher::kRecordMessageStop);
+	CHECK(launcher.GetRecordButton() == -1);
+	CHECK(launcher.GetButtonState(2, 4) == CLauncher::kActive);
+	// The same launch button can be picked again.
+	PickRecordClip(launcher, 2, 4, pick);
+	launcher.Advance(Playing(2 * kInterval + kBatch));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordArmed);
+}
+
+void TestRecordingPickedJustAfterASwitchPoint() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.SetLive(0, true);
+	PlayThrough(launcher, kInterval - 3 * kBatch, kInterval + kBatch / 2);
+	int pick = 0;
+	PickRecordClip(launcher, 0, 2, pick);
+	launcher.Advance(Playing(kInterval + kBatch / 2));
+	CHECK(launcher.GetButtonState(0, 2) == CLauncher::kActive);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordRecording);
+}
+
+void TestRecordingCalledOff() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.SetLive(2, true);
+	launcher.SetLive(5, true);
+	PlayThrough(launcher, kBar, kBar + 100);
+	int pick = 0;
+
+	// By the record button.
+	PickRecordClip(launcher, 2, 4, pick);
+	launcher.Advance(Playing(kBar + 100));
+	pick = 0;
+	launcher.SetRecordPick(pick);
+	launcher.Advance(Playing(kBar + 120));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
+	CHECK(launcher.GetRecordMessage(2) == CLauncher::kRecordMessageStop);
+
+	// By another clip chosen on the track.
+	PickRecordClip(launcher, 2, 4, pick);
+	launcher.Advance(Playing(kBar + 140));
+	launcher.SetSelection(2, 6);
+	launcher.Advance(Playing(kBar + 160));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
+
+	// Not by another track.
+	PickRecordClip(launcher, 2, 4, pick);
+	launcher.Advance(Playing(kBar + 180));
+	launcher.SetSelection(5, 6);
+	launcher.Advance(Playing(kBar + 200));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordArmed);
+
+	// Not by a jump either, while armed.
+	launcher.Advance(Playing(3 * kBar));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordArmed);
+
+	// By the track ceasing to be live.
+	launcher.SetLive(2, false);
+	launcher.Advance(Playing(3 * kBar + kBatch));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
+	launcher.SetLive(2, true);
+
+	// By the length becoming immediate.
+	PickRecordClip(launcher, 2, 4, pick);
+	launcher.Advance(Playing(3 * kBar + 2 * kBatch));
+	launcher.SetLength(CLauncher::kLengthImmediate);
+	launcher.Advance(Playing(3 * kBar + 3 * kBatch));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordInactive);
+	CHECK(launcher.GetRecordMessage(2) == CLauncher::kRecordMessageStop);
+	// A pick with the length immediate arms nothing.
+	PickRecordClip(launcher, 2, 4, pick);
+	launcher.Advance(Playing(3 * kBar + 4 * kBatch));
+	CHECK(launcher.GetRecordButton() == -1);
+	launcher.SetLength(CLauncher::kDefaultLength);
+
+	// By the transport stopping.
+	PickRecordClip(launcher, 2, 4, pick);
+	launcher.Advance(Playing(3 * kBar + 5 * kBatch));
+	launcher.Advance(Stopped(3 * kBar + 6 * kBatch));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
+
+	// A pick on a track that is not live arms nothing.
+	launcher.SetLive(5, false);
+	PickRecordClip(launcher, 5, 4, pick);
+	launcher.Advance(Stopped(3 * kBar + 6 * kBatch));
+	CHECK(launcher.GetRecordButton() == -1);
+}
+
+void TestRecordingEnded() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.SetLive(2, true);
+	int pick = 0;
+	PlayThrough(launcher, kBar, kBar + 100);
+	PickRecordClip(launcher, 2, 4, pick);
+	PlayThrough(launcher, kBar + 100, kInterval + kBatch);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordRecording);
+	// By a jump of the song position.
+	launcher.Advance(Playing(3 * kBar));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
+
+	// By the record button, at once.
+	PickRecordClip(launcher, 2, 4, pick);
+	PlayThrough(launcher, 3 * kBar + kBatch, kInterval + kBatch);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordRecording);
+	pick = 0;
+	launcher.SetRecordPick(pick);
+	launcher.Advance(Playing(kInterval + kBatch));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
+
+	// By the record clip being made empty.
+	PickRecordClip(launcher, 2, 4, pick);
+	PlayThrough(launcher, kInterval + 2 * kBatch, 2 * kInterval + kBatch);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordRecording);
+	launcher.SetClipPresent(2, 4, false);
+	launcher.Advance(Playing(2 * kInterval + kBatch));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
+}
+
+void TestRecordingWhileStopped() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.SetLive(1, true);
+	launcher.Advance(Stopped());
+	int pick = 0;
+	PickRecordClip(launcher, 1, 3, pick);
+	launcher.Advance(Stopped());
+	// The clip is launched at once, but recording waits for the song.
+	CHECK(launcher.GetButtonState(1, 3) == CLauncher::kActive);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordArmed);
+	CHECK(launcher.GetLight(1, 3).fBrightness == CLauncher::kFlashing);
+	launcher.Advance(Stopped());
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordArmed);
+	// Started from a switch point, it records from there.
+	launcher.Advance(Playing(0.0));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordRecording);
+}
+
+void TestPickingTheActiveClipRelaunchesIt() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.SetLandingPresent(2, 4, true);
+	launcher.SetLive(2, true);
+	OpenWith(launcher, 2, 4);
+	PlayThrough(launcher, kBar, kBar + 100);
+	int pick = 0;
+	PickRecordClip(launcher, 2, 4, pick);
+	launcher.Advance(Playing(kBar + 100));
+	CHECK(launcher.IsRelaunched(2));
+	PlayThrough(launcher, kBar + 120, kInterval + kBatch);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordRecording);
+	CHECK(launcher.PlaysLanding(2));
+}
+
 } // namespace
 
 void TestModeColourFollowsTheSetupStep() {
@@ -1756,14 +1994,12 @@ void TestClearedClipComesBackAtTheSwitchPoint() {
 void TestClearButtonLights() {
 	CLauncher launcher;
 	CHECK(IsLight(launcher.GetClearLight(), CLauncher::kDim, CLauncher::kColourWhite));
-	CHECK(launcher.GetClearLightFrame() == 1 + 2 * CLauncher::kColourWhite);
-	CHECK(launcher.GetClearCaptionFrame() == 0);
+	CHECK(launcher.GetSideButtonsFrame() == CLauncher::kSideButtonsLaunchMode);
 
 	// In clear mode it is red, the mode colour, like its caption.
 	launcher.SetSetup(CLauncher::kSetupClearMode);
 	CHECK(IsLight(launcher.GetClearLight(), CLauncher::kVibrant, CLauncher::kColourRed));
-	CHECK(launcher.GetClearLightFrame() == 2 + 2 * CLauncher::kColourRed);
-	CHECK(launcher.GetClearCaptionFrame() == 2);
+	CHECK(launcher.GetSideButtonsFrame() == CLauncher::kSideButtonsClearMode);
 
 	// In setup mode and duplicate mode it does nothing, so it is dark, with
 	// its caption dark grey.
@@ -1774,8 +2010,7 @@ void TestClearButtonLights() {
 	for (int step : steps) {
 		launcher.SetSetup(step);
 		CHECK(IsUnlit(launcher.GetClearLight()));
-		CHECK(launcher.GetClearLightFrame() == 0);
-		CHECK(launcher.GetClearCaptionFrame() == 1);
+		CHECK(launcher.GetSideButtonsFrame() == (CLauncher::IsDuplicateMode(step) ? CLauncher::kSideButtonsDuplicateMode : CLauncher::kSideButtonsElsewhere));
 	}
 }
 
@@ -3211,7 +3446,8 @@ void TestDuplicateModeStates() {
 	// Source picking, then destination picking for each launch button and
 	// each scene, after clear mode.
 	CHECK(CLauncher::kSetupSourcePicking == CLauncher::kSetupClearMode + 1);
-	CHECK(CLauncher::kSetupCount == 396);
+	CHECK(CLauncher::kSetupRecordMode == 396);
+	CHECK(CLauncher::kSetupCount == 397);
 	CHECK(CLauncher::SetupForClipDestinationPicking(0, 1) == 324);
 	CHECK(CLauncher::SetupForClipDestinationPicking(7, 8) == 387);
 	CHECK(CLauncher::SetupForSceneDestinationPicking(1) == 388);
@@ -3220,8 +3456,8 @@ void TestDuplicateModeStates() {
 	CHECK(!CLauncher::IsDuplicateMode(CLauncher::kSetupLaunchMode));
 	CHECK(!CLauncher::IsDuplicateMode(CLauncher::kSetupClearMode));
 	CHECK(CLauncher::IsDuplicateMode(CLauncher::kSetupSourcePicking));
-	CHECK(CLauncher::IsDuplicateMode(CLauncher::kSetupCount - 1));
-	CHECK(!CLauncher::IsDuplicateMode(CLauncher::kSetupCount));
+	CHECK(CLauncher::IsDuplicateMode(CLauncher::kSetupRecordMode - 1));
+	CHECK(!CLauncher::IsDuplicateMode(CLauncher::kSetupRecordMode));
 
 	// Duplicate mode is not part of setup mode.
 	CHECK(CLauncher::IsSetupMode(CLauncher::kSetupClipPicking));
@@ -3240,9 +3476,9 @@ void TestDuplicateModeStates() {
 	CHECK(CLauncher::SourceButton(CLauncher::kSetupSourcePicking) == -1);
 	CHECK(CLauncher::SourceScene(CLauncher::kSetupSourcePicking) == 0);
 
-	// The last state is a setup state like any other.
+	// The last state of duplicate mode is a setup state like any other.
 	CLauncher launcher;
-	launcher.SetSetup(CLauncher::kSetupCount - 1);
+	launcher.SetSetup(CLauncher::kSetupRecordMode - 1);
 	CHECK(launcher.GetModeColour() == CLauncher::kModeFuchsia);
 }
 
@@ -3359,16 +3595,14 @@ void TestDuplicateModeWearsFuchsia() {
 		}
 		// The duplicate button and its caption are fuchsia.
 		CHECK(IsLight(launcher.GetDuplicateLight(), CLauncher::kVibrant, CLauncher::kColourFuchsia));
-		CHECK(launcher.GetDuplicateLightFrame() == 2 + 2 * CLauncher::kColourFuchsia);
-		CHECK(launcher.GetDuplicateCaptionFrame() == 2);
+		CHECK(launcher.GetSideButtonsFrame() == CLauncher::kSideButtonsDuplicateMode);
 	}
 }
 
 void TestDuplicateButtonLights() {
 	CLauncher launcher;
 	CHECK(IsLight(launcher.GetDuplicateLight(), CLauncher::kDim, CLauncher::kColourWhite));
-	CHECK(launcher.GetDuplicateLightFrame() == 1 + 2 * CLauncher::kColourWhite);
-	CHECK(launcher.GetDuplicateCaptionFrame() == 0);
+	CHECK(launcher.GetSideButtonsFrame() == CLauncher::kSideButtonsLaunchMode);
 
 	// In setup mode and clear mode it does nothing, so it is dark, with its
 	// caption dark grey.
@@ -3376,8 +3610,7 @@ void TestDuplicateButtonLights() {
 	for (int step : steps) {
 		launcher.SetSetup(step);
 		CHECK(IsUnlit(launcher.GetDuplicateLight()));
-		CHECK(launcher.GetDuplicateLightFrame() == 0);
-		CHECK(launcher.GetDuplicateCaptionFrame() == 1);
+		CHECK(launcher.GetSideButtonsFrame() == (step == CLauncher::kSetupClearMode ? CLauncher::kSideButtonsClearMode : CLauncher::kSideButtonsElsewhere));
 	}
 }
 
@@ -4595,6 +4828,14 @@ void TestSwitchesPackIntoOneNumber() {
 
 int main() {
 	TestInitialState();
+	TestRecordState();
+	TestRecordModeLights();
+	TestClipRecording();
+	TestRecordingPickedJustAfterASwitchPoint();
+	TestRecordingCalledOff();
+	TestRecordingEnded();
+	TestRecordingWhileStopped();
+	TestPickingTheActiveClipRelaunchesIt();
 	TestClickWhileStoppedTakesEffectAtOnce();
 	TestClickWhilePlayingQueuesUntilSwitchPoint();
 	TestStopButtonQueuesLikeALaunchButton();

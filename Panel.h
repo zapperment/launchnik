@@ -39,6 +39,8 @@ const TJBox_DisplayID kDisplayID_BackNames = 18;
 // one id (see LabelsPanel.h).
 const TJBox_DisplayID kDisplayID_OutputLabels = 19;
 const TJBox_DisplayID kDisplayID_LaunchLabels = 20;
+// The record button.
+const TJBox_DisplayID kDisplayID_RecordButton = 21;
 
 void HandlePanelGesture(TJBox_GestureArgs& iArgs);
 

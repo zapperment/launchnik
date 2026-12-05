@@ -20,6 +20,8 @@ format_version = "3.0"
 --   film strip frames of the clear button and its caption: 84, 85
 --   film strip frames of the duplicate button and its caption: 86, 87
 --   film strip frame of the setup button's caption: 88
+--   record clip picked:                    154
+--   record state:                          155
 --   film strip frame of the function select button of function f (0 = stop,
 --   1 = mute, 2 = solo):                   75 + f
 --   film strip frame of its caption:       80 + f
@@ -98,8 +100,8 @@ end
 -- Launch mode, clip picking, then clip editing, fill-in editing, landing
 -- editing, intro editing and outro editing for each of the launch buttons,
 -- then clear mode, then source picking, and destination picking for each
--- launch button and each scene
-local SETUP_COUNT = 4 + 6 * TRACK_COUNT * ROW_COUNT + ROW_COUNT
+-- launch button and each scene, then record mode
+local SETUP_COUNT = 5 + 6 * TRACK_COUNT * ROW_COUNT + ROW_COUNT
 
 -- Unlit, then dim, vibrant and flashing for each colour
 local LIGHT_COUNT = 1 + 3 * COLOUR_COUNT
@@ -185,7 +187,7 @@ local midi_cc_chart = {}
 -- editing, 130..193 = landing editing, 194..257 = intro editing and
 -- 258..321 = outro editing for one launch button, 322 = clear mode, 323 =
 -- source picking, 324..387 = destination picking for one launch button and
--- 388..395 for one scene as the source. Written by
+-- 388..395 for one scene as the source, 396 = record mode. Written by
 -- the panel and by control surfaces, read by the realtime code (see
 -- docs/adr/0002). Not saved: a song opens in launch mode.
 document_properties.setup = jbox.number{
@@ -360,42 +362,54 @@ rt_properties.forward_label_frame = jbox.number{
 	ui_type = plain_number(4),
 }
 
--- The frames the front panel shows of the clear button and of its caption: 0 = white, 1 = dark grey in setup mode and
--- duplicate mode, 2 = red in clear mode. Not Remote items: a codec can tell
--- them from the setup state.
-rt_properties.clear_light_frame = jbox.number{
+-- The frame the front panel shows of the clear button, the duplicate button
+-- and their captions, computed by the realtime code: 0 = launch mode, 1 =
+-- setup mode and record mode, where both are dark, 2 = clear mode, 3 =
+-- duplicate mode (see CLauncher::GetSideButtonsFrame). Not a Remote item: a
+-- codec can tell it from the setup state.
+--
+-- One property for the four widgets, not one for each: Recon refuses to
+-- create a device with more properties than Launchnik had in 1.0.0d42, with
+-- an error about the default of a stepped number at an unrelated line (seen
+-- on 2026-12-04, far below the documented limit of 10,000). Mind the count
+-- before adding a property.
+rt_properties.side_buttons_frame = jbox.number{
 	property_tag = 84,
 	default = 0,
-	steps = LIGHT_FRAME_COUNT,
-	ui_name = jbox.ui_text("text_clear_light"),
-	ui_type = plain_number(LIGHT_FRAME_COUNT - 1),
+	steps = 4,
+	ui_name = jbox.ui_text("text_side_buttons_frame"),
+	ui_type = plain_number(3),
 }
 
-rt_properties.clear_caption_frame = jbox.number{
-	property_tag = 85,
+-- The record clip picked in record mode: 0 = none, which calls off or ends
+-- recording, otherwise the launch button, numbered as for the shown clip (1
+-- to 64), or that plus 64. A pick flips between the two, so that picking the
+-- same launch button again is a change (see CLauncher::SetRecordPick).
+-- Written by the panel and by control surfaces; not saved and not
+-- automatable.
+document_properties.record = jbox.number{
+	property_tag = 154,
 	default = 0,
-	steps = 3,
-	ui_name = jbox.ui_text("text_clear_caption"),
-	ui_type = plain_number(2),
+	steps = 1 + 2 * TRACK_COUNT * ROW_COUNT,
+	persistence = "none",
+	ui_name = jbox.ui_text("text_record"),
+	ui_type = plain_number(2 * TRACK_COUNT * ROW_COUNT),
 }
+add_remote_item("record", "Record")
 
--- The same for the duplicate button: its caption is 0 = white, 1 = dark grey
--- in setup mode and clear mode, 2 = fuchsia in duplicate mode.
-rt_properties.duplicate_light_frame = jbox.number{
-	property_tag = 86,
+-- What the record button stands for, computed by the realtime code, which
+-- tells the panel and control surfaces what a press means: 0 = inactive, 1 =
+-- no live track, 2 = ready, 3 = record mode, 4 = armed, 5 = recording (see
+-- CLauncher::ERecordState). The front panel shows it as it is: the film
+-- strips of the record button and of its caption have a frame for each state.
+rt_properties.record_state = jbox.number{
+	property_tag = 155,
 	default = 0,
-	steps = LIGHT_FRAME_COUNT,
-	ui_name = jbox.ui_text("text_duplicate_light"),
-	ui_type = plain_number(LIGHT_FRAME_COUNT - 1),
+	steps = 6,
+	ui_name = jbox.ui_text("text_record_state"),
+	ui_type = plain_number(5),
 }
-
-rt_properties.duplicate_caption_frame = jbox.number{
-	property_tag = 87,
-	default = 0,
-	steps = 3,
-	ui_name = jbox.ui_text("text_duplicate_caption"),
-	ui_type = plain_number(2),
-}
+add_remote_item("record_state", "Record State")
 
 -- The frames the front panel shows of the setup button and of its caption,
 -- computed by the realtime code. The button is dim green in launch mode, dark

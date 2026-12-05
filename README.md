@@ -2,7 +2,7 @@
 
 Launchnik is a utility Rack Extension for Reason that launches Player patterns the way clips are launched in the session view of Ableton Live. It sends pattern-selecting CV to Combinators that wrap Player devices, and changes patterns only at regular points in the song, every four bars unless set otherwise, so that everything stays in time. Each track has six CV outputs: one or more of them select patterns, the others send unipolar or bipolar values that can glide from clip to clip, for filter sweeps or risers. What each launch button sends, and in which colour it shows, is set up on the panel itself.
 
-Version 1.0.0d42, a development build. Requires Reason 14 or later.
+Version 1.0.0d43, a development build. Requires Reason 14 or later.
 
 ## The panel
 
@@ -213,6 +213,18 @@ Launchnik then returns to launch mode, and the copy is one step in the undo hist
 
 The duplicate button is dim white in launch mode. In setup mode and clear mode it does nothing, so it is dark and its caption dark grey. It cannot be automated.
 
+## Recording clips
+
+With Launchnik Rec'n'Run you can record what you play into a clip. Connect a track's three live outputs to Rec'n'Run's live inputs, and one of its CV outputs in pattern mode to Rec'n'Run's Pattern Select input, and make the track live.
+
+1. Click the **record button** to the left of scene 8. It turns red, like the logo, and Launchnik enters **record mode**: every launch button of a live track flashes, in its clip's colour or, if empty, in white; everything else is dark.
+2. Click the launch button to record into, the **record clip**. It is launched, as in launch mode, and an empty one is switched on with a new clip, as SET/CLEAR does in setup mode. A new clip plays the pattern of its row on every CV output in pattern mode (pattern 2 in row 2, and so on), so that each records into a pattern of its own. Launchnik returns to launch mode; the record clip flashes, and the record button stays red. Picking the clip that is already playing relaunches it.
+3. At the next switch point Launchnik tells Rec'n'Run, through the control output, to record into the clip's pattern from its first bar, starting it if it was paused. At the switch point after that it tells it to stop recording; the clip and Rec'n'Run play on, and the record button turns dim white again.
+
+While the transport is stopped, the clip is launched at once, and recording starts at the first switch point the song reaches. Click the record button again to call recording off before it starts, or to end it at once; the back button and the record button leave record mode without picking anything. Recording is also called off, or ends, when the track stops being live, the length becomes immediate, the transport stops, you choose another clip or stop on the track before it starts, or the song position jumps while it records.
+
+The record button is dim white in launch mode; it does nothing while no track is live. In setup mode, clear mode and duplicate mode, and while the length is immediate, it does nothing, so it is dark and its caption dark grey. It cannot be automated. Rec'n'Run keeps what it recorded only with your next click on its REC, RUN or a pattern button, so click one of them before you save the song.
+
 ## Fill-ins
 
 A fill-in is a pattern that a clip plays for a short while instead of its own, such as a drum fill leading into the next pattern. Click the **fill-in button** to the left of scene 6: every track whose playing clip has a fill-in switches to it at once, without waiting for a switch point, and its launch button flashes in the fill-in's colour. At the next switch point each track goes back to its clip, or on to whatever was launched in the meantime. Tracks without a fill-in carry on as before.
@@ -346,7 +358,9 @@ For control surfaces, Launchnik provides these Remote items (N is the track, M t
 | `Fill-In Light` | Output only | As for a launch button: 1 = dim white, 8 = vibrant orange |
 | `Forward Light` | Output only | As for a launch button: 0 = unlit, 8 = vibrant orange, 29 = vibrant blue, 41 = vibrant pink, 20 = vibrant turquoise |
 | `Switch Interval` | Input and output | 0 = immediate, 1 = one beat, 2 = half a bar, 3–7 = 1, 2, 4, 8 and 16 bars |
-| `Setup` | Input and output | 0 = launch mode, 1 = clip picking, 2–65 = clip editing, 66–129 = fill-in editing, 130–193 = landing editing, 194–257 = intro editing and 258–321 = outro editing for launch button 1–64, counted down track 1 first, 322 = clear mode, 323 = source picking, 324–387 = destination picking for launch button 1–64 as the source, 388–395 = destination picking for scene 1–8 as the source |
+| `Setup` | Input and output | 0 = launch mode, 1 = clip picking, 2–65 = clip editing, 66–129 = fill-in editing, 130–193 = landing editing, 194–257 = intro editing and 258–321 = outro editing for launch button 1–64, counted down track 1 first, 322 = clear mode, 323 = source picking, 324–387 = destination picking for launch button 1–64 as the source, 388–395 = destination picking for scene 1–8 as the source, 396 = record mode |
+| `Record` | Input and output | The record clip: 0 = none, which calls off or ends recording; 1–64 for launch button 1–64, counted down track 1 first, or 65–128 for the same; a pick in record mode flips between the two halves, so that picking the same launch button again is a change |
+| `Record State` | Output only | What a press of the record button means and what it shows: 0 = nothing (dark), 1 = nothing, no track is live (dim white), 2 = enter record mode (dim white), 3 = record mode, return to launch mode (red), 4 = armed, 5 = recording, call off or end it (red) |
 
 A light is what the launch button shows on the panel, in launch mode and in setup mode alike, so a surface that shows the lights mirrors the panel. "Flashing" is one steady value; the surface flashes by itself.
 

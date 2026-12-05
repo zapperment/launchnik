@@ -19,12 +19,13 @@ Each **track** has three **live outputs**. The gate and note outputs speak Blams
   | Switch 1 to 4 (0 or 127) | 75 to 78 |
   | Control 5 to 8 | 89 to 92 |
   | Switch 5 to 8 (0 or 127) | 93 to 96 |
+  | Record message (0 stop, 64 armed, 127 record) | 102 |
 
 - Pitch bend is 14 bits, 8192 at rest. The least significant bits are sent before the most significant ones, which always follow them, with nothing in between but the sustain pedal, so a receiver applies the bend when the most significant bits arrive.
 - A receiver reads the cable like a note cable and, after each batch in which channel 0 or channel 1 changed, sets the controller numbered on channel 0 to the value on channel 1. A packet repeating the one before carries nothing new, so it may be ignored.
 - When a track becomes **live**, every controller is sent once, at its current value; after that only changes are sent. When it stops being live, the sustain pedal and the foot switch are sent as off; a receiver does the same when the cable is unplugged. Everything else stays where it was.
 
-This leaves room for more controllers later, such as controlling Rec'n'Run's recording.
+This leaves room for more controllers later. The first was the record message of clip recording: it is not a controller of the keyboard but tells Rec'n'Run to arm, start or stop recording. It goes before every other controller, sustain included, since recording starts at a switch point, and is sent also from a track that is not live, so that a stop always arrives; a receiver reads 0 to 31 as stop, 32 to 95 as armed and 96 to 127 as record, and treats an unplugged cable as a stop.
 
 ## Considered options
 

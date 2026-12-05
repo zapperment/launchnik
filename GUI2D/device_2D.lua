@@ -359,7 +359,7 @@ front.caption_fill_in = {
 local CLEAR_TOP = LAUNCH_TOP + ROW_PITCH * 2
 front.lamp_clear = {
 	offset = { FILL_IN_LEFT, CLEAR_TOP },
-	{ path = "Side_Button_29frames", frames = 29 },
+	{ path = "Side_Button_Clear_4frames", frames = 4 },
 }
 front.click_clear = {
 	offset = { FILL_IN_LEFT, CLEAR_TOP },
@@ -367,7 +367,7 @@ front.click_clear = {
 }
 front.caption_clear = {
 	offset = { FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, CLEAR_TOP + BUTTON_HEIGHT + LABEL_GAP },
-	{ path = "Caption_Clear_3frames", frames = 3 },
+	{ path = "Caption_Clear_4frames", frames = 4 },
 }
 
 -- The duplicate button is a side button like the clear button, below it, to
@@ -376,7 +376,7 @@ front.caption_clear = {
 local DUPLICATE_TOP = LAUNCH_TOP + ROW_PITCH * 3
 front.lamp_duplicate = {
 	offset = { FILL_IN_LEFT, DUPLICATE_TOP },
-	{ path = "Side_Button_29frames", frames = 29 },
+	{ path = "Side_Button_Duplicate_4frames", frames = 4 },
 }
 front.click_duplicate = {
 	offset = { FILL_IN_LEFT, DUPLICATE_TOP },
@@ -384,7 +384,24 @@ front.click_duplicate = {
 }
 front.caption_duplicate = {
 	offset = { FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, DUPLICATE_TOP + BUTTON_HEIGHT + LABEL_GAP },
-	{ path = "Caption_Duplicate_3frames", frames = 3 },
+	{ path = "Caption_Duplicate_4frames", frames = 4 },
+}
+
+-- The record button is a side button like the clear button, to the left of
+-- scene 8. Its caption is white, dark grey where a press does nothing, or red
+-- in record mode and while a record clip is armed or recording.
+local RECORD_TOP = LAUNCH_TOP + ROW_PITCH * 7
+front.lamp_record = {
+	offset = { FILL_IN_LEFT, RECORD_TOP },
+	{ path = "Side_Button_Record_6frames", frames = 6 },
+}
+front.click_record = {
+	offset = { FILL_IN_LEFT, RECORD_TOP },
+	{ size = { 130, 135 } },
+}
+front.caption_record = {
+	offset = { FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, RECORD_TOP + BUTTON_HEIGHT + LABEL_GAP },
+	{ path = "Caption_Record_6frames", frames = 6 },
 }
 
 -- The function select buttons are side buttons in a row below the function
