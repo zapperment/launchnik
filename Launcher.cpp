@@ -82,6 +82,12 @@ CLauncher::CLauncher()
 	fFillInPlaying(false),
 	fFunction(kFunctionLive),
 	fLaunchedLast(-1),
+	fRecordPick(0),
+	fRecordPicked(false),
+	fRecordCalledOff(false),
+	fRecordButton(-1),
+	fRecording(kRecordingOff),
+	fRecordSwitchedInPreviousBatch(false),
 	fGraphHead(0),
 	fGraphSpan(0.0),
 	fGraphColumn(-1),
@@ -272,7 +278,7 @@ bool CLauncher::IsSetupMode(int iSetup) {
 }
 
 bool CLauncher::IsDuplicateMode(int iSetup) {
-	return iSetup >= kSetupSourcePicking && iSetup < kSetupCount;
+	return iSetup >= kSetupSourcePicking && iSetup < kSetupRecordMode;
 }
 
 int CLauncher::SetupForClipDestinationPicking(int iTrack, int iRow) {
@@ -291,7 +297,7 @@ int CLauncher::SourceButton(int iSetup) {
 }
 
 int CLauncher::SourceScene(int iSetup) {
-	if (iSetup >= kSetupFirstSceneDestinationPicking && iSetup < kSetupCount) {
+	if (iSetup >= kSetupFirstSceneDestinationPicking && iSetup < kSetupRecordMode) {
 		return iSetup - kSetupFirstSceneDestinationPicking + 1;
 	}
 	return 0;
@@ -638,6 +644,110 @@ void CLauncher::SetSetup(int iSetup) {
 	}
 }
 
+void CLauncher::SetRecordPick(int iPick) {
+	if (iPick < 0 || iPick >= kRecordPickCount || iPick == fRecordPick) {
+		return;
+	}
+	fRecordPick = iPick;
+	if (iPick == 0) {
+		fRecordCalledOff = true;
+		fRecordPicked = false;
+	}
+	else {
+		fRecordPicked = true;
+		fRecordCalledOff = false;
+	}
+}
+
+int CLauncher::RecordPick(int iButton, int iCurrent) {
+	const int pick = iButton + 1;
+	return iCurrent >= 1 && iCurrent <= kButtonCount ? pick + kButtonCount : pick;
+}
+
+int CLauncher::GetRecordButton() const {
+	return fRecording == kRecordingOff ? -1 : fRecordButton;
+}
+
+int CLauncher::GetRecordMessage(int iTrack) const {
+	if (fRecording == kRecordingOff || fRecordButton / kRowCount != iTrack) {
+		return kRecordMessageStop;
+	}
+	return fRecording == kRecordingArmed ? kRecordMessageArmed : kRecordMessageRecord;
+}
+
+CLauncher::ERecordState CLauncher::GetRecordState() const {
+	if (fRecording == kRecordingArmed) {
+		return kRecordArmed;
+	}
+	if (fRecording == kRecordingOn) {
+		return kRecordRecording;
+	}
+	if (fSetup == kSetupRecordMode) {
+		return kRecordPicking;
+	}
+	if (fSetup != kSetupLaunchMode || fLength == kLengthImmediate) {
+		return kRecordInactive;
+	}
+	for (int track = 0; track < kTrackCount; ++track) {
+		if (fLive[track]) {
+			return kRecordReady;
+		}
+	}
+	return kRecordNoLiveTrack;
+}
+
+// A pick arms the record clip; it records from the next switch point at which
+// it is active while the song plays, until the one after that. Its track
+// ceasing to be live, the length becoming immediate or the transport
+// stopping calls it off or ends it, and so does another clip or stop chosen
+// on its track before recording starts, or the record clip ceasing to be
+// active while it records, or a jump of the song position while it records.
+void CLauncher::AdvanceRecording(const TTransport& iTransport, bool iWasPlaying, bool iJump, bool iSwitchPointInBatch, bool iSwitchPointInPreviousBatch) {
+	if (fRecordCalledOff) {
+		fRecording = kRecordingOff;
+		fRecordCalledOff = false;
+	}
+	if (fRecordPicked) {
+		fRecordPicked = false;
+		const int button = (fRecordPick - 1) % kButtonCount;
+		const int track = button / kRowCount;
+		fRecording = kRecordingOff;
+		if (fLive[track] && fLength != kLengthImmediate) {
+			fRecordButton = button;
+			fRecording = kRecordingArmed;
+		}
+	}
+	bool switched = false;
+	if (fRecording != kRecordingOff) {
+		const int track = fRecordButton / kRowCount;
+		const int row = fRecordButton % kRowCount + 1;
+		const bool stopped = iWasPlaying && !iTransport.fPlaying;
+		if (!fLive[track] || fLength == kLengthImmediate || stopped) {
+			fRecording = kRecordingOff;
+		}
+		else if (fRecording == kRecordingArmed && Target(track) != row) {
+			fRecording = kRecordingOff;
+		}
+		else if (fRecording == kRecordingOn && (fActive[track] != row || iJump)) {
+			fRecording = kRecordingOff;
+		}
+		else {
+			// As with launching, a batch after a switch point still counts
+			// as being on it, unless recording started or ended there.
+			const bool atSwitchPoint = iTransport.fPlaying && (iSwitchPointInBatch || (iSwitchPointInPreviousBatch && !fRecordSwitchedInPreviousBatch));
+			if (atSwitchPoint && fRecording == kRecordingOn) {
+				fRecording = kRecordingOff;
+				switched = true;
+			}
+			else if (atSwitchPoint && fActive[track] == row) {
+				fRecording = kRecordingOn;
+				switched = true;
+			}
+		}
+	}
+	fRecordSwitchedInPreviousBatch = switched;
+}
+
 void CLauncher::SetLength(int iLength) {
 	if (iLength >= 0 && iLength < kLengthCount) {
 		fLength = iLength;
@@ -933,6 +1043,7 @@ void CLauncher::Advance(const TTransport& iTransport) {
 	bool switchNow = true;
 	bool switchPointInBatch = false;
 	const bool switchPointInPreviousBatch = fSwitchPointInPreviousBatch;
+	const bool wasPlaying = fHasPreviousTransport && fPreviousTransport.fPlaying;
 
 	if (iTransport.fPlaying) {
 		switchPointInBatch = ContainsSwitchPoint(iTransport);
@@ -1005,7 +1116,12 @@ void CLauncher::Advance(const TTransport& iTransport) {
 	// A launch of the active clip relaunches it, before any selection takes
 	// effect: a clip that becomes active at once, while the transport is
 	// stopped, has not been relaunched. With the length immediate nothing
-	// waits for a switch point, so nothing lands.
+	// waits for a switch point, so nothing lands. Picking the active clip as
+	// the record clip relaunches it too.
+	if (fRecordPicked && fRecordPick > 0) {
+		const int button = (fRecordPick - 1) % kButtonCount;
+		fRelaunchTriggered[button / kRowCount] = true;
+	}
 	for (int track = 0; track < kTrackCount; ++track) {
 		if (fRelaunchTriggered[track] && fLength != kLengthImmediate && fActive[track] != kSelectionStop && Target(track) == fActive[track]) {
 			fRelaunched[track] = true;
@@ -1113,6 +1229,7 @@ void CLauncher::Advance(const TTransport& iTransport) {
 			fRelaunched[track] = false;
 		}
 	}
+	AdvanceRecording(iTransport, wasPlaying, jump, switchPointInBatch, switchPointInPreviousBatch);
 	UpdateValues(iTransport);
 	RecordGraphs(iTransport);
 }
@@ -1667,6 +1784,9 @@ CLauncher::TLight CLauncher::GetLight(int iTrack, int iRow) const {
 	if (IsDuplicateMode(fSetup)) {
 		return GetDuplicateModeLight(iTrack, iRow);
 	}
+	if (fSetup == kSetupRecordMode) {
+		return GetRecordModeLight(iTrack, iRow);
+	}
 	// Clip editing, fill-in editing, landing editing, intro editing and outro
 	// editing are laid out and lit the same: only the labels tell them apart.
 	return GetEditingLight(iTrack, iRow, EditedSettings());
@@ -1674,6 +1794,10 @@ CLauncher::TLight CLauncher::GetLight(int iTrack, int iRow) const {
 
 CLauncher::TLight CLauncher::GetLaunchModeLight(int iTrack, int iRow) const {
 	const TClip& clip = Clip(iTrack, iRow);
+	// An armed record clip flashes until recording starts.
+	if (fRecording == kRecordingArmed && ButtonIndex(iTrack, iRow) == fRecordButton && clip.fPresent) {
+		return MakeLight(kFlashing, clip.fColour);
+	}
 	switch (GetButtonState(iTrack, iRow)) {
 		// An active clip flashes while a change of its pattern waits for the switch point.
 		// While it plays its fill-in, it flashes in the fill-in's colour, and
@@ -1700,6 +1824,16 @@ CLauncher::TLight CLauncher::GetLaunchModeLight(int iTrack, int iRow) const {
 }
 
 CLauncher::TLight CLauncher::GetClipPickingLight(int iTrack, int iRow) const {
+	const TClip& clip = Clip(iTrack, iRow);
+	return MakeLight(kFlashing, clip.fPresent ? clip.fColour : kColourWhite);
+}
+
+// Every launch button of a live track flashes, in its clip's colour or in
+// white if it is empty, prompting the user to pick the record clip.
+CLauncher::TLight CLauncher::GetRecordModeLight(int iTrack, int iRow) const {
+	if (!fLive[iTrack]) {
+		return kUnlitLight;
+	}
 	const TClip& clip = Clip(iTrack, iRow);
 	return MakeLight(kFlashing, clip.fPresent ? clip.fColour : kColourWhite);
 }
@@ -1840,6 +1974,9 @@ CLauncher::TLight CLauncher::GetSceneLight(int iScene) const {
 		const bool copyable = iScene >= 1 && iScene <= kRowCount && SceneHasClips(iScene);
 		return copyable ? MakeLight(kFlashing, kColourFuchsia) : kUnlitLight;
 	}
+	if (fSetup == kSetupRecordMode) {
+		return kUnlitLight;
+	}
 	if (IsDuplicateMode(fSetup)) {
 		const int source = SourceScene(fSetup);
 		if (source == 0 || iScene < 1 || iScene > kRowCount) {
@@ -1876,7 +2013,7 @@ CLauncher::EModeColour CLauncher::GetModeColour() const {
 	if (fSetup == kSetupClipPicking) {
 		return kModeGreen;
 	}
-	if (fSetup == kSetupClearMode) {
+	if (fSetup == kSetupClearMode || fSetup == kSetupRecordMode) {
 		return kModeRed;
 	}
 	if (IsDuplicateMode(fSetup)) {
@@ -1913,7 +2050,7 @@ CLauncher::TLight CLauncher::GetBackButtonLight() const {
 	if (fSetup == kSetupLaunchMode) {
 		return kUnlitLight;
 	}
-	if (fSetup == kSetupClipPicking || fSetup == kSetupClearMode || IsDuplicateMode(fSetup)) {
+	if (fSetup == kSetupClipPicking || fSetup == kSetupClearMode || IsDuplicateMode(fSetup) || fSetup == kSetupRecordMode) {
 		return MakeLight(kVibrant, kColourWhite);
 	}
 	if (IsFillInEditing(fSetup)) {
@@ -1937,7 +2074,7 @@ CLauncher::TLight CLauncher::GetSetupLight() const {
 	if (fSetup == kSetupLaunchMode) {
 		return MakeLight(kDim, kColourGreen);
 	}
-	if (fSetup == kSetupClearMode || IsDuplicateMode(fSetup)) {
+	if (fSetup == kSetupClearMode || IsDuplicateMode(fSetup) || fSetup == kSetupRecordMode) {
 		return kUnlitLight;
 	}
 	if (fSetup == kSetupClipPicking) {
@@ -1983,7 +2120,7 @@ int CLauncher::GetBackLabelFrame() const {
 	if (fSetup == kSetupLaunchMode) {
 		return 0;
 	}
-	if (fSetup == kSetupClipPicking || fSetup == kSetupClearMode || IsDuplicateMode(fSetup)) {
+	if (fSetup == kSetupClipPicking || fSetup == kSetupClearMode || IsDuplicateMode(fSetup) || fSetup == kSetupRecordMode) {
 		return 1;
 	}
 	if (IsFillInEditing(fSetup)) {
@@ -2052,17 +2189,6 @@ CLauncher::TLight CLauncher::GetClearLight() const {
 	return fSetup == kSetupClearMode ? MakeLight(kVibrant, kColourRed) : kUnlitLight;
 }
 
-int CLauncher::GetClearLightFrame() const {
-	return LightFrame(GetClearLight());
-}
-
-int CLauncher::GetClearCaptionFrame() const {
-	if (fSetup == kSetupLaunchMode) {
-		return 0;
-	}
-	return fSetup == kSetupClearMode ? 2 : 1;
-}
-
 CLauncher::TLight CLauncher::GetDuplicateLight() const {
 	if (fSetup == kSetupLaunchMode) {
 		return MakeLight(kDim, kColourWhite);
@@ -2070,15 +2196,14 @@ CLauncher::TLight CLauncher::GetDuplicateLight() const {
 	return IsDuplicateMode(fSetup) ? MakeLight(kVibrant, kColourFuchsia) : kUnlitLight;
 }
 
-int CLauncher::GetDuplicateLightFrame() const {
-	return LightFrame(GetDuplicateLight());
-}
-
-int CLauncher::GetDuplicateCaptionFrame() const {
+CLauncher::ESideButtonsFrame CLauncher::GetSideButtonsFrame() const {
 	if (fSetup == kSetupLaunchMode) {
-		return 0;
+		return kSideButtonsLaunchMode;
 	}
-	return IsDuplicateMode(fSetup) ? 2 : 1;
+	if (fSetup == kSetupClearMode) {
+		return kSideButtonsClearMode;
+	}
+	return IsDuplicateMode(fSetup) ? kSideButtonsDuplicateMode : kSideButtonsElsewhere;
 }
 
 // It is lit while it leads somewhere, in the mode colour of the step it leads

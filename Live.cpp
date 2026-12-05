@@ -66,6 +66,8 @@ CLive::CLive() {
 			dirty = false;
 		}
 		track.fNextController = 0;
+		track.fRecord = 0;
+		track.fRecordDirty = false;
 		track.fGateValue = 0.0f;
 		track.fNoteValue = 0.0f;
 		track.fControlValue = 0.0f;
@@ -171,6 +173,17 @@ void CLive::SetLive(int iTrack, bool iLive) {
 	}
 }
 
+void CLive::SetRecord(int iTrack, int iValue) {
+	if (iTrack < 0 || iTrack >= kTrackCount) {
+		return;
+	}
+	const int value = Clamp(iValue, 0, 127);
+	if (fTracks[iTrack].fRecord != value) {
+		fTracks[iTrack].fRecord = value;
+		fTracks[iTrack].fRecordDirty = true;
+	}
+}
+
 bool CLive::IsLive(int iTrack) const {
 	return iTrack >= 0 && iTrack < kTrackCount && fTracks[iTrack].fLive;
 }
@@ -202,7 +215,15 @@ void CLive::AdvanceTrack(TTrack& ioTrack) {
 	// The control output takes one controller a batch, its number and its
 	// value as the two events, taking turns so that a pitch bend that keeps
 	// moving does not hold up the others. Only sustain goes first, since
-	// Rec'n'Run holds notes with it.
+	// Rec'n'Run holds notes with it. The record message goes before all of
+	// them, since it starts recording at a switch point.
+	if (ioTrack.fRecordDirty) {
+		ioTrack.fRecordDirty = false;
+		ioTrack.fControlSender.push_note_event(kNumberChannel, static_cast<TJBox_UInt8>(kRecordNumber));
+		ioTrack.fControlSender.push_note_event(kValueChannel, static_cast<TJBox_UInt8>(ioTrack.fRecord));
+		ioTrack.fControlValue = ioTrack.fControlSender.pop_polynote_value();
+		return;
+	}
 	const int controller = NextDirtyController(ioTrack);
 	if (controller >= 0) {
 		const int value = !ioTrack.fLive && GoesOffWhenNotLive(controller) ? 0 : fControllers[controller];

@@ -24,10 +24,23 @@
 #   INTRO in pink and SET OUTRO in turquoise.
 # - GUI2D/Caption_Fill_In_2frames.png holds the caption of the fill-in button:
 #   white, orange.
-# - GUI2D/Caption_Clear_3frames.png holds the caption of the clear button:
-#   white, then dark grey like an unlit label, then red.
-# - GUI2D/Caption_Duplicate_3frames.png holds the caption of the duplicate
-#   button: white, then dark grey like an unlit label, then fuchsia.
+# - GUI2D/Caption_Clear_4frames.png and Caption_Duplicate_4frames.png hold
+#   the captions of the clear button and of the duplicate button, a frame for
+#   each of launch mode, setup mode and record mode, clear mode and duplicate
+#   mode: white, dark grey like an unlit label, then red for CLEAR in clear
+#   mode and fuchsia for DUPLICATE in duplicate mode, dark grey otherwise.
+# - GUI2D/Side_Button_Clear_4frames.png and Side_Button_Duplicate_4frames.png
+#   hold the buttons themselves, for the same four, cut from
+#   Side_Button_29frames.png: dim white, unlit, then vibrant red for the clear
+#   button in clear mode and vibrant fuchsia for the duplicate button in
+#   duplicate mode, unlit otherwise.
+# - GUI2D/Caption_Record_6frames.png holds the caption of the record button,
+#   a frame for each record state: dark grey like an unlit label while
+#   inactive, white with no live track and when ready, red in record mode,
+#   while armed and while recording.
+# - GUI2D/Side_Button_Record_6frames.png holds the record button itself, a
+#   frame for each record state, cut from Side_Button_29frames.png: unlit,
+#   dim white twice, vibrant red three times.
 # - GUI2D/Caption_Mute_2frames.png, Caption_Solo_2frames.png and
 #   Caption_Stop_2frames.png hold the captions of the function select buttons:
 #   white, then yellow, blue and red.
@@ -186,8 +199,28 @@ draw_step_strip() {
 draw_step_strip "$BACK_LINES" northeast GUI2D/Label_Back_7frames.png
 draw_step_strip "$FORWARD_LINES" northwest GUI2D/Label_Forward_5frames.png
 draw_strip "$SCENE_SIZE" "$POINTSIZE" FILL-IN GUI2D/Caption_Fill_In_2frames.png "$WHITE" "$ORANGE"
-draw_strip "$SCENE_SIZE" "$POINTSIZE" CLEAR GUI2D/Caption_Clear_3frames.png "$WHITE" "$UNLIT" "$RED"
-draw_strip "$SCENE_SIZE" "$POINTSIZE" DUPLICATE GUI2D/Caption_Duplicate_3frames.png "$WHITE" "$UNLIT" "$FUCHSIA"
+draw_strip "$SCENE_SIZE" "$POINTSIZE" CLEAR GUI2D/Caption_Clear_4frames.png "$WHITE" "$UNLIT" "$RED" "$UNLIT"
+draw_strip "$SCENE_SIZE" "$POINTSIZE" DUPLICATE GUI2D/Caption_Duplicate_4frames.png "$WHITE" "$UNLIT" "$UNLIT" "$FUCHSIA"
+draw_strip "$SCENE_SIZE" "$POINTSIZE" RECORD GUI2D/Caption_Record_6frames.png "$UNLIT" "$WHITE" "$WHITE" "$RED" "$RED" "$RED"
+
+# The frames of Side_Button_29frames.png are 135 pixels high: 0 is unlit, 1
+# dim white, 4 vibrant red, 26 vibrant fuchsia. side_button_strip cuts the
+# frames given out of it, in order, into the file given first.
+side_button_strip() {
+	target=$1
+	shift
+	index=0
+	for frame in "$@"; do
+		magick GUI2D/Side_Button_29frames.png -crop "130x135+0+$((frame * 135))" +repage "PNG32:$WORK/lamp$index.png"
+		index=$((index + 1))
+	done
+	magick "$WORK"/lamp[0-$((index - 1))].png -background none -append +repage "PNG32:$target"
+	rm "$WORK"/lamp*.png
+	echo "Wrote $target"
+}
+side_button_strip GUI2D/Side_Button_Clear_4frames.png 1 0 4 0
+side_button_strip GUI2D/Side_Button_Duplicate_4frames.png 1 0 0 26
+side_button_strip GUI2D/Side_Button_Record_6frames.png 0 1 1 4 4 4
 draw_strip "$SCENE_SIZE" "$POINTSIZE" MUTE GUI2D/Caption_Mute_2frames.png "$WHITE" "$YELLOW"
 draw_strip "$SCENE_SIZE" "$POINTSIZE" SOLO GUI2D/Caption_Solo_2frames.png "$WHITE" "$BLUE"
 draw_strip "$SCENE_SIZE" "$POINTSIZE" STOP GUI2D/Caption_Stop_2frames.png "$WHITE" "$RED"

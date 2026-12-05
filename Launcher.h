@@ -10,7 +10,8 @@
 // immediate, clip picking, clip editing, fill-in, fill-in editing, landing,
 // landing editing, intro, intro editing, outro, outro editing, one-bar
 // pattern, relaunch, forward button, clear mode,
-// clear button, duplicate mode, duplicate button, source, destination, source
+// clear button, record button, record mode, record clip, armed, record
+// message, duplicate mode, duplicate button, source, destination, source
 // picking, destination picking, scene,
 // segment, interval meter, function, function button, function select button,
 // stop, muted, soloed, solo-muted, CV output, CV mode, pattern, unipolar value,
@@ -130,10 +131,10 @@ class CLauncher {
 
 	// The setup state is one number: launch mode, clip picking, clip editing,
 	// fill-in editing, landing editing, intro editing or outro editing for one
-	// launch button, clear mode, or
+	// launch button, clear mode,
 	// duplicate mode: source picking, then destination picking for a launch
-	// button or a scene as the source. Clear mode and duplicate mode are not
-	// part of setup mode.
+	// button or a scene as the source, or record mode. Clear mode, duplicate
+	// mode and record mode are not part of setup mode.
 	public: static const int kSetupLaunchMode = 0;
 	public: static const int kSetupClipPicking = 1;
 	public: static const int kSetupFirstClipEditing = 2;
@@ -145,7 +146,8 @@ class CLauncher {
 	public: static const int kSetupSourcePicking = kSetupClearMode + 1;
 	public: static const int kSetupFirstClipDestinationPicking = kSetupSourcePicking + 1;
 	public: static const int kSetupFirstSceneDestinationPicking = kSetupFirstClipDestinationPicking + kButtonCount;
-	public: static const int kSetupCount = kSetupFirstSceneDestinationPicking + kRowCount;
+	public: static const int kSetupRecordMode = kSetupFirstSceneDestinationPicking + kRowCount;
+	public: static const int kSetupCount = kSetupRecordMode + 1;
 
 	// Where the controls of clip editing sit on the grid; fill-in editing,
 	// landing editing, intro editing and outro editing have them in the same
@@ -350,6 +352,47 @@ class CLauncher {
 	public: static int DefaultCVMode(int iOutput);
 
 	public: void SetSetup(int iSetup);
+
+	// Clip recording. The record property is 0 for no record clip, otherwise
+	// the button index of the record clip plus 1, or plus 1 + kButtonCount:
+	// a pick in record mode flips between the two, so that picking the same
+	// launch button again is a change (see RecordPick()). A pick arms the
+	// record clip, if its track is live and the length is not immediate; the
+	// next switch point at which it is active, while the song plays, starts
+	// recording, and the one after that ends it. 0 calls off or ends it at
+	// once. Call before Advance() for changes that arrived in the same batch,
+	// after the selection.
+	public: static const int kRecordPickCount = 1 + 2 * kButtonCount;
+	public: void SetRecordPick(int iPick);
+	// The record property a pick of iButton writes while it holds iCurrent.
+	public: static int RecordPick(int iButton, int iCurrent);
+	// What the record button stands for, which tells the panel and control
+	// surfaces what a press of it means: inactive (dark, outside launch mode
+	// and record mode or with the length immediate), no live track (dim
+	// white, a press does nothing), ready (dim white, a press enters record
+	// mode), picking (record mode, red, a press returns to launch mode),
+	// armed and recording (red, a press calls off or ends the recording).
+	// Armed and recording win over the others.
+	public: enum ERecordState {
+		kRecordInactive = 0,
+		kRecordNoLiveTrack = 1,
+		kRecordReady = 2,
+		kRecordPicking = 3,
+		kRecordArmed = 4,
+		kRecordRecording = 5
+	};
+	public: static const int kRecordStateCount = 6;
+	public: ERecordState GetRecordState() const;
+	// The button index of the record clip while it is armed or recording,
+	// otherwise -1.
+	public: int GetRecordButton() const;
+	// The value of the record message on a track's control output: 64 while
+	// its clip is armed, 127 while it records, 0 otherwise (see Launchnik's
+	// docs/adr/0014).
+	public: static const int kRecordMessageStop = 0;
+	public: static const int kRecordMessageArmed = 64;
+	public: static const int kRecordMessageRecord = 127;
+	public: int GetRecordMessage(int iTrack) const;
 
 	public: void SetLength(int iLength);
 
@@ -630,19 +673,25 @@ class CLauncher {
 	// clear mode, unlit in setup mode and duplicate mode, where it does
 	// nothing.
 	public: TLight GetClearLight() const;
-	public: int GetClearLightFrame() const;
-	// The frame of the CLEAR caption: 0 white, 1 dark grey in setup mode and
-	// duplicate mode, 2 red in clear mode.
-	public: int GetClearCaptionFrame() const;
 
 	// What the duplicate button shows: dim white in launch mode, vibrant
 	// fuchsia in duplicate mode, unlit in setup mode and clear mode, where it
 	// does nothing.
 	public: TLight GetDuplicateLight() const;
-	public: int GetDuplicateLightFrame() const;
-	// The frame of the DUPLICATE caption: 0 white, 1 dark grey in setup mode
-	// and clear mode, 2 fuchsia in duplicate mode.
-	public: int GetDuplicateCaptionFrame() const;
+
+	// The frame the front panel shows of the clear button, the duplicate
+	// button and their captions, which have a frame for each: 0 in launch
+	// mode, 1 in setup mode and record mode, 2 in clear mode, 3 in duplicate
+	// mode. One property for all four, as Recon limits the number of
+	// properties (see motherboard_def.lua).
+	public: enum ESideButtonsFrame {
+		kSideButtonsLaunchMode = 0,
+		kSideButtonsElsewhere = 1,
+		kSideButtonsClearMode = 2,
+		kSideButtonsDuplicateMode = 3,
+	};
+	public: static const int kSideButtonsFrameCount = 4;
+	public: ESideButtonsFrame GetSideButtonsFrame() const;
 
 	// What the forward button shows: vibrant orange in clip editing, vibrant
 	// blue in fill-in editing, vibrant pink in landing editing and vibrant
@@ -787,6 +836,9 @@ class CLauncher {
 	private: TLight GetClipPickingLight(int iTrack, int iRow) const;
 	private: TLight GetClearModeLight(int iTrack, int iRow) const;
 	private: TLight GetDuplicateModeLight(int iTrack, int iRow) const;
+	private: TLight GetRecordModeLight(int iTrack, int iRow) const;
+	// Picks, calls off, starts and ends clip recording; part of Advance().
+	private: void AdvanceRecording(const TTransport& iTransport, bool iWasPlaying, bool iJump, bool iSwitchPointInBatch, bool iSwitchPointInPreviousBatch);
 	private: bool SceneHasClips(int iScene) const;
 	// The light of a launch button in clip editing, fill-in editing or landing
 	// editing, given the settings being edited and the CV modes of the picked
@@ -905,6 +957,22 @@ class CLauncher {
 	private: bool fLaunched[kTrackCount];
 	// The button index of the clip launched or shown last, or -1.
 	private: int fLaunchedLast;
+	// Clip recording: the record property as last set, a pick or a call-off
+	// waiting for Advance(), and the record clip while it is armed or
+	// recording.
+	private: enum ERecording {
+		kRecordingOff,
+		kRecordingArmed,
+		kRecordingOn
+	};
+	private: int fRecordPick;
+	private: bool fRecordPicked;
+	private: bool fRecordCalledOff;
+	private: int fRecordButton;
+	private: ERecording fRecording;
+	// Whether recording started or ended at the switch point in the batch
+	// before, so that the batch after it does not count it again.
+	private: bool fRecordSwitchedInPreviousBatch;
 
 	// Moves the output graphs on with the song position and records what
 	// every CV output emits. Called at the end of Advance().

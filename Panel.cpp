@@ -365,6 +365,10 @@ void Apply(const CPress::TChange& iChange, TJBox_ObjectRef iCustomProps, TJBox_G
 			JBox_StoreMOMPropertyByTag(iCustomProps, kCustomPropsTag_Show, JBox_MakeNumber(iChange.fValue));
 			iArgs.fGestureNameKey = "gesture_show";
 			break;
+		case CPress::kRecord:
+			JBox_StoreMOMPropertyByTag(iCustomProps, kCustomPropsTag_Record, JBox_MakeNumber(iChange.fValue));
+			iArgs.fGestureNameKey = "gesture_record";
+			break;
 		case CPress::kNothing:
 			break;
 	}
@@ -555,6 +559,16 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 		iArgs.fGestureNameKey = "gesture_clear_mode";
 		return;
 	}
+	if (iArgs.fDisplayInfo.fID == kDisplayID_RecordButton) {
+		iArgs.fConsumeFlag = true;
+		const int recordState = static_cast<int>(JBox_GetNumber(JBox_LoadMOMPropertyByTag(customProps, kCustomPropsTag_RecordState)));
+		const CPress::TChange change = CPress::RecordButton(setup, recordState);
+		Apply(change, customProps, iArgs);
+		if (change.fProperty == CPress::kSetup) {
+			iArgs.fGestureNameKey = "gesture_record_mode";
+		}
+		return;
+	}
 	if (iArgs.fDisplayInfo.fID == kDisplayID_DuplicateButton) {
 		iArgs.fConsumeFlag = true;
 		Apply(CPress::DuplicateButton(setup), customProps, iArgs);
@@ -645,6 +659,22 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 			Apply(changes.fChanges[i], customProps, iArgs);
 		}
 		iArgs.fGestureNameKey = "gesture_clear_clip";
+		return;
+	}
+
+	// Picking the record clip, launching it, turning it on if it is empty and
+	// returning to launch mode are one step of the undo history.
+	if (setup == CLauncher::kSetupRecordMode) {
+		const int pressed = CLauncher::ButtonIndex(track, row);
+		const bool live = JBox_GetBoolean(JBox_LoadMOMPropertyByTag(customProps, LiveTag(track)));
+		const int currentPick = static_cast<int>(JBox_GetNumber(JBox_LoadMOMPropertyByTag(customProps, kCustomPropsTag_Record)));
+		const CPress::TChanges changes = CPress::RecordModeLaunchButton(setup, track, row, LoadEdited(customProps, pressed, setup), live, currentPick);
+		for (int i = 0; i < changes.fCount; ++i) {
+			Apply(changes.fChanges[i], customProps, iArgs);
+		}
+		if (changes.fCount > 0) {
+			iArgs.fGestureNameKey = "gesture_record_clip";
+		}
 		return;
 	}
 

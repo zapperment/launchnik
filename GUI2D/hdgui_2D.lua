@@ -102,19 +102,27 @@ table.insert(front_widgets, jbox.sequence_meter{
 })
 table.insert(front_widgets, jbox.sequence_meter{
 	graphics = { node = "lamp_clear" },
-	value = "/custom_properties/clear_light_frame",
+	value = "/custom_properties/side_buttons_frame",
 })
 table.insert(front_widgets, jbox.sequence_meter{
 	graphics = { node = "caption_clear" },
-	value = "/custom_properties/clear_caption_frame",
+	value = "/custom_properties/side_buttons_frame",
+})
+table.insert(front_widgets, jbox.sequence_meter{
+	graphics = { node = "lamp_record" },
+	value = "/custom_properties/record_state",
+})
+table.insert(front_widgets, jbox.sequence_meter{
+	graphics = { node = "caption_record" },
+	value = "/custom_properties/record_state",
 })
 table.insert(front_widgets, jbox.sequence_meter{
 	graphics = { node = "lamp_duplicate" },
-	value = "/custom_properties/duplicate_light_frame",
+	value = "/custom_properties/side_buttons_frame",
 })
 table.insert(front_widgets, jbox.sequence_meter{
 	graphics = { node = "caption_duplicate" },
-	value = "/custom_properties/duplicate_caption_frame",
+	value = "/custom_properties/side_buttons_frame",
 })
 
 -- Stop, mute and solo, in the order of their display ids from 8 (see Panel.h).
@@ -287,6 +295,16 @@ table.insert(front_widgets, jbox.custom_display{
 	display_height_pixels = 135,
 	display_id = 11,
 	values = { "/custom_properties/setup" },
+})
+-- The record button lists the record property, which makes it the widget of
+-- its Remote item; the click handler reads the record state itself.
+table.insert(front_widgets, jbox.custom_display{
+	graphics = { node = "click_record" },
+	background = "transparent",
+	display_width_pixels = 130,
+	display_height_pixels = 135,
+	display_id = 21,
+	values = { "/custom_properties/record" },
 })
 table.insert(front_widgets, jbox.custom_display{
 	graphics = { node = "click_duplicate" },

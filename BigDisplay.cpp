@@ -84,6 +84,9 @@ const char* CBigDisplay::ModeLine(int iSetup) {
 	if (CLauncher::IsDuplicateMode(iSetup)) {
 		return "Duplicate: PICK DEST.";
 	}
+	if (iSetup == CLauncher::kSetupRecordMode) {
+		return "Record: PICK CLIP";
+	}
 	return "LAUNCH MODE";
 }
 

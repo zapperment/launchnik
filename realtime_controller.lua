@@ -33,7 +33,7 @@ sample_rate_setup = {
 -- or a control surface; of every track, clip, scene and CV output name, to
 -- tell the panels which are empty; and of everything the keyboard plays.
 local OUTPUT_LETTERS = { "a", "b", "c", "d", "e", "f" }
-local notify = { "/custom_properties/setup", "/custom_properties/switch_interval", "/custom_properties/fill_in", "/custom_properties/selected_function", "/custom_properties/show" }
+local notify = { "/custom_properties/setup", "/custom_properties/switch_interval", "/custom_properties/fill_in", "/custom_properties/selected_function", "/custom_properties/show", "/custom_properties/record" }
 for track = 1, 8 do
 	table.insert(notify, "/custom_properties/track" .. track .. "_selection")
 	table.insert(notify, "/custom_properties/track" .. track .. "_mute")

@@ -23,6 +23,7 @@ void TestModeLineNamesTheWayOfWorking() {
 	CHECK(Same(CBigDisplay::ModeLine(CLauncher::SetupForIntroEditing(3, 4)), "Setup step 5: SET INTRO"));
 	CHECK(Same(CBigDisplay::ModeLine(CLauncher::SetupForOutroEditing(7, 8)), "Setup step 6: SET OUTRO"));
 	CHECK(Same(CBigDisplay::ModeLine(CLauncher::kSetupClearMode), "Clear: PICK CLIP"));
+	CHECK(Same(CBigDisplay::ModeLine(CLauncher::kSetupRecordMode), "Record: PICK CLIP"));
 	CHECK(Same(CBigDisplay::ModeLine(CLauncher::kSetupSourcePicking), "Duplicate: PICK CLIP"));
 	CHECK(Same(CBigDisplay::ModeLine(CLauncher::SetupForClipDestinationPicking(0, 1)), "Duplicate: PICK DEST."));
 	CHECK(Same(CBigDisplay::ModeLine(CLauncher::SetupForSceneDestinationPicking(8)), "Duplicate: PICK DEST."));

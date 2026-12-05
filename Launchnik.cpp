@@ -74,10 +74,8 @@ CLaunchnik::CLaunchnik(TJBox_Float32 iSampleRate)
 	fWrittenFillInLight(kNothingWritten),
 	fWrittenFillInLightFrame(kNothingWritten),
 	fWrittenFillInLabelFrame(kNothingWritten),
-	fWrittenClearLightFrame(kNothingWritten),
-	fWrittenClearCaptionFrame(kNothingWritten),
-	fWrittenDuplicateLightFrame(kNothingWritten),
-	fWrittenDuplicateCaptionFrame(kNothingWritten),
+	fWrittenSideButtonsFrame(kNothingWritten),
+	fWrittenRecordState(kNothingWritten),
 	fWrittenForwardLight(kNothingWritten),
 	fWrittenForwardLightFrame(kNothingWritten),
 	fWrittenForwardLabelFrame(kNothingWritten),
@@ -130,6 +128,9 @@ void CLaunchnik::RenderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UI
 	}
 	HandleChanges(iPropertyDiffs, iDiffCount);
 	fLauncher.Advance(ReadTransport());
+	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+		fLive.SetRecord(track, fLauncher.GetRecordMessage(track));
+	}
 	fLive.Advance();
 	WriteOutputs();
 	WriteLiveOutputs();
@@ -241,6 +242,10 @@ void CLaunchnik::HandleChange(TJBox_Tag iTag, const TJBox_Value& iValue) {
 	}
 	if (iTag == kCustomPropsTag_FillIn) {
 		fLauncher.SetFillInPressed(JBox_GetBoolean(iValue));
+		return;
+	}
+	if (iTag == kCustomPropsTag_Record) {
+		fLauncher.SetRecordPick(static_cast<int>(JBox_GetNumber(iValue)));
 		return;
 	}
 	if (iTag == kCustomPropsTag_Show) {
@@ -444,10 +449,8 @@ void CLaunchnik::WriteOutputs() {
 	Write(kCustomPropsTag_FillInLight, fLauncher.GetFillInLightValue(), fWrittenFillInLight);
 	Write(kCustomPropsTag_FillInLightFrame, fLauncher.GetFillInLightFrame(), fWrittenFillInLightFrame);
 	Write(kCustomPropsTag_FillInLabelFrame, fLauncher.GetFillInLabelFrame(), fWrittenFillInLabelFrame);
-	Write(kCustomPropsTag_ClearLightFrame, fLauncher.GetClearLightFrame(), fWrittenClearLightFrame);
-	Write(kCustomPropsTag_ClearCaptionFrame, fLauncher.GetClearCaptionFrame(), fWrittenClearCaptionFrame);
-	Write(kCustomPropsTag_DuplicateLightFrame, fLauncher.GetDuplicateLightFrame(), fWrittenDuplicateLightFrame);
-	Write(kCustomPropsTag_DuplicateCaptionFrame, fLauncher.GetDuplicateCaptionFrame(), fWrittenDuplicateCaptionFrame);
+	Write(kCustomPropsTag_SideButtonsFrame, fLauncher.GetSideButtonsFrame(), fWrittenSideButtonsFrame);
+	Write(kCustomPropsTag_RecordState, fLauncher.GetRecordState(), fWrittenRecordState);
 	Write(kCustomPropsTag_ForwardLight, fLauncher.GetForwardLightValue(), fWrittenForwardLight);
 	Write(kCustomPropsTag_ForwardLightFrame, fLauncher.GetForwardLightFrame(), fWrittenForwardLightFrame);
 	Write(kCustomPropsTag_ForwardLabelFrame, fLauncher.GetForwardLabelFrame(), fWrittenForwardLabelFrame);

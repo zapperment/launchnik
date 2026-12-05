@@ -1,10 +1,10 @@
-format_version = "1.0"
+format_version = "2.0"
 long_name = "Launchnik"
 medium_name = "Launchnik"
 short_name = "Launchnik"
 product_id = "rocks.zapperment.Launchnik"
 manufacturer = "Zapperment"
-version_number = "1.0.0d42"
+version_number = "1.0.0d43"
 device_type = "helper"
 device_categories = { "CV Source" }
 supports_patches = true
