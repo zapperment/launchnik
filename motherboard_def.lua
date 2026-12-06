@@ -1,4 +1,4 @@
-format_version = "3.0"
+format_version = "4.0"
 
 -- Vocabulary follows CONTEXT.md. A selection is 0 for stop or 1..8 for the
 -- launch button in that row.
