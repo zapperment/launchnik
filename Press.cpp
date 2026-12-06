@@ -220,7 +220,7 @@ CPress::TChanges CPress::OutroEditingLaunchButton(int iSetup, int iTrack, int iR
 	return EditOverlay(kOutroProperties, iSetup, iTrack, iRow, iOutro, iClip);
 }
 
-CPress::TChanges CPress::ClearModeLaunchButton(int iSetup, int iTrack, int iRow, bool iPressedHoldsClip, int iPressedColour) {
+CPress::TChanges CPress::ClearModeLaunchButton(int iSetup, int iTrack, int iRow, bool iPressedHoldsClip, int iPressedColour, int iCurrentDuplicate) {
 	TChanges changes;
 	changes.fCount = 0;
 	if (iSetup != CLauncher::kSetupClearMode) {
@@ -228,6 +228,7 @@ CPress::TChanges CPress::ClearModeLaunchButton(int iSetup, int iTrack, int iRow,
 	}
 	if (iPressedHoldsClip) {
 		changes.fChanges[changes.fCount++] = MakeChange(kClipSwitches, CLauncher::ButtonIndex(iTrack, iRow), Switches(false, iPressedColour, false, false));
+		changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::ClearOfButton(iTrack, iRow, iCurrentDuplicate));
 	}
 	changes.fChanges[changes.fCount++] = MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
 	return changes;
@@ -353,7 +354,7 @@ CPress::TChange CPress::FunctionSelectButton(int iCurrentFunction, int iButton) 
 	return MakeChange(kFunction, 0, iButton == iCurrentFunction ? CLauncher::kFunctionLive : iButton);
 }
 
-CPress::TChanges CPress::SceneButton(int iSetup, int iScene, const bool iHoldsClip[], const int iColours[]) {
+CPress::TChanges CPress::SceneButton(int iSetup, int iScene, const bool iHoldsClip[], const int iColours[], int iCurrentDuplicate) {
 	TChanges changes;
 	changes.fCount = 0;
 	if (iSetup == CLauncher::kSetupClipPicking) {
@@ -366,6 +367,9 @@ CPress::TChanges CPress::SceneButton(int iSetup, int iScene, const bool iHoldsCl
 			if (iHoldsClip[track]) {
 				changes.fChanges[changes.fCount++] = MakeChange(kClipSwitches, CLauncher::ButtonIndex(track, iScene), Switches(false, iColours[track], false, false));
 			}
+		}
+		if (changes.fCount > 0) {
+			changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::ClearOfScene(iScene, iCurrentDuplicate));
 		}
 		changes.fChanges[changes.fCount++] = MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
 		return changes;

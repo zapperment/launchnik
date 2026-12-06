@@ -4951,11 +4951,73 @@ void TestDuplicateMessages() {
 	}
 }
 
+void TestClearMessages() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.SetCVMode(3, 0, CLauncher::kCVModeRecNRun);
+	launcher.SetCVMode(5, 0, CLauncher::kCVModeRecNRun);
+	launcher.Advance(Stopped());
+	// A clear is a duplicate of a launch button or scene onto itself, which
+	// no duplicate can be.
+	CHECK(CLauncher::ClearOfButton(3, 6, 0) == 1 + 3 * 64 + 5 * 8 + 5);
+	CHECK(CLauncher::ClearOfScene(6, 0) == 1 + 8 * 64 + 5 * 8 + 5);
+	// A launch button of a Rec'n'Run track: its pattern. The clear may
+	// arrive before the launch button is emptied in the same batch...
+	const int first = CLauncher::ClearOfButton(3, 6, 0);
+	launcher.SetDuplicate(first);
+	launcher.SetClipPresent(3, 6, false);
+	CHECK(launcher.TakeClearMessage(3) == 6);
+	CHECK(launcher.TakeClearMessage(3) == 0);
+	CHECK(launcher.TakeDuplicateMessage(3) == 0);
+	launcher.Advance(Stopped());
+	// ...or after.
+	launcher.SetClipPresent(3, 2, false);
+	const int second = CLauncher::ClearOfButton(3, 2, first);
+	launcher.SetDuplicate(second);
+	CHECK(launcher.TakeClearMessage(3) == 2);
+	launcher.Advance(Stopped());
+	// Undo takes the count back, which erases nothing; redo erases again.
+	launcher.SetDuplicate(first);
+	launcher.SetClipPresent(3, 2, true);
+	CHECK(launcher.TakeClearMessage(3) == 0);
+	launcher.Advance(Stopped());
+	launcher.SetClipPresent(3, 2, false);
+	launcher.SetDuplicate(second);
+	CHECK(launcher.TakeClearMessage(3) == 2);
+	launcher.Advance(Stopped());
+	// A launch button emptied before, with set/clear, has no clip to clear.
+	launcher.SetClipPresent(3, 4, false);
+	launcher.Advance(Stopped());
+	const int third = CLauncher::ClearOfButton(3, 4, second);
+	launcher.SetDuplicate(third);
+	CHECK(launcher.TakeClearMessage(3) == 0);
+	// A track not in Rec'n'Run mode sends nothing.
+	const int fourth = CLauncher::ClearOfButton(2, 5, third);
+	launcher.SetDuplicate(fourth);
+	launcher.SetClipPresent(2, 5, false);
+	CHECK(launcher.TakeClearMessage(2) == 0);
+	launcher.Advance(Stopped());
+	// A scene: every Rec'n'Run track whose launch button held a clip.
+	launcher.SetClipPresent(5, 7, false);
+	launcher.Advance(Stopped());
+	launcher.SetDuplicate(CLauncher::ClearOfScene(7, fourth));
+	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+		launcher.SetClipPresent(track, 7, false);
+	}
+	CHECK(launcher.TakeClearMessage(3) == 7);
+	CHECK(launcher.TakeClearMessage(5) == 0);
+	CHECK(launcher.TakeClearMessage(0) == 0);
+	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+		CHECK(launcher.TakeDuplicateMessage(track) == 0);
+	}
+}
+
 int main() {
 	TestRecNRunModeEmitsThePatternOfTheRow();
 	TestRecNRunModeLightsTheRowInYellow();
 	TestRecNRunSourceKeepsItsDuplicatesToItsTrack();
 	TestDuplicateMessages();
+	TestClearMessages();
 	TestInitialState();
 	TestRecordState();
 	TestRecordModeLights();

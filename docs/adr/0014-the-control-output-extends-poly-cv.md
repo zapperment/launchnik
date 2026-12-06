@@ -30,6 +30,8 @@ This leaves room for more controllers later. The first was the record message of
 
 The second was the duplicate message: a duplicate on a track whose output A is in Rec'n'Run mode tells Rec'n'Run to copy one pattern onto another. Its value is 8 times the source pattern, less 8, plus the destination pattern, so 1 to 64, and it is followed in the next batch by 0, so that the same copy twice is two changes. It goes right after the record message, also from a track that is not live, and is never sent again, also not when a track becomes live, since a copy made twice could overwrite what was recorded since; a receiver copies when the value changes to 1 to 64, and treats an unplugged cable as 0.
 
+The third was the clear message, controller 104: clearing a clip in clear mode on such a track tells Rec'n'Run to erase the pattern of the clip's row. Its value is the pattern, 1 to 8, followed in the next batch by 0. It shares a queue with the duplicate message, so that copies and clears arrive in the order they were made, and follows the same rules; a receiver erases when the value changes to 1 to 8.
+
 ## Considered options
 
 - **One Poly CV channel per controller, the value as data.** No pairs, but only 15 channels for 22 controllers, and 7-bit pitch bend, which steps audibly on long bends.

@@ -68,8 +68,8 @@ CLive::CLive() {
 		track.fNextController = 0;
 		track.fRecord = 0;
 		track.fRecordDirty = false;
-		track.fDuplicateCount = 0;
-		track.fDuplicateSent = false;
+		track.fMessageCount = 0;
+		track.fMessageSent = 0;
 		track.fGateValue = 0.0f;
 		track.fNoteValue = 0.0f;
 		track.fControlValue = 0.0f;
@@ -187,12 +187,26 @@ void CLive::SetRecord(int iTrack, int iValue) {
 }
 
 void CLive::Duplicate(int iTrack, int iMessage) {
-	if (iTrack < 0 || iTrack >= kTrackCount || iMessage < 1 || iMessage > 64) {
+	if (iMessage >= 1 && iMessage <= 64) {
+		QueueMessage(iTrack, kDuplicateNumber, iMessage);
+	}
+}
+
+void CLive::Clear(int iTrack, int iMessage) {
+	if (iMessage >= 1 && iMessage <= 8) {
+		QueueMessage(iTrack, kClearNumber, iMessage);
+	}
+}
+
+void CLive::QueueMessage(int iTrack, int iNumber, int iValue) {
+	if (iTrack < 0 || iTrack >= kTrackCount) {
 		return;
 	}
 	TTrack& track = fTracks[iTrack];
-	if (track.fDuplicateCount < kDuplicateQueueSize) {
-		track.fDuplicates[track.fDuplicateCount++] = iMessage;
+	if (track.fMessageCount < kMessageQueueSize) {
+		TMessage& message = track.fMessages[track.fMessageCount++];
+		message.fNumber = iNumber;
+		message.fValue = iValue;
 	}
 }
 
@@ -236,21 +250,23 @@ void CLive::AdvanceTrack(TTrack& ioTrack) {
 		ioTrack.fControlValue = ioTrack.fControlSender.pop_polynote_value();
 		return;
 	}
-	// The duplicate message follows, then its 0.
-	if (ioTrack.fDuplicateSent || ioTrack.fDuplicateCount > 0) {
+	// The duplicate and clear messages follow, each followed by its 0.
+	if (ioTrack.fMessageSent != 0 || ioTrack.fMessageCount > 0) {
+		int number = ioTrack.fMessageSent;
 		int value = 0;
-		if (ioTrack.fDuplicateSent) {
-			ioTrack.fDuplicateSent = false;
+		if (ioTrack.fMessageSent != 0) {
+			ioTrack.fMessageSent = 0;
 		}
 		else {
-			value = ioTrack.fDuplicates[0];
-			for (int i = 1; i < ioTrack.fDuplicateCount; ++i) {
-				ioTrack.fDuplicates[i - 1] = ioTrack.fDuplicates[i];
+			number = ioTrack.fMessages[0].fNumber;
+			value = ioTrack.fMessages[0].fValue;
+			for (int i = 1; i < ioTrack.fMessageCount; ++i) {
+				ioTrack.fMessages[i - 1] = ioTrack.fMessages[i];
 			}
-			--ioTrack.fDuplicateCount;
-			ioTrack.fDuplicateSent = true;
+			--ioTrack.fMessageCount;
+			ioTrack.fMessageSent = number;
 		}
-		ioTrack.fControlSender.push_note_event(kNumberChannel, static_cast<TJBox_UInt8>(kDuplicateNumber));
+		ioTrack.fControlSender.push_note_event(kNumberChannel, static_cast<TJBox_UInt8>(number));
 		ioTrack.fControlSender.push_note_event(kValueChannel, static_cast<TJBox_UInt8>(value));
 		ioTrack.fControlValue = ioTrack.fControlSender.pop_polynote_value();
 		return;
