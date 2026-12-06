@@ -47,6 +47,9 @@ const char* CVModeSuffix(int iCVMode) {
 	if (iCVMode == CLauncher::kCVModePattern) {
 		return " (pattern)";
 	}
+	if (iCVMode == CLauncher::kCVModeRecNRun) {
+		return " (rec'n'run)";
+	}
 	return iCVMode == CLauncher::kCVModeBipolar ? " (bipolar)" : " (unipolar)";
 }
 
@@ -119,7 +122,7 @@ void CBigDisplay::FormatHeading(int iColumn, int iCVMode, int iMark, char oText[
 	}
 	Append(kHeadings[iColumn], oText, length, kHeadingSize);
 	char mark = '\0';
-	if (iCVMode == CLauncher::kCVModePattern) {
+	if (CLauncher::EmitsPatterns(iCVMode)) {
 		mark = iMark != 0 ? '1' : '\0';
 	}
 	else if (iMark > CLauncher::kTransitionOff && iMark < CLauncher::kTransitionCount) {
@@ -136,7 +139,7 @@ void CBigDisplay::FormatValue(int iCVMode, int iValue, char oText[]) {
 	int length = 0;
 	int whole = iValue;
 	int tenth = 0;
-	if (iCVMode != CLauncher::kCVModePattern) {
+	if (!CLauncher::EmitsPatterns(iCVMode)) {
 		if (iValue < 0) {
 			oText[length++] = '-';
 		}

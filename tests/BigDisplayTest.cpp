@@ -108,6 +108,7 @@ bool TitleIs(const char* iName, int iCVMode, int iMaxWidth, const char* iExpecte
 void TestOutputTitleKeepsTheCVModeInView() {
 	CHECK(TitleIs("Echo Pan", CLauncher::kCVModeBipolar, 584, "Echo Pan (bipolar)"));
 	CHECK(TitleIs("CV Out 1A", CLauncher::kCVModePattern, 584, "CV Out 1A (pattern)"));
+	CHECK(TitleIs("Drums", CLauncher::kCVModeRecNRun, 584, "Drums (rec'n'run)"));
 	CHECK(TitleIs("Filter Cutoff Freq", CLauncher::kCVModeUnipolar, 584, "Filter Cutoff Freq (unipolar)"));
 	// A name that is too long loses characters from its end.
 	char text[64];

@@ -22,6 +22,7 @@ format_version = "3.0"
 --   film strip frame of the setup button's caption: 88
 --   record clip picked:                    154
 --   record state:                          155
+--   duplicate:                             156
 --   film strip frame of the function select button of function f (0 = stop,
 --   1 = mute, 2 = solo):                   75 + f
 --   film strip frame of its caption:       80 + f
@@ -73,8 +74,10 @@ local COLOUR_COUNT = 14
 local OUTPUT_LETTERS = { "a", "b", "c", "d", "e", "f" }
 local VALUE_COUNT = 7
 local TRANSITION_COUNT = 5
--- Bipolar, unipolar, pattern: the switch's frames from the bottom up.
+-- Bipolar, unipolar, pattern, and for output A Rec'n'Run: the switch's
+-- frames from the bottom up.
 local CV_MODE_COUNT = 3
+local CV_MODE_COUNT_A = 4
 local CV_MODE_PATTERN = 2
 local CV_MODE_UNIPOLAR = 1
 -- A new clip's bipolar value is 0, in the middle.
@@ -134,6 +137,12 @@ local cv_mode_texts = {
 	jbox.ui_text("text_cv_mode_bipolar"),
 	jbox.ui_text("text_cv_mode_unipolar"),
 	jbox.ui_text("text_cv_mode_pattern"),
+}
+local cv_mode_texts_a = {
+	jbox.ui_text("text_cv_mode_bipolar"),
+	jbox.ui_text("text_cv_mode_unipolar"),
+	jbox.ui_text("text_cv_mode_pattern"),
+	jbox.ui_text("text_cv_mode_rec_n_run"),
 }
 
 -- A track, clip, scene or CV output name: text the user types on the panel. Saved with
@@ -397,6 +406,25 @@ document_properties.record = jbox.number{
 }
 add_remote_item("record", "Record")
 
+-- The last duplicate, which tells the realtime code to send the duplicate
+-- message to Launchnik Rec'n'Run (see CLauncher::SetDuplicate): 0 = none,
+-- otherwise 1 + 576 times a count, 0..2, that each duplicate moves on by
+-- one, plus 64 times the track of a launch button that was copied (0..7),
+-- or 8 for a scene, plus 8 times the source's row (0..7), plus the
+-- destination's (0..7). Undo takes the count back, which the realtime code ignores, so
+-- that it never copies again what was copied before. Written by the panel
+-- and by control surfaces with every duplicate; not saved and not
+-- automatable.
+document_properties.duplicate = jbox.number{
+	property_tag = 156,
+	default = 0,
+	steps = 1 + 3 * 9 * ROW_COUNT * ROW_COUNT,
+	persistence = "none",
+	ui_name = jbox.ui_text("text_duplicate"),
+	ui_type = plain_number(3 * 9 * ROW_COUNT * ROW_COUNT),
+}
+add_remote_item("duplicate", "Duplicate")
+
 -- What the record button stands for, computed by the realtime code, which
 -- tells the panel and control surfaces what a press means: 0 = inactive, 1 =
 -- no live track, 2 = ready, 3 = record mode, 4 = armed, 5 = recording (see
@@ -632,20 +660,22 @@ for track = 1, TRACK_COUNT do
 	for output, letter in ipairs(OUTPUT_LETTERS) do
 		local cv_mode = "track" .. track .. "_cv_mode_" .. letter
 		local default = output == 1 and CV_MODE_PATTERN or CV_MODE_UNIPOLAR
+		local mode_count = output == 1 and CV_MODE_COUNT_A or CV_MODE_COUNT
+		local mode_texts = output == 1 and cv_mode_texts_a or cv_mode_texts
 		document_properties[cv_mode] = jbox.number{
 			property_tag = 200 + 10 * track + output,
 			default = default,
-			steps = CV_MODE_COUNT,
+			steps = mode_count,
 			ui_name = jbox.ui_text("text_" .. cv_mode),
-			ui_type = jbox.ui_selector(cv_mode_texts),
+			ui_type = jbox.ui_selector(mode_texts),
 		}
 		local copy = "track" .. track .. "_output_" .. letter .. "_cv_mode"
 		rt_properties[copy] = jbox.number{
 			property_tag = 300 + 10 * track + output,
 			default = default,
-			steps = CV_MODE_COUNT,
+			steps = mode_count,
 			ui_name = jbox.ui_text("text_" .. copy),
-			ui_type = jbox.ui_selector(cv_mode_texts),
+			ui_type = jbox.ui_selector(mode_texts),
 		}
 		add_remote_item(copy, "Track " .. track .. " Output " .. string.upper(letter) .. " CV Mode")
 

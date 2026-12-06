@@ -42,13 +42,23 @@ class CLauncher {
 
 	// What a CV output emits, in the order of the frames of its switch on the
 	// back panel, from the bottom up. A new device has output A in pattern
-	// mode and the others in unipolar mode.
+	// mode and the others in unipolar mode. Only output A has Rec'n'Run
+	// mode, in which it emits the pattern of the clip's row, whatever
+	// pattern the clip holds for it, so that each launch button of the track
+	// has a pattern of Launchnik Rec'n'Run's of its own.
 	public: enum ECVMode {
 		kCVModeBipolar = 0,
 		kCVModeUnipolar = 1,
-		kCVModePattern = 2
+		kCVModePattern = 2,
+		kCVModeRecNRun = 3
 	};
-	public: static const int kCVModeCount = 3;
+	public: static const int kCVModeCount = 4;
+	// How many CV modes a CV output has: four for output A, three for the
+	// others.
+	public: static int CVModeCount(int iOutput);
+	// Whether a CV output in iCVMode emits patterns: in pattern mode and in
+	// Rec'n'Run mode.
+	public: static bool EmitsPatterns(int iCVMode);
 
 	// Unipolar and bipolar values are one of seven steps, the columns of the
 	// first seven tracks in clip editing: 0..1 and -1..+1, with bipolar 0 in
@@ -393,6 +403,39 @@ class CLauncher {
 	public: static const int kRecordMessageArmed = 64;
 	public: static const int kRecordMessageRecord = 127;
 	public: int GetRecordMessage(int iTrack) const;
+
+	// Duplicating on a track whose output A is in Rec'n'Run mode. Whether a
+	// launch button may be the destination of iSource, the number of a
+	// launch button, whose track's output A is in iSourceCVMode: in
+	// Rec'n'Run mode only a launch button of the same track may.
+	public: static bool CanDuplicateOnto(int iSource, int iSourceCVMode, int iTrack);
+	// The duplicate property, which the panel and control surfaces write with
+	// every duplicate, so that the realtime code can send the duplicate
+	// message: 0 for none, otherwise 1 + kDuplicatePairCount times a count,
+	// 0..2, plus the pair: 64 times the track of a launch button that was
+	// copied (0..7), or kDuplicateScene for a scene, plus 8 times the
+	// source's row, 0..7, plus the destination's. Each duplicate moves the
+	// count on by one, so that duplicating the same again is a change; undo
+	// takes it back, which SetDuplicate() ignores, so that it never copies
+	// again what was copied before. Redo copies again.
+	public: static const int kDuplicateScene = kTrackCount;
+	public: static const int kDuplicatePairCount = (kTrackCount + 1) * kRowCount * kRowCount;
+	public: static const int kDuplicateCounts = 3;
+	public: static const int kDuplicateCount = 1 + kDuplicateCounts * kDuplicatePairCount;
+	// The duplicate property that copying the launch button of iTrack in
+	// iSourceRow onto the one in iDestinationRow writes, and copying the
+	// scene iSourceScene onto iDestinationScene, while it holds iCurrent.
+	public: static int DuplicateOfButton(int iTrack, int iSourceRow, int iDestinationRow, int iCurrent);
+	public: static int DuplicateOfScene(int iSourceScene, int iDestinationScene, int iCurrent);
+	// A new duplicate property. For every track it copied on whose output A
+	// is in Rec'n'Run mode, and whose source launch button holds a clip, a
+	// duplicate message waits to be sent. Call after the changes to the
+	// clips that arrived in the same batch.
+	public: void SetDuplicate(int iDuplicate);
+	// The duplicate message waiting for a track's control output: 8 times
+	// the source's pattern, 1..8, less 8, plus the destination's, so 1..64,
+	// or 0 if there is none. Taking it leaves none waiting.
+	public: int TakeDuplicateMessage(int iTrack);
 
 	public: void SetLength(int iLength);
 
@@ -787,6 +830,10 @@ class CLauncher {
 	private: static bool IsValidButton(int iTrack, int iRow);
 
 	private: const TClip& Clip(int iTrack, int iRow) const;
+	// The pattern, as emitted (0 for none, 1..8), that iSettings, held by the
+	// launch button of iTrack in iRow, emits on iOutput in pattern mode or
+	// Rec'n'Run mode: in Rec'n'Run mode the pattern of the row.
+	private: int EmittedPattern(int iTrack, int iRow, const TSettings& iSettings, int iOutput) const;
 	private: TSettings* EditableSettings(int iTrack, int iRow, int iOutput, ESettingsKind iKind);
 	private: TSettings* EditableSettings(int iTrack, int iRow, ESettingsKind iKind);
 	// The value that settings hold for a CV output in a CV mode other than
@@ -966,6 +1013,8 @@ class CLauncher {
 		kRecordingOn
 	};
 	private: int fRecordPick;
+	private: int fDuplicate;
+	private: int fDuplicateMessages[kTrackCount];
 	private: bool fRecordPicked;
 	private: bool fRecordCalledOff;
 	private: int fRecordButton;

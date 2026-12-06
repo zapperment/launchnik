@@ -119,13 +119,14 @@ Names are saved with the song and in patches, and each change is a step in the u
 
 ## CV outputs
 
-Each track has six CV outputs on the back panel, A to F from the top, each with its name above it and a three-way switch to its left that chooses its **CV mode**:
+Each track has six CV outputs on the back panel, A to F from the top, each with its name above it and a switch to its left that chooses its **CV mode**, with four positions for output A and three for the others:
 
 | CV mode | What the output emits |
 |---|---|
 | Pattern | The pattern of the playing clip, in the steps a Combinator reads as pattern selection; 0 (Off) while the track is stopped, muted or solo-muted. |
 | Unipolar | One of seven values from 0 to 1 (labelled 0 to 100), which can be raised by quarter steps. |
 | Bipolar | One of seven values from −1 to +1 (labelled −100 to +100, 0 in the middle), which can be raised by quarter steps. |
+| Rec'n'Run (output A only, top position) | The pattern of the playing clip's row, pattern 1 in row 1 and so on, as pattern mode would, for Launchnik Rec'n'Run (see [Recording clips](#recording-clips) and [Duplicating clips and scenes](#duplicating-clips-and-scenes)). It cannot be changed or turned off; in setup mode the row's pattern is vibrant yellow and the others dim yellow. The pattern the clip holds for pattern mode is kept, and comes back when you switch to pattern mode. |
 
 A new device has output A in pattern mode and B to F in unipolar mode. The CV modes are saved with the song and in patches, but cannot be automated or changed from a control surface. Flipping a switch takes effect at once.
 
@@ -209,13 +210,15 @@ Click the **duplicate button** to the left of scene 4 to enter **duplicate mode*
 
 The destination becomes exactly like the source: whether it holds a clip, its colour, and every CV output's pattern, unipolar value, bipolar value and transition, its fill-in, landing, intro and outro included, with their one-bar pattern, whether or not they are switched on. Whatever the destination held before is overwritten. A scene is copied launch button by launch button, so a launch button that is empty in the source scene is made empty in the destination scene, as clear mode would; if its track was playing it, the track stops at once. A destination that is playing changes as if you had set it up by hand. Names are not copied: clip names and scene names stay as they were, since a control surface cannot write names and a duplicate should do the same wherever you make it.
 
+On a track whose output A is in Rec'n'Run mode, a launch button can only be copied onto another launch button of the same track: in destination picking the launch buttons of the other tracks are dark. The copy plays the pattern of its own row, and Launchnik tells Launchnik Rec'n'Run, through the track's control output, to copy what it recorded in the source's pattern onto the destination's, replacing what that held. Copying a scene does the same on every such track whose launch button in the source scene holds a clip. Rec'n'Run copies at once, whether it is running, off or bypassed, and its KEEP button flashes: as with recording, click a button on Rec'n'Run before you save the song. Undoing the duplicate in Reason does not undo Rec'n'Run's copy; undoing Rec'n'Run's next keep does.
+
 Launchnik then returns to launch mode, and the copy is one step in the undo history. The duplicate button, the setup button and the back button, which is vibrant white with LAUNCH lit beside it, return to launch mode without copying anything.
 
 The duplicate button is dim white in launch mode. In setup mode and clear mode it does nothing, so it is dark and its caption dark grey. It cannot be automated.
 
 ## Recording clips
 
-With Launchnik Rec'n'Run you can record what you play into a clip. Connect a track's three live outputs to Rec'n'Run's live inputs, and one of its CV outputs in pattern mode to Rec'n'Run's Pattern Select input, and make the track live.
+With Launchnik Rec'n'Run you can record what you play into a clip. Connect a track's three live outputs to Rec'n'Run's live inputs, and one of its CV outputs in pattern mode to Rec'n'Run's Pattern Select input, and make the track live. With output A in Rec'n'Run mode, each launch button records into the pattern of its row, and duplicating clips copies their recordings too.
 
 1. Click the **record button** to the left of scene 8. It turns red, like the logo, and Launchnik enters **record mode**: every launch button of a live track flashes, in its clip's colour or, if empty, in white; everything else is dark.
 2. Click the launch button to record into, the **record clip**. It is launched, as in launch mode, and an empty one is switched on with a new clip, as SET/CLEAR does in setup mode. A new clip plays the pattern of its row on every CV output in pattern mode (pattern 2 in row 2, and so on), so that each records into a pattern of its own. Launchnik returns to launch mode; the record clip flashes, and the record button stays red. Picking the clip that is already playing relaunches it.
@@ -223,7 +226,7 @@ With Launchnik Rec'n'Run you can record what you play into a clip. Connect a tra
 
 While the transport is stopped, the clip is launched at once, and recording starts at the first switch point the song reaches. Click the record button again to call recording off before it starts, or to end it at once; the back button and the record button leave record mode without picking anything. Recording is also called off, or ends, when the track stops being live, the length becomes immediate, the transport stops, you choose another clip or stop on the track before it starts, or the song position jumps while it records.
 
-The record button is dim white in launch mode; it does nothing while no track is live. In setup mode, clear mode and duplicate mode, and while the length is immediate, it does nothing, so it is dark and its caption dark grey. It cannot be automated. Rec'n'Run keeps what it recorded only with your next click on its REC, RUN or a pattern button, so click one of them before you save the song.
+The record button is dim white in launch mode; it does nothing while no track is live. In setup mode, clear mode and duplicate mode, and while the length is immediate, it does nothing, so it is dark and its caption dark grey. It cannot be automated. Rec'n'Run keeps what it recorded only with your next click on its KEEP, REC, RUN or a pattern button, so click one of them before you save the song.
 
 ## Fill-ins
 
@@ -353,7 +356,7 @@ For control surfaces, Launchnik provides these Remote items (N is the track, M t
 | `Track N Clip M Landing Output X` (384 items) | Input and output | As for the clip |
 | `Track N Clip M Intro Switches`, `… Outro Switches` (64 items each) | Input and output | As for the fill-in; with one-bar pattern the intro's patterns play in the last bar only, the outro's in the first bar only |
 | `Track N Clip M Intro Output X`, `… Outro Output X` (384 items each) | Input and output | As for the clip |
-| `Track N Output X CV Mode` (48 items) | Output only | 0 = bipolar, 1 = unipolar, 2 = pattern; a copy of the switch on the back panel, which only the mouse can change |
+| `Track N Output X CV Mode` (48 items) | Output only | 0 = bipolar, 1 = unipolar, 2 = pattern, 3 = Rec'n'Run (output A only); a copy of the switch on the back panel, which only the mouse can change |
 | `Fill-In` | Input and output | 1 while the fill-in button is held down, 0 otherwise |
 | `Fill-In Light` | Output only | As for a launch button: 1 = dim white, 8 = vibrant orange |
 | `Forward Light` | Output only | As for a launch button: 0 = unlit, 8 = vibrant orange, 29 = vibrant blue, 41 = vibrant pink, 20 = vibrant turquoise |
@@ -361,6 +364,7 @@ For control surfaces, Launchnik provides these Remote items (N is the track, M t
 | `Setup` | Input and output | 0 = launch mode, 1 = clip picking, 2–65 = clip editing, 66–129 = fill-in editing, 130–193 = landing editing, 194–257 = intro editing and 258–321 = outro editing for launch button 1–64, counted down track 1 first, 322 = clear mode, 323 = source picking, 324–387 = destination picking for launch button 1–64 as the source, 388–395 = destination picking for scene 1–8 as the source, 396 = record mode |
 | `Record` | Input and output | The record clip: 0 = none, which calls off or ends recording; 1–64 for launch button 1–64, counted down track 1 first, or 65–128 for the same; a pick in record mode flips between the two halves, so that picking the same launch button again is a change |
 | `Record State` | Output only | What a press of the record button means and what it shows: 0 = nothing (dark), 1 = nothing, no track is live (dim white), 2 = enter record mode (dim white), 3 = record mode, return to launch mode (red), 4 = armed, 5 = recording, call off or end it (red) |
+| `Duplicate` | Input and output | Written with every duplicate, so that Launchnik can tell Rec'n'Run to copy patterns: 0 = none, otherwise 1 + 576 × a count (0–2) that each duplicate moves on by one, from 0 after none, + 64 × the track of the launch button copied (0–7), or 8 for a scene, + 8 × the source's row (0–7) + the destination's row (0–7). Undo takes the count back, which Launchnik ignores |
 
 A light is what the launch button shows on the panel, in launch mode and in setup mode alike, so a surface that shows the lights mirrors the panel. "Flashing" is one steady value; the surface flashes by itself.
 

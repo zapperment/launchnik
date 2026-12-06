@@ -369,6 +369,9 @@ void Apply(const CPress::TChange& iChange, TJBox_ObjectRef iCustomProps, TJBox_G
 			JBox_StoreMOMPropertyByTag(iCustomProps, kCustomPropsTag_Record, JBox_MakeNumber(iChange.fValue));
 			iArgs.fGestureNameKey = "gesture_record";
 			break;
+		case CPress::kDuplicate:
+			JBox_StoreMOMPropertyByTag(iCustomProps, kCustomPropsTag_Duplicate, JBox_MakeNumber(iChange.fValue));
+			break;
 		case CPress::kNothing:
 			break;
 	}
@@ -612,6 +615,8 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 						Apply(copy.fChanges[i], customProps, iArgs);
 					}
 				}
+				const int currentDuplicate = LoadNumber(customProps, kCustomPropsTag_Duplicate);
+				Apply(CPress::SceneDuplicate(setup, scene, currentDuplicate), customProps, iArgs);
 			}
 			Apply(change, customProps, iArgs);
 			if (change.fProperty != CPress::kNothing && source > 0) {
@@ -684,7 +689,9 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 		const int source = CLauncher::SourceButton(setup);
 		const int pressed = CLauncher::ButtonIndex(track, row);
 		const CPress::TButton sourceButton = LoadButton(customProps, source >= 0 ? source : pressed);
-		const CPress::TChanges changes = CPress::DuplicateModeLaunchButton(setup, track, row, HoldsClip(customProps, pressed), sourceButton);
+		const int sourceCVMode = LoadNumber(customProps, CVModeTag((source >= 0 ? source : pressed) / CLauncher::kRowCount, 0));
+		const int currentDuplicate = LoadNumber(customProps, kCustomPropsTag_Duplicate);
+		const CPress::TChanges changes = CPress::DuplicateModeLaunchButton(setup, track, row, HoldsClip(customProps, pressed), sourceButton, sourceCVMode, currentDuplicate);
 		for (int i = 0; i < changes.fCount; ++i) {
 			Apply(changes.fChanges[i], customProps, iArgs);
 		}

@@ -50,7 +50,10 @@ class CPress {
 		kShow,
 		// fValue is the record property: the record clip that a pick arms, or
 		// 0 to call off or end recording (see CLauncher::SetRecordPick).
-		kRecord
+		kRecord,
+		// fValue is the duplicate property, which every duplicate writes (see
+		// CLauncher::SetDuplicate).
+		kDuplicate
 	};
 
 	// One property and its new value. A press of a launch button outside
@@ -80,7 +83,7 @@ class CPress {
 	// fill-in, the landing, the intro or the outro; in
 	// destination picking, every setting of the destination and the setup
 	// state.
-	public: static const int kMaxChangeCount = kButtonSettingCount + 1;
+	public: static const int kMaxChangeCount = kButtonSettingCount + 2;
 	static_assert(kMaxChangeCount >= 2 * CLauncher::kTrackCount, "a scene press changes two properties of every track");
 	static_assert(kMaxChangeCount >= 1 + CLauncher::kOutputCount, "a press in fill-in editing sets up a whole fill-in");
 	public: struct TChanges {
@@ -182,10 +185,13 @@ class CPress {
 	// A press of a launch button in duplicate mode. In source picking it picks
 	// the launch button as the source, if it holds a clip. In destination
 	// picking for a launch button it makes the pressed one exactly like the
-	// source, iSource, and returns to launch mode; a press of the source
-	// itself does nothing. With a scene as the source, and outside duplicate
-	// mode, a press changes nothing here.
-	public: static TChanges DuplicateModeLaunchButton(int iSetup, int iTrack, int iRow, bool iPressedHoldsClip, const TButton& iSource);
+	// source, iSource, writes the duplicate property, which holds
+	// iCurrentDuplicate, and returns to launch mode; a press of the source
+	// itself does nothing, nor does a press on another track while output A
+	// of the source's track is in Rec'n'Run mode, iSourceCVMode. With a scene
+	// as the source, and outside duplicate mode, a press changes nothing
+	// here.
+	public: static TChanges DuplicateModeLaunchButton(int iSetup, int iTrack, int iRow, bool iPressedHoldsClip, const TButton& iSource, int iSourceCVMode, int iCurrentDuplicate);
 	// A press of a scene button in duplicate mode. In source picking it picks
 	// the scene as the source, if it holds a clip. In destination picking for
 	// a scene it returns to launch mode, and the caller makes every launch
@@ -195,6 +201,9 @@ class CPress {
 	// as the source, and outside duplicate mode, a press changes nothing here.
 	// A whole scene's changes are too many to return at once.
 	public: static TChange DuplicateModeSceneButton(int iSetup, int iScene, bool iSceneHoldsClip);
+	// The duplicate property that the same press writes, while it holds
+	// iCurrentDuplicate, if it copies a scene; otherwise no change.
+	public: static TChange SceneDuplicate(int iSetup, int iScene, int iCurrentDuplicate);
 	// What makes a launch button, iDestination, exactly like iSource.
 	public: static TChanges CopyButton(const TButton& iSource, int iDestination);
 

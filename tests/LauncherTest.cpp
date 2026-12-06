@@ -4826,7 +4826,136 @@ void TestSwitchesPackIntoOneNumber() {
 	CHECK(CLauncher::PackSwitches(fresh) == 2);
 }
 
+void TestRecNRunModeEmitsThePatternOfTheRow() {
+	CLauncher launcher;
+	launcher.SetClipPresent(0, 3, true);
+	launcher.SetClipPattern(0, 3, 0, 6);
+	launcher.SetFillInPresent(0, 3, true);
+	launcher.SetFillInPattern(0, 3, 0, 1);
+	OpenWith(launcher, 0, 3);
+	CHECK(launcher.GetCVValue(0, 0) == 7.0 / 8.0);
+	// The change takes effect at once, and the clip keeps its own pattern.
+	launcher.SetCVMode(0, 0, CLauncher::kCVModeRecNRun);
+	CHECK(launcher.GetCVMode(0, 0) == CLauncher::kCVModeRecNRun);
+	CHECK(launcher.GetCVValue(0, 0) == 3.0 / 8.0);
+	launcher.Advance(Stopped());
+	CHECK(launcher.GetButtonState(0, 3) == CLauncher::kActive);
+	CHECK(launcher.GetCVValue(0, 0) == 3.0 / 8.0);
+	// No pattern makes no difference.
+	launcher.SetClipPattern(0, 3, 0, CLauncher::kNoPattern);
+	launcher.Advance(Stopped());
+	CHECK(launcher.GetCVValue(0, 0) == 3.0 / 8.0);
+	// Nor does the value table: it shows the row's pattern.
+	launcher.Show(CLauncher::ButtonIndex(0, 3));
+	CHECK(launcher.GetValueTable(0).fCVMode == CLauncher::kCVModeRecNRun);
+	CHECK(launcher.GetValueTable(0).fColumns[0].fValue == 3);
+	CHECK(launcher.GetValueTable(0).fColumns[1].fValue == 3);
+	launcher.SetCVMode(0, 0, CLauncher::kCVModePattern);
+	CHECK(launcher.GetCVValue(0, 0) == 0.0);
+	// Only output A has Rec'n'Run mode.
+	launcher.SetCVMode(0, 1, CLauncher::kCVModeRecNRun);
+	CHECK(launcher.GetCVMode(0, 1) == CLauncher::kCVModeUnipolar);
+	CHECK(CLauncher::CVModeCount(0) == 4);
+	CHECK(CLauncher::CVModeCount(1) == 3);
+	CHECK(CLauncher::EmitsPatterns(CLauncher::kCVModeRecNRun));
+	CHECK(!CLauncher::EmitsPatterns(CLauncher::kCVModeUnipolar));
+}
+
+void TestRecNRunModeLightsTheRowInYellow() {
+	CLauncher launcher;
+	launcher.SetClipPresent(2, 5, true);
+	launcher.SetClipPattern(2, 5, 0, 1);
+	launcher.SetCVMode(2, 0, CLauncher::kCVModeRecNRun);
+	launcher.SetSetup(CLauncher::SetupForClipEditing(2, 5));
+	launcher.Advance(Stopped());
+	// Output A's row is row 3 in clip editing.
+	for (int column = 0; column < 8; ++column) {
+		CHECK(IsLight(launcher.GetLight(column, 3), column == 4 ? CLauncher::kVibrant : CLauncher::kDim, CLauncher::kColourYellow));
+	}
+	launcher.SetSetup(CLauncher::SetupForFillInEditing(2, 5));
+	launcher.SetFillInPresent(2, 5, true);
+	launcher.Advance(Stopped());
+	CHECK(IsLight(launcher.GetLight(4, 3), CLauncher::kVibrant, CLauncher::kColourYellow));
+	CHECK(IsLight(launcher.GetLight(1, 3), CLauncher::kDim, CLauncher::kColourYellow));
+	// Its labels are those of pattern mode.
+	launcher.SetCVMode(2, 0, CLauncher::kCVModePattern);
+	const int patternFrame = launcher.GetOutputLabelsFrame(0);
+	launcher.SetCVMode(2, 0, CLauncher::kCVModeRecNRun);
+	CHECK(launcher.GetOutputLabelsFrame(0) == patternFrame);
+}
+
+void TestRecNRunSourceKeepsItsDuplicatesToItsTrack() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.SetCVMode(3, 0, CLauncher::kCVModeRecNRun);
+	launcher.SetSetup(CLauncher::SetupForClipDestinationPicking(3, 6));
+	launcher.Advance(Stopped());
+	CHECK(launcher.GetLight(3, 2).fBrightness == CLauncher::kFlashing);
+	CHECK(IsUnlit(launcher.GetLight(2, 2)));
+	CHECK(IsUnlit(launcher.GetLight(4, 6)));
+	CHECK(CLauncher::CanDuplicateOnto(CLauncher::ButtonIndex(3, 6), CLauncher::kCVModeRecNRun, 3));
+	CHECK(!CLauncher::CanDuplicateOnto(CLauncher::ButtonIndex(3, 6), CLauncher::kCVModeRecNRun, 4));
+	CHECK(CLauncher::CanDuplicateOnto(CLauncher::ButtonIndex(3, 6), CLauncher::kCVModePattern, 4));
+	// Another track's source may go anywhere.
+	launcher.SetSetup(CLauncher::SetupForClipDestinationPicking(2, 6));
+	launcher.Advance(Stopped());
+	CHECK(launcher.GetLight(3, 2).fBrightness == CLauncher::kFlashing);
+	CHECK(launcher.GetLight(4, 2).fBrightness == CLauncher::kFlashing);
+}
+
+void TestDuplicateMessages() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.SetCVMode(3, 0, CLauncher::kCVModeRecNRun);
+	launcher.SetCVMode(5, 0, CLauncher::kCVModeRecNRun);
+	launcher.SetClipPresent(5, 6, false);
+	launcher.Advance(Stopped());
+	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+		CHECK(launcher.TakeDuplicateMessage(track) == 0);
+	}
+	// A launch button of a Rec'n'Run track: 8 times the source's pattern
+	// less 8, plus the destination's.
+	const int first = CLauncher::DuplicateOfButton(3, 6, 2, 0);
+	launcher.SetDuplicate(first);
+	CHECK(launcher.TakeDuplicateMessage(3) == 5 * 8 + 2);
+	CHECK(launcher.TakeDuplicateMessage(3) == 0);
+	CHECK(launcher.TakeDuplicateMessage(2) == 0);
+	// The same copy again is a new duplicate.
+	const int second = CLauncher::DuplicateOfButton(3, 6, 2, first);
+	CHECK(second != first);
+	launcher.SetDuplicate(second);
+	CHECK(launcher.TakeDuplicateMessage(3) == 5 * 8 + 2);
+	// Undo takes the count back, which copies nothing; redo copies again.
+	launcher.SetDuplicate(first);
+	CHECK(launcher.TakeDuplicateMessage(3) == 0);
+	launcher.SetDuplicate(second);
+	CHECK(launcher.TakeDuplicateMessage(3) == 5 * 8 + 2);
+	launcher.SetDuplicate(first);
+	launcher.SetDuplicate(0);
+	CHECK(launcher.TakeDuplicateMessage(3) == 0);
+	// A track not in Rec'n'Run mode sends nothing.
+	launcher.SetDuplicate(CLauncher::DuplicateOfButton(2, 6, 2, 0));
+	CHECK(launcher.TakeDuplicateMessage(2) == 0);
+	// A scene: every Rec'n'Run track whose source launch button holds a
+	// clip.
+	const int scene = CLauncher::DuplicateOfScene(6, 1, CLauncher::DuplicateOfButton(2, 6, 2, 0));
+	launcher.SetDuplicate(scene);
+	CHECK(launcher.TakeDuplicateMessage(3) == 5 * 8 + 1);
+	CHECK(launcher.TakeDuplicateMessage(5) == 0);
+	CHECK(launcher.TakeDuplicateMessage(0) == 0);
+	// Nonsense is ignored.
+	launcher.SetDuplicate(CLauncher::kDuplicateCount);
+	launcher.SetDuplicate(-1);
+	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+		CHECK(launcher.TakeDuplicateMessage(track) == 0);
+	}
+}
+
 int main() {
+	TestRecNRunModeEmitsThePatternOfTheRow();
+	TestRecNRunModeLightsTheRowInYellow();
+	TestRecNRunSourceKeepsItsDuplicatesToItsTrack();
+	TestDuplicateMessages();
 	TestInitialState();
 	TestRecordState();
 	TestRecordModeLights();

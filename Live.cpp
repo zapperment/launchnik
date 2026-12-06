@@ -68,6 +68,8 @@ CLive::CLive() {
 		track.fNextController = 0;
 		track.fRecord = 0;
 		track.fRecordDirty = false;
+		track.fDuplicateCount = 0;
+		track.fDuplicateSent = false;
 		track.fGateValue = 0.0f;
 		track.fNoteValue = 0.0f;
 		track.fControlValue = 0.0f;
@@ -184,6 +186,16 @@ void CLive::SetRecord(int iTrack, int iValue) {
 	}
 }
 
+void CLive::Duplicate(int iTrack, int iMessage) {
+	if (iTrack < 0 || iTrack >= kTrackCount || iMessage < 1 || iMessage > 64) {
+		return;
+	}
+	TTrack& track = fTracks[iTrack];
+	if (track.fDuplicateCount < kDuplicateQueueSize) {
+		track.fDuplicates[track.fDuplicateCount++] = iMessage;
+	}
+}
+
 bool CLive::IsLive(int iTrack) const {
 	return iTrack >= 0 && iTrack < kTrackCount && fTracks[iTrack].fLive;
 }
@@ -221,6 +233,25 @@ void CLive::AdvanceTrack(TTrack& ioTrack) {
 		ioTrack.fRecordDirty = false;
 		ioTrack.fControlSender.push_note_event(kNumberChannel, static_cast<TJBox_UInt8>(kRecordNumber));
 		ioTrack.fControlSender.push_note_event(kValueChannel, static_cast<TJBox_UInt8>(ioTrack.fRecord));
+		ioTrack.fControlValue = ioTrack.fControlSender.pop_polynote_value();
+		return;
+	}
+	// The duplicate message follows, then its 0.
+	if (ioTrack.fDuplicateSent || ioTrack.fDuplicateCount > 0) {
+		int value = 0;
+		if (ioTrack.fDuplicateSent) {
+			ioTrack.fDuplicateSent = false;
+		}
+		else {
+			value = ioTrack.fDuplicates[0];
+			for (int i = 1; i < ioTrack.fDuplicateCount; ++i) {
+				ioTrack.fDuplicates[i - 1] = ioTrack.fDuplicates[i];
+			}
+			--ioTrack.fDuplicateCount;
+			ioTrack.fDuplicateSent = true;
+		}
+		ioTrack.fControlSender.push_note_event(kNumberChannel, static_cast<TJBox_UInt8>(kDuplicateNumber));
+		ioTrack.fControlSender.push_note_event(kValueChannel, static_cast<TJBox_UInt8>(value));
 		ioTrack.fControlValue = ioTrack.fControlSender.pop_polynote_value();
 		return;
 	}
