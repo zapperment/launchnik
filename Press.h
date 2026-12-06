@@ -169,9 +169,11 @@ class CPress {
 	public: static TChanges OutroEditingLaunchButton(int iSetup, int iTrack, int iRow, const TEdited& iOutro, const TClipValues& iClip);
 	// A press of a launch button in clear mode empties it, if it holds a
 	// clip, as SET/CLEAR does in clip editing, keeping its colour,
-	// iPressedColour, and returns to launch mode. Outside clear mode a press
-	// changes nothing here.
-	public: static TChanges ClearModeLaunchButton(int iSetup, int iTrack, int iRow, bool iPressedHoldsClip, int iPressedColour);
+	// iPressedColour, writes the duplicate property, which holds
+	// iCurrentDuplicate, with the clear, so that a track in Rec'n'Run mode
+	// sends the clear message, and returns to launch mode. Outside clear
+	// mode a press changes nothing here.
+	public: static TChanges ClearModeLaunchButton(int iSetup, int iTrack, int iRow, bool iPressedHoldsClip, int iPressedColour, int iCurrentDuplicate);
 	// A press of a launch button in record mode picks it as the record clip,
 	// if its track is live, iTrackIsLive: it launches the clip, turns an
 	// empty launch button on with a new clip in its colour, as SET/CLEAR
@@ -292,10 +294,12 @@ class CPress {
 	// its scene mean, track by track: the selections, then the relaunch
 	// presses. In clip picking it chooses the length it
 	// stands for and returns to launch mode. In clear mode it empties every
-	// launch button of its scene that holds a clip and returns to launch mode.
+	// launch button of its scene that holds a clip, writes the duplicate
+	// property, which holds iCurrentDuplicate, with the clear, if it holds
+	// any, and returns to launch mode.
 	// In clip editing it does nothing, and in duplicate mode nothing here; see
 	// DuplicateModeSceneButton().
 	// iHoldsClip says of each track whether its launch button in the scene
 	// holds a clip, and iColours its clip's colour, which clearing keeps.
-	public: static TChanges SceneButton(int iSetup, int iScene, const bool iHoldsClip[], const int iColours[]);
+	public: static TChanges SceneButton(int iSetup, int iScene, const bool iHoldsClip[], const int iColours[], int iCurrentDuplicate);
 };

@@ -469,10 +469,37 @@ void TestDuplicateMessages() {
 	CHECK(listener.GetController(CLive::kDuplicateNumber) == 0);
 }
 
+void TestClearMessages() {
+	CLive live;
+	CListener listener(0);
+	Connect(live, listener);
+	Run(live, listener, 30);
+	// Clear messages wait their turn with duplicate messages, in order.
+	live.Duplicate(0, 42);
+	live.Clear(0, 6);
+	live.Clear(0, 0);
+	live.Clear(0, 9);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kDuplicateNumber) == 42);
+	CHECK(listener.GetController(CLive::kClearNumber) != 6);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kDuplicateNumber) == 0);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kClearNumber) == 6);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kClearNumber) == 0);
+	// Nonsense was ignored, and becoming live sends no message again.
+	live.SetLive(0, true);
+	Run(live, listener, 40);
+	CHECK(listener.GetController(CLive::kClearNumber) == 0);
+	CHECK(listener.GetController(CLive::kDuplicateNumber) == 0);
+}
+
 } // namespace
 
 int main() {
 	TestDuplicateMessages();
+	TestClearMessages();
 	TestNewDeviceHasNoTrackLive();
 	TestOutputsSendTheHandshake();
 	TestALiveTrackPassesNotesOn();

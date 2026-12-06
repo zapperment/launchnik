@@ -624,7 +624,7 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 			}
 			return;
 		}
-		const CPress::TChanges changes = CPress::SceneButton(setup, scene, holdsClip, colours);
+		const CPress::TChanges changes = CPress::SceneButton(setup, scene, holdsClip, colours, LoadNumber(customProps, kCustomPropsTag_Duplicate));
 		for (int i = 0; i < changes.fCount; ++i) {
 			if (changes.fChanges[i].fProperty != CPress::kNothing) {
 				Apply(changes.fChanges[i], customProps, iArgs);
@@ -659,7 +659,7 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 	// Clearing a launch button and returning to launch mode are one step of
 	// the undo history.
 	if (setup == CLauncher::kSetupClearMode) {
-		const CPress::TChanges changes = CPress::ClearModeLaunchButton(setup, track, row, HoldsClip(customProps, CLauncher::ButtonIndex(track, row)), ClipColour(customProps, CLauncher::ButtonIndex(track, row)));
+		const CPress::TChanges changes = CPress::ClearModeLaunchButton(setup, track, row, HoldsClip(customProps, CLauncher::ButtonIndex(track, row)), ClipColour(customProps, CLauncher::ButtonIndex(track, row)), LoadNumber(customProps, kCustomPropsTag_Duplicate));
 		for (int i = 0; i < changes.fCount; ++i) {
 			Apply(changes.fChanges[i], customProps, iArgs);
 		}

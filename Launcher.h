@@ -417,7 +417,9 @@ class CLauncher {
 	// source's row, 0..7, plus the destination's. Each duplicate moves the
 	// count on by one, so that duplicating the same again is a change; undo
 	// takes it back, which SetDuplicate() ignores, so that it never copies
-	// again what was copied before. Redo copies again.
+	// again what was copied before. Redo copies again. A source row equal
+	// to the destination's stands for a clear in clear mode instead, which
+	// no duplicate can be (see docs/adr/0017).
 	public: static const int kDuplicateScene = kTrackCount;
 	public: static const int kDuplicatePairCount = (kTrackCount + 1) * kRowCount * kRowCount;
 	public: static const int kDuplicateCounts = 3;
@@ -436,6 +438,17 @@ class CLauncher {
 	// the source's pattern, 1..8, less 8, plus the destination's, so 1..64,
 	// or 0 if there is none. Taking it leaves none waiting.
 	public: int TakeDuplicateMessage(int iTrack);
+	// The duplicate property that clearing the launch button of iTrack in
+	// iRow writes, and clearing the scene iScene, while it holds iCurrent.
+	public: static int ClearOfButton(int iTrack, int iRow, int iCurrent);
+	public: static int ClearOfScene(int iScene, int iCurrent);
+	// The clear message waiting for a track's control output: the pattern
+	// of the launch button cleared, 1..8, or 0 if there is none. A new
+	// duplicate property that stands for a clear leaves one waiting for
+	// every track it cleared whose output A is in Rec'n'Run mode and whose
+	// launch button held a clip in this batch, before or after the clip
+	// changes that arrived with it. Taking it leaves none waiting.
+	public: int TakeClearMessage(int iTrack);
 
 	public: void SetLength(int iLength);
 
@@ -1015,6 +1028,10 @@ class CLauncher {
 	private: int fRecordPick;
 	private: int fDuplicate;
 	private: int fDuplicateMessages[kTrackCount];
+	private: int fClearMessages[kTrackCount];
+	// Which launch buttons were emptied in this batch, so that a clear that
+	// arrives after its clip changes still finds the clips it cleared.
+	private: bool fEmptied[kTrackCount][kRowCount];
 	private: bool fRecordPicked;
 	private: bool fRecordCalledOff;
 	private: int fRecordButton;

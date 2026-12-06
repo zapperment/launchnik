@@ -111,6 +111,10 @@ CLauncher::CLauncher()
 		fActive[track] = kSelectionStop;
 		fLastActive[track] = kSelectionStop;
 		fDuplicateMessages[track] = 0;
+		fClearMessages[track] = 0;
+		for (int row = 0; row < kRowCount; ++row) {
+			fEmptied[track][row] = false;
+		}
 		for (int output = 0; output < kOutputCount; ++output) {
 			fEmitted[track][output] = 0;
 			fCVModes[track][output] = DefaultCVMode(output);
@@ -347,6 +351,9 @@ CLauncher::TSettings* CLauncher::EditableSettings(int iTrack, int iRow, int iOut
 void CLauncher::SetClipPresent(int iTrack, int iRow, bool iPresent) {
 	if (!IsValidButton(iTrack, iRow)) {
 		return;
+	}
+	if (!iPresent && fClips[iTrack][iRow - 1].fPresent) {
+		fEmptied[iTrack][iRow - 1] = true;
 	}
 	fClips[iTrack][iRow - 1].fPresent = iPresent;
 	if (!iPresent && fActive[iTrack] == iRow) {
@@ -734,6 +741,12 @@ void CLauncher::SetDuplicate(int iDuplicate) {
 	const int sourceRow = pair / kRowCount % kRowCount + 1;
 	const int destinationRow = pair % kRowCount + 1;
 	if (sourceRow == destinationRow) {
+		for (int track = 0; track < kTrackCount; ++track) {
+			const bool heldClip = Clip(track, sourceRow).fPresent || fEmptied[track][sourceRow - 1];
+			if ((target == track || target == kDuplicateScene) && fCVModes[track][0] == kCVModeRecNRun && heldClip) {
+				fClearMessages[track] = sourceRow;
+			}
+		}
 		return;
 	}
 	for (int track = 0; track < kTrackCount; ++track) {
@@ -749,6 +762,23 @@ int CLauncher::TakeDuplicateMessage(int iTrack) {
 	}
 	const int message = fDuplicateMessages[iTrack];
 	fDuplicateMessages[iTrack] = 0;
+	return message;
+}
+
+int CLauncher::ClearOfButton(int iTrack, int iRow, int iCurrent) {
+	return Duplicate(iTrack, iRow, iRow, iCurrent);
+}
+
+int CLauncher::ClearOfScene(int iScene, int iCurrent) {
+	return Duplicate(kDuplicateScene, iScene, iScene, iCurrent);
+}
+
+int CLauncher::TakeClearMessage(int iTrack) {
+	if (iTrack < 0 || iTrack >= kTrackCount) {
+		return 0;
+	}
+	const int message = fClearMessages[iTrack];
+	fClearMessages[iTrack] = 0;
 	return message;
 }
 
@@ -1126,6 +1156,9 @@ void CLauncher::Advance(const TTransport& iTransport) {
 			launchFound = true;
 		}
 		fLaunched[track] = false;
+		for (int row = 0; row < kRowCount; ++row) {
+			fEmptied[track][row] = false;
+		}
 	}
 
 	bool switchNow = true;

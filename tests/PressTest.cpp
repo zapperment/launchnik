@@ -282,7 +282,7 @@ void TestAShowPressShowsAClipInLaunchModeOnly() {
 
 void TestSceneButtonSelectsItsRowOnEveryTrack() {
 	const bool holdsClip[8] = { true, true, true, true, true, true, true, true };
-	const CPress::TChanges changes = CPress::SceneButton(kLaunchMode, 3, holdsClip, kColours);
+	const CPress::TChanges changes = CPress::SceneButton(kLaunchMode, 3, holdsClip, kColours, 0);
 	CHECK(changes.fCount == 16);
 	for (int track = 0; track < 8; ++track) {
 		CHECK(IsChange(changes.fChanges[track], CPress::kSelection, track, 3));
@@ -293,7 +293,7 @@ void TestSceneButtonSelectsItsRowOnEveryTrack() {
 
 void TestSceneButtonStopsTracksWithAnEmptyLaunchButton() {
 	const bool holdsClip[8] = { true, false, false, true, false, false, false, true };
-	const CPress::TChanges changes = CPress::SceneButton(kLaunchMode, 8, holdsClip, kColours);
+	const CPress::TChanges changes = CPress::SceneButton(kLaunchMode, 8, holdsClip, kColours, 0);
 	CHECK(changes.fCount == 16);
 	for (int track = 0; track < 8; ++track) {
 		CHECK(IsChange(changes.fChanges[track], CPress::kSelection, track, holdsClip[track] ? 8 : CLauncher::kSelectionStop));
@@ -302,7 +302,7 @@ void TestSceneButtonStopsTracksWithAnEmptyLaunchButton() {
 
 void TestSceneButtonOfAnEmptySceneStopsEveryTrack() {
 	const bool holdsClip[8] = { false, false, false, false, false, false, false, false };
-	const CPress::TChanges changes = CPress::SceneButton(kLaunchMode, 1, holdsClip, kColours);
+	const CPress::TChanges changes = CPress::SceneButton(kLaunchMode, 1, holdsClip, kColours, 0);
 	CHECK(changes.fCount == 16);
 	for (int track = 0; track < 8; ++track) {
 		CHECK(IsChange(changes.fChanges[track], CPress::kSelection, track, CLauncher::kSelectionStop));
@@ -311,14 +311,14 @@ void TestSceneButtonOfAnEmptySceneStopsEveryTrack() {
 
 void TestSceneButtonDoesNothingInClipEditing() {
 	const bool holdsClip[8] = { true, true, true, true, true, true, true, true };
-	CHECK(CPress::SceneButton(CLauncher::SetupForClipEditing(3, 6), 3, holdsClip, kColours).fCount == 0);
+	CHECK(CPress::SceneButton(CLauncher::SetupForClipEditing(3, 6), 3, holdsClip, kColours, 0).fCount == 0);
 }
 
 void TestSceneButtonInClipPickingChoosesItsLengthAndLeavesSetupMode() {
 	const bool holdsClip[8] = { true, true, true, true, true, true, true, true };
 	// From the bottom: immediate, one beat, half a bar, 1, 2, 4, 8 and 16 bars.
 	for (int scene = 1; scene <= 8; ++scene) {
-		const CPress::TChanges changes = CPress::SceneButton(kClipPicking, scene, holdsClip, kColours);
+		const CPress::TChanges changes = CPress::SceneButton(kClipPicking, scene, holdsClip, kColours, 0);
 		CHECK(changes.fCount == 2);
 		CHECK(IsChange(changes.fChanges[0], CPress::kLength, 0, 8 - scene));
 		CHECK(IsChange(changes.fChanges[1], CPress::kSetup, 0, kLaunchMode));
@@ -344,22 +344,26 @@ void TestBackButtonLeavesClearMode() {
 }
 
 void TestClearModeEmptiesThePressedLaunchButtonAndReturns() {
-	const CPress::TChanges changes = CPress::ClearModeLaunchButton(kClearMode, 3, 6, true, 4);
-	CHECK(changes.fCount == 2);
+	const int current = CLauncher::ClearOfButton(1, 2, 0);
+	const CPress::TChanges changes = CPress::ClearModeLaunchButton(kClearMode, 3, 6, true, 4, current);
+	CHECK(changes.fCount == 3);
 	CHECK(IsSwitchChange(changes.fChanges[0], CPress::kClipSwitches, kPresentSwitch, CLauncher::ButtonIndex(3, 6), 0));
-	CHECK(IsChange(changes.fChanges[1], CPress::kSetup, 0, kLaunchMode));
+	// The duplicate property tells the realtime code to send the clear
+	// message, should the track be in Rec'n'Run mode.
+	CHECK(IsChange(changes.fChanges[1], CPress::kDuplicate, 0, CLauncher::ClearOfButton(3, 6, current)));
+	CHECK(IsChange(changes.fChanges[2], CPress::kSetup, 0, kLaunchMode));
 }
 
 void TestClearModeLeavesAnEmptyLaunchButtonEmpty() {
-	const CPress::TChanges changes = CPress::ClearModeLaunchButton(kClearMode, 3, 6, false, 4);
+	const CPress::TChanges changes = CPress::ClearModeLaunchButton(kClearMode, 3, 6, false, 4, 0);
 	CHECK(changes.fCount == 1);
 	CHECK(IsChange(changes.fChanges[0], CPress::kSetup, 0, kLaunchMode));
 }
 
 void TestClearModeLaunchButtonDoesNothingElsewhere() {
-	CHECK(CPress::ClearModeLaunchButton(kLaunchMode, 3, 6, true, 4).fCount == 0);
-	CHECK(CPress::ClearModeLaunchButton(kClipPicking, 3, 6, true, 4).fCount == 0);
-	CHECK(CPress::ClearModeLaunchButton(CLauncher::SetupForClipEditing(3, 6), 3, 6, true, 4).fCount == 0);
+	CHECK(CPress::ClearModeLaunchButton(kLaunchMode, 3, 6, true, 4, 0).fCount == 0);
+	CHECK(CPress::ClearModeLaunchButton(kClipPicking, 3, 6, true, 4, 0).fCount == 0);
+	CHECK(CPress::ClearModeLaunchButton(CLauncher::SetupForClipEditing(3, 6), 3, 6, true, 4, 0).fCount == 0);
 	// And the ordinary rules do nothing in clear mode, not even a relaunch.
 	CHECK(IsNoChange(CPress::LaunchButton(kClearMode, 3, 6, true, CPress::Edited(false))));
 	CHECK(IsNoChange(CPress::RelaunchButton(kClearMode, 3, true)));
@@ -367,16 +371,18 @@ void TestClearModeLaunchButtonDoesNothingElsewhere() {
 
 void TestSceneButtonInClearModeEmptiesItsSceneAndReturns() {
 	const bool holdsClip[8] = { true, false, true, false, false, false, false, true };
-	const CPress::TChanges changes = CPress::SceneButton(kClearMode, 5, holdsClip, kColours);
-	CHECK(changes.fCount == 4);
+	const int current = CLauncher::DuplicateOfScene(1, 2, 0);
+	const CPress::TChanges changes = CPress::SceneButton(kClearMode, 5, holdsClip, kColours, current);
+	CHECK(changes.fCount == 5);
 	CHECK(IsSwitchChange(changes.fChanges[0], CPress::kClipSwitches, kPresentSwitch, CLauncher::ButtonIndex(0, 5), 0));
 	CHECK(IsSwitchChange(changes.fChanges[1], CPress::kClipSwitches, kPresentSwitch, CLauncher::ButtonIndex(2, 5), 0));
 	CHECK(IsSwitchChange(changes.fChanges[2], CPress::kClipSwitches, kPresentSwitch, CLauncher::ButtonIndex(7, 5), 0));
-	CHECK(IsChange(changes.fChanges[3], CPress::kSetup, 0, kLaunchMode));
+	CHECK(IsChange(changes.fChanges[3], CPress::kDuplicate, 0, CLauncher::ClearOfScene(5, current)));
+	CHECK(IsChange(changes.fChanges[4], CPress::kSetup, 0, kLaunchMode));
 
 	// A scene without clips only returns to launch mode.
 	const bool none[8] = { false, false, false, false, false, false, false, false };
-	const CPress::TChanges nothing = CPress::SceneButton(kClearMode, 5, none, kColours);
+	const CPress::TChanges nothing = CPress::SceneButton(kClearMode, 5, none, kColours, 0);
 	CHECK(nothing.fCount == 1);
 	CHECK(IsChange(nothing.fChanges[0], CPress::kSetup, 0, kLaunchMode));
 }
@@ -410,7 +416,7 @@ void TestBackButtonLeavesDuplicateMode() {
 		CHECK(IsNoChange(CPress::LaunchButton(step, 3, 6, true, CPress::Edited(false))));
 		CHECK(IsNoChange(CPress::RelaunchButton(step, 3, true)));
 		const bool holdsClip[8] = { true, true, true, true, true, true, true, true };
-		CHECK(CPress::SceneButton(step, 6, holdsClip, kColours).fCount == 0);
+		CHECK(CPress::SceneButton(step, 6, holdsClip, kColours, 0).fCount == 0);
 	}
 }
 
@@ -657,7 +663,7 @@ void TestRecordButton() {
 	CHECK(IsNoChange(CPress::RelaunchButton(record, 2, true)));
 	const bool holdsClip[CLauncher::kTrackCount] = { true, true, true, true, true, true, true, true };
 	const int colours[CLauncher::kTrackCount] = {};
-	CHECK(CPress::SceneButton(record, 3, holdsClip, colours).fCount == 0);
+	CHECK(CPress::SceneButton(record, 3, holdsClip, colours, 0).fCount == 0);
 }
 
 void TestRecordModeLaunchButton() {
@@ -904,8 +910,8 @@ void TestOneBarPatternSwitchGoesOnAndOff() {
 
 void TestSceneButtonDoesNothingInFillInEditing() {
 	const bool holdsClip[CLauncher::kTrackCount] = { true, true, true, true, true, true, true, true };
-	CHECK(CPress::SceneButton(CLauncher::SetupForFillInEditing(0, 1), 3, holdsClip, kColours).fCount == 0);
-	CHECK(CPress::SceneButton(CLauncher::SetupForLandingEditing(0, 1), 3, holdsClip, kColours).fCount == 0);
+	CHECK(CPress::SceneButton(CLauncher::SetupForFillInEditing(0, 1), 3, holdsClip, kColours, 0).fCount == 0);
+	CHECK(CPress::SceneButton(CLauncher::SetupForLandingEditing(0, 1), 3, holdsClip, kColours, 0).fCount == 0);
 }
 
 void TestFunctionButtonInStopFunctionSelectsStop() {
@@ -1041,10 +1047,10 @@ void TestSwitchesKeepEachOther() {
 	CHECK(IsChanges(off, 1) && IsSwitchChange(off.fChanges[0], CPress::kLandingSwitches, kPresentSwitch, picked, 0));
 	CHECK(SwitchOf(off.fChanges[0].fValue, kColourSwitch) == 9 && SwitchOf(off.fChanges[0].fValue, kOneBarPatternSwitch) == 1);
 
-	const CPress::TChanges clearOne = CPress::ClearModeLaunchButton(CLauncher::kSetupClearMode, 3, 6, true, 11);
+	const CPress::TChanges clearOne = CPress::ClearModeLaunchButton(CLauncher::kSetupClearMode, 3, 6, true, 11, 0);
 	CHECK(SwitchOf(clearOne.fChanges[0].fValue, kColourSwitch) == 11 && SwitchOf(clearOne.fChanges[0].fValue, kPresentSwitch) == 0);
 	const bool holdsClip[CLauncher::kTrackCount] = { false, true, false, false, false, false, false, false };
-	const CPress::TChanges clearScene = CPress::SceneButton(CLauncher::kSetupClearMode, 4, holdsClip, kColours);
+	const CPress::TChanges clearScene = CPress::SceneButton(CLauncher::kSetupClearMode, 4, holdsClip, kColours, 0);
 	CHECK(IsSwitchChange(clearScene.fChanges[0], CPress::kClipSwitches, kColourSwitch, CLauncher::ButtonIndex(1, 4), kColours[1]));
 }
 

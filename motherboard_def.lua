@@ -412,9 +412,11 @@ add_remote_item("record", "Record")
 -- one, plus 64 times the track of a launch button that was copied (0..7),
 -- or 8 for a scene, plus 8 times the source's row (0..7), plus the
 -- destination's (0..7). Undo takes the count back, which the realtime code ignores, so
--- that it never copies again what was copied before. Written by the panel
--- and by control surfaces with every duplicate; not saved and not
--- automatable.
+-- that it never copies again what was copied before. The same row as source
+-- and destination stands for a clear in clear mode, which tells the realtime
+-- code to send the clear message instead (docs/adr/0017). Written by the
+-- panel and by control surfaces with every duplicate and clear; not saved and
+-- not automatable.
 document_properties.duplicate = jbox.number{
 	property_tag = 156,
 	default = 0,

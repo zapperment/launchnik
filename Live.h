@@ -33,6 +33,9 @@ class CLive {
 	// a copy, 8 times the source pattern less 8, plus the destination
 	// pattern.
 	public: static const int kDuplicateNumber = 103;
+	// The clear message for Launchnik Rec'n'Run: 0 for none, 1..8 for the
+	// pattern to erase.
+	public: static const int kClearNumber = 104;
 	public: static int ControlNumber(int iControl);
 	public: static int SwitchNumber(int iSwitch);
 
@@ -73,6 +76,9 @@ class CLive {
 	// right after the record message, also while the track is not live, and
 	// is never sent again; messages wait their turn.
 	public: void Duplicate(int iTrack, int iMessage);
+	// Sends a clear message, 1..8, in the same way, in turn with the
+	// duplicate messages.
+	public: void Clear(int iTrack, int iMessage);
 	public: bool IsLive(int iTrack) const;
 
 	// Moves on by one batch: works out what the live outputs emit.
@@ -99,15 +105,20 @@ class CLive {
 		kControllerCount = kFirstSwitch + kSwitchCount
 	};
 	private: static int ControllerNumber(int iController);
+	private: void QueueMessage(int iTrack, int iNumber, int iValue);
 	private: static bool GoesOffWhenNotLive(int iController);
 	private: void SetController(int iController, int iValue);
 
 	// Note events waiting for the gate and note outputs, which take two a
 	// batch; plenty for every key of a keyboard being pressed and let go.
 	private: static const int kQueueSize = 512;
-	// Duplicate messages waiting for the control output; far more than a
-	// user can make in the few milliseconds each takes.
-	private: static const int kDuplicateQueueSize = 16;
+	// Duplicate and clear messages waiting for the control output; far more
+	// than a user can make in the few milliseconds each takes.
+	private: static const int kMessageQueueSize = 16;
+	private: struct TMessage {
+		int fNumber;
+		int fValue;
+	};
 	private: struct TNoteEvent {
 		unsigned char fNote;
 		unsigned char fVelocity;
@@ -123,11 +134,11 @@ class CLive {
 		int fNextController;
 		int fRecord;
 		bool fRecordDirty;
-		// Duplicate messages waiting to be sent, and whether the last one
-		// sent still needs its 0.
-		int fDuplicates[kDuplicateQueueSize];
-		int fDuplicateCount;
-		bool fDuplicateSent;
+		// Duplicate and clear messages waiting to be sent, and the number of
+		// the last one sent while it still needs its 0, otherwise 0.
+		TMessage fMessages[kMessageQueueSize];
+		int fMessageCount;
+		int fMessageSent;
 		PolyCV_sender_t fNoteSender;
 		PolyCV_sender_t fControlSender;
 		float fGateValue;
