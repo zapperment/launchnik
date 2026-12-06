@@ -176,6 +176,19 @@ void TestClipEditingPatternMode() {
 	}
 }
 
+void TestClipEditingRecNRunModeChangesNothing() {
+	const int editing = CLauncher::SetupForClipEditing(3, 6);
+	CPress::TEdited edited = MixedModes(true);
+	edited.fCVModes[0] = CLauncher::kCVModeRecNRun;
+	for (int column = 0; column < 8; ++column) {
+		CHECK(IsNoChange(CPress::LaunchButton(editing, column, 3, false, edited)));
+	}
+	// The same in fill-in editing.
+	const CPress::TClipValues clip = {};
+	const CPress::TChanges changes = CPress::FillInEditingLaunchButton(CLauncher::SetupForFillInEditing(3, 6), 2, 3, edited, clip);
+	CHECK(changes.fCount == 0);
+}
+
 void TestClipEditingUnipolarAndBipolarValues() {
 	const int editing = CLauncher::SetupForClipEditing(3, 6);
 	const int picked = CLauncher::ButtonIndex(3, 6);
@@ -511,11 +524,11 @@ bool IsSameButton(const CPress::TButton& iA, const CPress::TButton& iB) {
 }
 
 void TestSourcePickingPicksALaunchButtonWithAClip() {
-	const CPress::TChanges changes = CPress::DuplicateModeLaunchButton(kSourcePicking, 3, 6, true, SomeButton(1));
+	const CPress::TChanges changes = CPress::DuplicateModeLaunchButton(kSourcePicking, 3, 6, true, SomeButton(1), CLauncher::kCVModePattern, 0);
 	CHECK(changes.fCount == 1);
 	CHECK(IsChange(changes.fChanges[0], CPress::kSetup, 0, CLauncher::SetupForClipDestinationPicking(3, 6)));
 	// An empty launch button cannot be the source.
-	CHECK(CPress::DuplicateModeLaunchButton(kSourcePicking, 3, 6, false, SomeButton(1)).fCount == 0);
+	CHECK(CPress::DuplicateModeLaunchButton(kSourcePicking, 3, 6, false, SomeButton(1), CLauncher::kCVModePattern, 0).fCount == 0);
 }
 
 void TestClipDestinationPickingCopiesEverythingAndReturns() {
@@ -523,8 +536,9 @@ void TestClipDestinationPickingCopiesEverythingAndReturns() {
 	const int setup = CLauncher::SetupForClipDestinationPicking(3, 6);
 	// The destination may be on another track, empty or not.
 	for (int held = 0; held < 2; ++held) {
-		const CPress::TChanges changes = CPress::DuplicateModeLaunchButton(setup, 5, 2, held == 1, source);
-		CHECK(changes.fCount == CPress::kButtonSettingCount + 1);
+		const CPress::TChanges changes = CPress::DuplicateModeLaunchButton(setup, 5, 2, held == 1, source, CLauncher::kCVModePattern, 0);
+		CHECK(changes.fCount == CPress::kButtonSettingCount + 2);
+		CHECK(IsChange(changes.fChanges[changes.fCount - 2], CPress::kDuplicate, 0, CLauncher::DuplicateOfButton(5, 6, 2, 0)));
 		CHECK(IsChange(changes.fChanges[changes.fCount - 1], CPress::kSetup, 0, kLaunchMode));
 		CPress::TButton copy;
 		int count = 0;
@@ -540,7 +554,7 @@ void TestClipDestinationPickingCopiesEverythingAndReturns() {
 	bare.fLanding.fPresent = false;
 	bare.fIntro.fPresent = false;
 	bare.fOutro.fPresent = false;
-	const CPress::TChanges changes = CPress::DuplicateModeLaunchButton(setup, 0, 1, true, bare);
+	const CPress::TChanges changes = CPress::DuplicateModeLaunchButton(setup, 0, 1, true, bare, CLauncher::kCVModePattern, 0);
 	CPress::TButton copy;
 	int count = 0;
 	Replay(changes.fChanges, changes.fCount, CLauncher::ButtonIndex(0, 1), copy, count);
@@ -549,16 +563,16 @@ void TestClipDestinationPickingCopiesEverythingAndReturns() {
 
 void TestClipDestinationPickingIgnoresTheSource() {
 	const int setup = CLauncher::SetupForClipDestinationPicking(3, 6);
-	CHECK(CPress::DuplicateModeLaunchButton(setup, 3, 6, true, SomeButton(2)).fCount == 0);
+	CHECK(CPress::DuplicateModeLaunchButton(setup, 3, 6, true, SomeButton(2), CLauncher::kCVModePattern, 0).fCount == 0);
 }
 
 void TestDuplicateModeLaunchButtonDoesNothingElsewhere() {
 	const CPress::TButton source = SomeButton(2);
-	CHECK(CPress::DuplicateModeLaunchButton(kLaunchMode, 3, 6, true, source).fCount == 0);
-	CHECK(CPress::DuplicateModeLaunchButton(kClipPicking, 3, 6, true, source).fCount == 0);
-	CHECK(CPress::DuplicateModeLaunchButton(kClearMode, 3, 6, true, source).fCount == 0);
+	CHECK(CPress::DuplicateModeLaunchButton(kLaunchMode, 3, 6, true, source, CLauncher::kCVModePattern, 0).fCount == 0);
+	CHECK(CPress::DuplicateModeLaunchButton(kClipPicking, 3, 6, true, source, CLauncher::kCVModePattern, 0).fCount == 0);
+	CHECK(CPress::DuplicateModeLaunchButton(kClearMode, 3, 6, true, source, CLauncher::kCVModePattern, 0).fCount == 0);
 	// With a scene as the source, launch buttons do nothing.
-	CHECK(CPress::DuplicateModeLaunchButton(CLauncher::SetupForSceneDestinationPicking(6), 3, 2, true, source).fCount == 0);
+	CHECK(CPress::DuplicateModeLaunchButton(CLauncher::SetupForSceneDestinationPicking(6), 3, 2, true, source, CLauncher::kCVModePattern, 0).fCount == 0);
 }
 
 void TestSourcePickingPicksASceneWithAClip() {
@@ -587,6 +601,31 @@ void TestCopyButtonCopiesEverything() {
 		CHECK(count == CPress::kButtonSettingCount);
 		CHECK(IsSameButton(copy, source));
 	}
+}
+
+void TestClipDestinationPickingStaysOnARecNRunTrack() {
+	const CPress::TButton source = SomeButton(2);
+	const int setup = CLauncher::SetupForClipDestinationPicking(3, 6);
+	// Another track cannot be the destination.
+	CHECK(CPress::DuplicateModeLaunchButton(setup, 5, 2, true, source, CLauncher::kCVModeRecNRun, 0).fCount == 0);
+	// The same track can, and the duplicate property moves its count on.
+	const int current = CLauncher::DuplicateOfButton(1, 1, 2, 0);
+	const CPress::TChanges changes = CPress::DuplicateModeLaunchButton(setup, 3, 2, false, source, CLauncher::kCVModeRecNRun, current);
+	CHECK(changes.fCount == CPress::kButtonSettingCount + 2);
+	CHECK(IsChange(changes.fChanges[changes.fCount - 2], CPress::kDuplicate, 0, CLauncher::DuplicateOfButton(3, 6, 2, current)));
+	CHECK(CLauncher::DuplicateOfButton(3, 6, 2, current) != CLauncher::DuplicateOfButton(3, 6, 2, 0));
+	CPress::TButton copy;
+	int count = 0;
+	Replay(changes.fChanges, changes.fCount, CLauncher::ButtonIndex(3, 2), copy, count);
+	CHECK(IsSameButton(copy, source));
+}
+
+void TestSceneDuplicateWritesTheDuplicateProperty() {
+	const int setup = CLauncher::SetupForSceneDestinationPicking(6);
+	CHECK(IsChange(CPress::SceneDuplicate(setup, 2, 0), CPress::kDuplicate, 0, CLauncher::DuplicateOfScene(6, 2, 0)));
+	CHECK(IsNoChange(CPress::SceneDuplicate(setup, 6, 0)));
+	CHECK(IsNoChange(CPress::SceneDuplicate(CLauncher::SetupForClipDestinationPicking(3, 6), 2, 0)));
+	CHECK(IsNoChange(CPress::SceneDuplicate(kLaunchMode, 2, 0)));
 }
 
 void TestDuplicateModeSceneButtonDoesNothingElsewhere() {
@@ -1059,6 +1098,7 @@ int main() {
 	TestAHoldLastsAtLeastTheHoldTime();
 	TestClipEditingColourRows();
 	TestClipEditingPatternMode();
+	TestClipEditingRecNRunModeChangesNothing();
 	TestClipEditingUnipolarAndBipolarValues();
 	TestAPressOfTheLitButtonRaisesTheValue();
 	TestClipEditingTransitionButtonGoesRound();
@@ -1087,6 +1127,8 @@ int main() {
 	TestSceneDestinationPickingReturnsToLaunchMode();
 	TestCopyButtonCopiesEverything();
 	TestDuplicateModeSceneButtonDoesNothingElsewhere();
+	TestClipDestinationPickingStaysOnARecNRunTrack();
+	TestSceneDuplicateWritesTheDuplicateProperty();
 
 	TestSetupButtonLeavesFillInEditing();
 	TestForwardButtonGoesForwardOneStepWithAClip();

@@ -439,9 +439,40 @@ void TestTheRecordMessageGoesFirst() {
 	CHECK(listener.GetController(CLive::kRecordNumber) == 0);
 }
 
+// A duplicate message follows the record message, and is followed by 0, so
+// that the same copy twice is two messages; it reaches the other end also
+// from a track that is not live, and messages wait their turn.
+void TestDuplicateMessages() {
+	CLive live;
+	CListener listener(0);
+	Connect(live, listener);
+	Run(live, listener, 30);
+	live.SetRecord(0, 64);
+	live.Duplicate(0, 42);
+	live.Duplicate(0, 42);
+	live.Duplicate(0, 0);
+	live.Duplicate(0, 65);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kRecordNumber) == 64);
+	CHECK(listener.GetController(CLive::kDuplicateNumber) != 42);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kDuplicateNumber) == 42);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kDuplicateNumber) == 0);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kDuplicateNumber) == 42);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kDuplicateNumber) == 0);
+	// Nonsense was ignored, and becoming live sends no message again.
+	live.SetLive(0, true);
+	Run(live, listener, 40);
+	CHECK(listener.GetController(CLive::kDuplicateNumber) == 0);
+}
+
 } // namespace
 
 int main() {
+	TestDuplicateMessages();
 	TestNewDeviceHasNoTrackLive();
 	TestOutputsSendTheHandshake();
 	TestALiveTrackPassesNotesOn();

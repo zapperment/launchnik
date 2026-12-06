@@ -29,6 +29,7 @@ const TJBox_Tag kCustomPropsTag_Show = 152;
 const TJBox_Tag kCustomPropsTag_NameChanges = 153;
 const TJBox_Tag kCustomPropsTag_Record = 154;
 const TJBox_Tag kCustomPropsTag_RecordState = 155;
+const TJBox_Tag kCustomPropsTag_Duplicate = 156;
 // Owned by the panel (see docs/adr/0015).
 const TJBox_Tag kCustomPropsTag_NameField = 90;
 const TJBox_Tag kCustomPropsTag_NameSelected = 91;

@@ -29,6 +29,10 @@ class CLive {
 	// The record message for Launchnik Rec'n'Run: 0 stop, 64 armed, 127
 	// record.
 	public: static const int kRecordNumber = 102;
+	// The duplicate message for Launchnik Rec'n'Run: 0 for none, 1..64 for
+	// a copy, 8 times the source pattern less 8, plus the destination
+	// pattern.
+	public: static const int kDuplicateNumber = 103;
 	public: static int ControlNumber(int iControl);
 	public: static int SwitchNumber(int iSwitch);
 
@@ -64,6 +68,11 @@ class CLive {
 	// GetRecordMessage). Each change is sent once, before any controller,
 	// also while the track is not live, so that a stop always arrives.
 	public: void SetRecord(int iTrack, int iValue);
+	// Sends a duplicate message, 1..64, on a track's control output, then 0
+	// in the next batch, so that the same copy again is a change. It goes
+	// right after the record message, also while the track is not live, and
+	// is never sent again; messages wait their turn.
+	public: void Duplicate(int iTrack, int iMessage);
 	public: bool IsLive(int iTrack) const;
 
 	// Moves on by one batch: works out what the live outputs emit.
@@ -96,6 +105,9 @@ class CLive {
 	// Note events waiting for the gate and note outputs, which take two a
 	// batch; plenty for every key of a keyboard being pressed and let go.
 	private: static const int kQueueSize = 512;
+	// Duplicate messages waiting for the control output; far more than a
+	// user can make in the few milliseconds each takes.
+	private: static const int kDuplicateQueueSize = 16;
 	private: struct TNoteEvent {
 		unsigned char fNote;
 		unsigned char fVelocity;
@@ -111,6 +123,11 @@ class CLive {
 		int fNextController;
 		int fRecord;
 		bool fRecordDirty;
+		// Duplicate messages waiting to be sent, and whether the last one
+		// sent still needs its 0.
+		int fDuplicates[kDuplicateQueueSize];
+		int fDuplicateCount;
+		bool fDuplicateSent;
 		PolyCV_sender_t fNoteSender;
 		PolyCV_sender_t fControlSender;
 		float fGateValue;

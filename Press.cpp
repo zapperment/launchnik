@@ -73,6 +73,10 @@ CPress::TChange EditSetting(const TSettingsProperties& iProperties, int iPicked,
 	int bipolar = iEdited.fBipolar[output];
 	int transition = iEdited.fTransitions[output];
 	const int cvMode = iEdited.fCVModes[output];
+	// In Rec'n'Run mode the pattern is the row's and cannot be changed.
+	if (cvMode == CLauncher::kCVModeRecNRun) {
+		return kNoChange;
+	}
 	// Clicking the pattern chosen leaves the output with no pattern.
 	if (cvMode == CLauncher::kCVModePattern) {
 		pattern = pattern == iTrack ? CLauncher::kNoPattern : iTrack;
@@ -251,7 +255,7 @@ CPress::TChanges CPress::RecordModeLaunchButton(int iSetup, int iTrack, int iRow
 	return changes;
 }
 
-CPress::TChanges CPress::DuplicateModeLaunchButton(int iSetup, int iTrack, int iRow, bool iPressedHoldsClip, const TButton& iSource) {
+CPress::TChanges CPress::DuplicateModeLaunchButton(int iSetup, int iTrack, int iRow, bool iPressedHoldsClip, const TButton& iSource, int iSourceCVMode, int iCurrentDuplicate) {
 	TChanges changes;
 	changes.fCount = 0;
 	if (iSetup == CLauncher::kSetupSourcePicking) {
@@ -262,10 +266,12 @@ CPress::TChanges CPress::DuplicateModeLaunchButton(int iSetup, int iTrack, int i
 	}
 	const int source = CLauncher::SourceButton(iSetup);
 	const int pressed = CLauncher::ButtonIndex(iTrack, iRow);
-	if (source < 0 || pressed == source) {
+	if (source < 0 || pressed == source || !CLauncher::CanDuplicateOnto(source, iSourceCVMode, iTrack)) {
 		return changes;
 	}
 	changes = CopyButton(iSource, pressed);
+	const int sourceRow = source % CLauncher::kRowCount + 1;
+	changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::DuplicateOfButton(iTrack, sourceRow, iRow, iCurrentDuplicate));
 	changes.fChanges[changes.fCount++] = MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
 	return changes;
 }
@@ -279,6 +285,14 @@ CPress::TChange CPress::DuplicateModeSceneButton(int iSetup, int iScene, bool iS
 		return kNoChange;
 	}
 	return MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
+}
+
+CPress::TChange CPress::SceneDuplicate(int iSetup, int iScene, int iCurrentDuplicate) {
+	const int source = CLauncher::SourceScene(iSetup);
+	if (source == 0 || iScene == source) {
+		return kNoChange;
+	}
+	return MakeChange(kDuplicate, 0, CLauncher::DuplicateOfScene(source, iScene, iCurrentDuplicate));
 }
 
 CPress::TChanges CPress::CopyButton(const TButton& iSource, int iDestination) {

@@ -492,9 +492,10 @@ for track = 1, TRACK_COUNT do
 			offset = { JACK_LEFT + across, JACK_TOP + down },
 			{ path = "SharedCVJack", frames = 3 },
 		}
+		-- Output A has a fourth position on top, Rec'n'Run.
 		back["cv_mode_track" .. track .. "_" .. letter] = {
 			offset = { SWITCH_LEFT + across, SWITCH_TOP + down },
-			{ path = "CV_Mode_Switch_3frames", frames = 3 },
+			output == 1 and { path = "CV_Mode_Switch_4frames", frames = 4 } or { path = "CV_Mode_Switch_3frames", frames = 3 },
 		}
 		add_name_areas(back, "track" .. track .. "_output_" .. letter .. "_name",
 			OUTPUT_NAME_LEFT + across, OUTPUT_NAME_TOP + down, "Name_Area")

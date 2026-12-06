@@ -130,6 +130,7 @@ void CLaunchnik::RenderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UI
 	fLauncher.Advance(ReadTransport());
 	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
 		fLive.SetRecord(track, fLauncher.GetRecordMessage(track));
+		fLive.Duplicate(track, fLauncher.TakeDuplicateMessage(track));
 	}
 	fLive.Advance();
 	WriteOutputs();
@@ -246,6 +247,10 @@ void CLaunchnik::HandleChange(TJBox_Tag iTag, const TJBox_Value& iValue) {
 	}
 	if (iTag == kCustomPropsTag_Record) {
 		fLauncher.SetRecordPick(static_cast<int>(JBox_GetNumber(iValue)));
+		return;
+	}
+	if (iTag == kCustomPropsTag_Duplicate) {
+		fLauncher.SetDuplicate(static_cast<int>(JBox_GetNumber(iValue)));
 		return;
 	}
 	if (iTag == kCustomPropsTag_Show) {

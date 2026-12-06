@@ -83,6 +83,7 @@ CLauncher::CLauncher()
 	fFunction(kFunctionLive),
 	fLaunchedLast(-1),
 	fRecordPick(0),
+	fDuplicate(0),
 	fRecordPicked(false),
 	fRecordCalledOff(false),
 	fRecordButton(-1),
@@ -109,6 +110,7 @@ CLauncher::CLauncher()
 		fSelections[track] = kSelectionStop;
 		fActive[track] = kSelectionStop;
 		fLastActive[track] = kSelectionStop;
+		fDuplicateMessages[track] = 0;
 		for (int output = 0; output < kOutputCount; ++output) {
 			fEmitted[track][output] = 0;
 			fCVModes[track][output] = DefaultCVMode(output);
@@ -309,6 +311,13 @@ bool CLauncher::IsValidButton(int iTrack, int iRow) {
 
 const CLauncher::TClip& CLauncher::Clip(int iTrack, int iRow) const {
 	return fClips[iTrack][iRow - 1];
+}
+
+int CLauncher::EmittedPattern(int iTrack, int iRow, const TSettings& iSettings, int iOutput) const {
+	if (fCVModes[iTrack][iOutput] == kCVModeRecNRun) {
+		return iRow;
+	}
+	return iSettings.fPatterns[iOutput] + 1;
 }
 
 CLauncher::TSettings* CLauncher::EditableSettings(int iTrack, int iRow, ESettingsKind iKind) {
@@ -596,15 +605,27 @@ int CLauncher::DefaultCVMode(int iOutput) {
 	return iOutput == 0 ? kCVModePattern : kCVModeUnipolar;
 }
 
+int CLauncher::CVModeCount(int iOutput) {
+	return iOutput == 0 ? kCVModeCount : kCVModeRecNRun;
+}
+
+bool CLauncher::EmitsPatterns(int iCVMode) {
+	return iCVMode == kCVModePattern || iCVMode == kCVModeRecNRun;
+}
+
 void CLauncher::SetCVMode(int iTrack, int iOutput, int iCVMode) {
-	if (iTrack >= 0 && iTrack < kTrackCount && IsValidOutput(iOutput) && iCVMode >= 0 && iCVMode < kCVModeCount) {
-		// What was recorded in another CV mode is on another scale.
+	if (iTrack >= 0 && iTrack < kTrackCount && IsValidOutput(iOutput) && iCVMode >= 0 && iCVMode < CVModeCount(iOutput)) {
 		if (fCVModes[iTrack][iOutput] != iCVMode) {
+			// What was recorded in another CV mode is on another scale.
 			for (int column = 0; column < kGraphColumnCount; ++column) {
 				fGraphs[iTrack][iOutput][column] = kGraphEmpty;
 			}
+			fCVModes[iTrack][iOutput] = iCVMode;
+			// A change takes effect at once, also on the pattern emitted:
+			// Rec'n'Run mode and pattern mode may emit different ones.
+			const int active = fActive[iTrack];
+			fEmitted[iTrack][iOutput] = active == kSelectionStop ? 0 : EmittedPattern(iTrack, active, Clip(iTrack, active), iOutput);
 		}
-		fCVModes[iTrack][iOutput] = iCVMode;
 	}
 }
 
@@ -662,6 +683,73 @@ void CLauncher::SetRecordPick(int iPick) {
 int CLauncher::RecordPick(int iButton, int iCurrent) {
 	const int pick = iButton + 1;
 	return iCurrent >= 1 && iCurrent <= kButtonCount ? pick + kButtonCount : pick;
+}
+
+bool CLauncher::CanDuplicateOnto(int iSource, int iSourceCVMode, int iTrack) {
+	return iSourceCVMode != kCVModeRecNRun || iSource / kRowCount == iTrack;
+}
+
+namespace {
+
+// The count of a duplicate property, and the count the next duplicate
+// writes: 0 after none.
+int DuplicateCountOf(int iDuplicate) {
+	return (iDuplicate - 1) / CLauncher::kDuplicatePairCount;
+}
+
+int NextDuplicateCount(int iCurrent) {
+	if (iCurrent <= 0 || iCurrent >= CLauncher::kDuplicateCount) {
+		return 0;
+	}
+	return (DuplicateCountOf(iCurrent) + 1) % CLauncher::kDuplicateCounts;
+}
+
+int Duplicate(int iTarget, int iSourceRow, int iDestinationRow, int iCurrent) {
+	const int pair = iTarget * CLauncher::kRowCount * CLauncher::kRowCount + (iSourceRow - 1) * CLauncher::kRowCount + (iDestinationRow - 1);
+	return 1 + NextDuplicateCount(iCurrent) * CLauncher::kDuplicatePairCount + pair;
+}
+
+}
+
+int CLauncher::DuplicateOfButton(int iTrack, int iSourceRow, int iDestinationRow, int iCurrent) {
+	return Duplicate(iTrack, iSourceRow, iDestinationRow, iCurrent);
+}
+
+int CLauncher::DuplicateOfScene(int iSourceScene, int iDestinationScene, int iCurrent) {
+	return Duplicate(kDuplicateScene, iSourceScene, iDestinationScene, iCurrent);
+}
+
+void CLauncher::SetDuplicate(int iDuplicate) {
+	if (iDuplicate < 0 || iDuplicate >= kDuplicateCount || iDuplicate == fDuplicate) {
+		return;
+	}
+	// Undo takes the count back; only the next count is a new duplicate.
+	const bool isNew = iDuplicate > 0 && DuplicateCountOf(iDuplicate) == NextDuplicateCount(fDuplicate);
+	fDuplicate = iDuplicate;
+	if (!isNew) {
+		return;
+	}
+	const int pair = (iDuplicate - 1) % kDuplicatePairCount;
+	const int target = pair / (kRowCount * kRowCount);
+	const int sourceRow = pair / kRowCount % kRowCount + 1;
+	const int destinationRow = pair % kRowCount + 1;
+	if (sourceRow == destinationRow) {
+		return;
+	}
+	for (int track = 0; track < kTrackCount; ++track) {
+		if ((target == track || target == kDuplicateScene) && fCVModes[track][0] == kCVModeRecNRun && Clip(track, sourceRow).fPresent) {
+			fDuplicateMessages[track] = (sourceRow - 1) * kRowCount + destinationRow;
+		}
+	}
+}
+
+int CLauncher::TakeDuplicateMessage(int iTrack) {
+	if (iTrack < 0 || iTrack >= kTrackCount) {
+		return 0;
+	}
+	const int message = fDuplicateMessages[iTrack];
+	fDuplicateMessages[iTrack] = 0;
+	return message;
 }
 
 int CLauncher::GetRecordButton() const {
@@ -826,10 +914,10 @@ CLauncher::TValueTable CLauncher::GetValueTable(int iOutput) const {
 		TTableColumn& tableColumn = table.fColumns[column];
 		tableColumn.fPresent = true;
 		tableColumn.fInverted = column == inverted;
-		if (table.fCVMode == kCVModePattern) {
+		if (EmitsPatterns(table.fCVMode)) {
 			// A clip's one-bar pattern means nothing.
 			tableColumn.fMark = column > 0 && columnSettings.fOneBarPattern ? 1 : 0;
-			tableColumn.fValue = columnSettings.fPatterns[iOutput] + 1;
+			tableColumn.fValue = EmittedPattern(track, shownRow, columnSettings, iOutput);
 		}
 		else {
 			tableColumn.fMark = columnSettings.fTransitions[iOutput];
@@ -843,10 +931,10 @@ CLauncher::TValueTable CLauncher::GetValueTable(int iOutput) const {
 		// set. While the shown clip is queued or its track stopped, no
 		// column is inverted, and the clip's stands in for it; not so for a
 		// clip that is only shown, on a track that has to do with another.
-		const bool standsIn = inverted < 0 && column == 0 && table.fCVMode != kCVModePattern && emitsForShown;
+		const bool standsIn = inverted < 0 && column == 0 && !EmitsPatterns(table.fCVMode) && emitsForShown;
 		if ((tableColumn.fInverted || standsIn) && !editing) {
 			const double emitted = GetCVValue(track, iOutput);
-			if (table.fCVMode == kCVModePattern) {
+			if (EmitsPatterns(table.fCVMode)) {
 				tableColumn.fValue = static_cast<int>(emitted * kPatternCount + 0.5);
 			}
 			else {
@@ -882,7 +970,7 @@ int CLauncher::EmittedColumn(int iTrack, int iRow, int iOutput) const {
 	while (column != 0) {
 		const TSettings& columnSettings = *settings[column];
 		bool oneBarOnly;
-		if (fCVModes[iTrack][iOutput] == kCVModePattern) {
+		if (EmitsPatterns(fCVModes[iTrack][iOutput])) {
 			oneBarOnly = columnSettings.fOneBarPattern;
 		}
 		else {
@@ -1010,7 +1098,7 @@ void CLauncher::Switch() {
 			fLastActive[track] = fActive[track];
 		}
 		for (int output = 0; output < kOutputCount; ++output) {
-			fEmitted[track][output] = fActive[track] == kSelectionStop ? 0 : Clip(track, fActive[track]).fPatterns[output] + 1;
+			fEmitted[track][output] = fActive[track] == kSelectionStop ? 0 : EmittedPattern(track, fActive[track], Clip(track, fActive[track]), output);
 		}
 	}
 }
@@ -1560,7 +1648,7 @@ double CLauncher::ComputeFillInValue(int iTrack, int iOutput, double iBelow, con
 void CLauncher::UpdateValues(const TTransport& iTransport) {
 	for (int track = 0; track < kTrackCount; ++track) {
 		for (int output = 0; output < kOutputCount; ++output) {
-			if (fCVModes[track][output] == kCVModePattern) {
+			if (EmitsPatterns(fCVModes[track][output])) {
 				fMovements[track][output] = kNoMovement;
 				fFillInMovements[track][output] = kNoMovement;
 				continue;
@@ -1597,7 +1685,7 @@ bool CLauncher::HasPendingPattern(int iTrack) const {
 		return false;
 	}
 	for (int output = 0; output < kOutputCount; ++output) {
-		if (fCVModes[iTrack][output] == kCVModePattern && Clip(iTrack, active).fPatterns[output] + 1 != fEmitted[iTrack][output]) {
+		if (EmitsPatterns(fCVModes[iTrack][output]) && EmittedPattern(iTrack, active, Clip(iTrack, active), output) != fEmitted[iTrack][output]) {
 			return true;
 		}
 	}
@@ -1861,6 +1949,11 @@ CLauncher::TLight CLauncher::GetDuplicateModeLight(int iTrack, int iRow) const {
 	if (source == ButtonIndex(iTrack, iRow)) {
 		return MakeLight(kVibrant, clip.fColour);
 	}
+	// A track whose output A is in Rec'n'Run mode keeps its duplicates to
+	// itself.
+	if (!CanDuplicateOnto(source, fCVModes[source / kRowCount][0], iTrack)) {
+		return kUnlitLight;
+	}
 	return MakeLight(kFlashing, clip.fPresent ? clip.fColour : kColourWhite);
 }
 
@@ -1927,6 +2020,11 @@ CLauncher::TLight CLauncher::GetEditingLight(int iTrack, int iRow, const TSettin
 	// orange.
 	if (cvMode == kCVModePattern) {
 		return MakeLight(iTrack == iSettings.fPatterns[output] ? kVibrant : kDim, kColourOrange);
+	}
+	// In Rec'n'Run mode the pattern of the row is vibrant and the others dim,
+	// all in yellow: the pattern cannot be changed.
+	if (cvMode == kCVModeRecNRun) {
+		return MakeLight(iTrack == PickedButton(fSetup) % kRowCount ? kVibrant : kDim, kColourYellow);
 	}
 	// The transition button is dim red while off, like SET/CLEAR, and
 	// otherwise vibrant in the colour of its transition in the diagram.
@@ -2152,7 +2250,7 @@ int CLauncher::GetOutputLabelsFrame(int iOutput) const {
 	}
 	const int first = 1 + EditingColourIndex(fSetup) * kOutputLabelsFramesPerColour;
 	const int cvMode = fCVModes[PickedTrack()][iOutput];
-	if (cvMode == kCVModePattern) {
+	if (EmitsPatterns(cvMode)) {
 		return first;
 	}
 	const int transition = settings.fTransitions[iOutput];
@@ -2265,7 +2363,7 @@ double CLauncher::GetCVValue(int iTrack, int iOutput) const {
 	}
 	// Mutes and solos only silence the Player: unipolar and bipolar values go
 	// on as before.
-	if (fCVModes[iTrack][iOutput] != kCVModePattern) {
+	if (!EmitsPatterns(fCVModes[iTrack][iOutput])) {
 		return fValues[iTrack][iOutput];
 	}
 	// The Combinator rounds its CV input to the nearest of nine evenly spaced
@@ -2278,16 +2376,16 @@ double CLauncher::GetCVValue(int iTrack, int iOutput) const {
 	}
 	int emitted = fEmitted[iTrack][iOutput];
 	if (PlaysFillInPatterns(iTrack)) {
-		emitted = Clip(iTrack, fActive[iTrack]).fFillIn.fPatterns[iOutput] + 1;
+		emitted = EmittedPattern(iTrack, fActive[iTrack], Clip(iTrack, fActive[iTrack]).fFillIn, iOutput);
 	}
 	else if (PlaysLandingPatterns(iTrack)) {
-		emitted = Clip(iTrack, fActive[iTrack]).fLanding.fPatterns[iOutput] + 1;
+		emitted = EmittedPattern(iTrack, fActive[iTrack], Clip(iTrack, fActive[iTrack]).fLanding, iOutput);
 	}
 	else if (PlaysIntroPatterns(iTrack)) {
-		emitted = Clip(iTrack, fIntroRows[iTrack]).fIntro.fPatterns[iOutput] + 1;
+		emitted = EmittedPattern(iTrack, fIntroRows[iTrack], Clip(iTrack, fIntroRows[iTrack]).fIntro, iOutput);
 	}
 	else if (PlaysOutroPatterns(iTrack)) {
-		emitted = Clip(iTrack, fOutroRows[iTrack]).fOutro.fPatterns[iOutput] + 1;
+		emitted = EmittedPattern(iTrack, fOutroRows[iTrack], Clip(iTrack, fOutroRows[iTrack]).fOutro, iOutput);
 	}
 	return static_cast<double>(emitted) / kPatternCount;
 }

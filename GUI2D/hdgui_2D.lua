@@ -306,13 +306,15 @@ table.insert(front_widgets, jbox.custom_display{
 	display_id = 21,
 	values = { "/custom_properties/record" },
 })
+-- The duplicate button lists the duplicate property as well, which makes it
+-- the widget of its Remote item.
 table.insert(front_widgets, jbox.custom_display{
 	graphics = { node = "click_duplicate" },
 	background = "transparent",
 	display_width_pixels = 130,
 	display_height_pixels = 135,
 	display_id = 12,
-	values = { "/custom_properties/setup" },
+	values = { "/custom_properties/setup", "/custom_properties/duplicate" },
 })
 table.insert(front_widgets, jbox.custom_display{
 	graphics = { node = "click_forward" },
@@ -415,7 +417,7 @@ local back_widgets = {
 }
 
 -- Each CV output with the switch for its CV mode, a vertical fader with
--- three positions that is dragged or clicked.
+-- three positions, four for output A, that is dragged or clicked.
 for track = 1, TRACK_COUNT do
 	for _, letter in ipairs(OUTPUT_LETTERS) do
 		table.insert(back_widgets, jbox.cv_output_socket{
