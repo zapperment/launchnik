@@ -354,12 +354,12 @@ front.caption_fill_in = {
 }
 
 -- The clear button is a side button like the fill-in button, above it, to
--- the left of scene 3. Its caption is white, dark grey in setup mode and
--- duplicate mode, or red in clear mode.
+-- the left of scene 3. Its caption is white, dark grey in setup mode,
+-- duplicate mode and quantise mode, or red in clear mode.
 local CLEAR_TOP = LAUNCH_TOP + ROW_PITCH * 2
 front.lamp_clear = {
 	offset = { FILL_IN_LEFT, CLEAR_TOP },
-	{ path = "Side_Button_Clear_4frames", frames = 4 },
+	{ path = "Side_Button_Clear_5frames", frames = 5 },
 }
 front.click_clear = {
 	offset = { FILL_IN_LEFT, CLEAR_TOP },
@@ -367,16 +367,16 @@ front.click_clear = {
 }
 front.caption_clear = {
 	offset = { FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, CLEAR_TOP + BUTTON_HEIGHT + LABEL_GAP },
-	{ path = "Caption_Clear_4frames", frames = 4 },
+	{ path = "Caption_Clear_5frames", frames = 5 },
 }
 
 -- The duplicate button is a side button like the clear button, below it, to
--- the left of scene 4. Its caption is white, dark grey in setup mode and clear
--- mode, or fuchsia in duplicate mode.
+-- the left of scene 4. Its caption is white, dark grey in setup mode, clear
+-- mode and quantise mode, or fuchsia in duplicate mode.
 local DUPLICATE_TOP = LAUNCH_TOP + ROW_PITCH * 3
 front.lamp_duplicate = {
 	offset = { FILL_IN_LEFT, DUPLICATE_TOP },
-	{ path = "Side_Button_Duplicate_4frames", frames = 4 },
+	{ path = "Side_Button_Duplicate_5frames", frames = 5 },
 }
 front.click_duplicate = {
 	offset = { FILL_IN_LEFT, DUPLICATE_TOP },
@@ -384,7 +384,24 @@ front.click_duplicate = {
 }
 front.caption_duplicate = {
 	offset = { FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, DUPLICATE_TOP + BUTTON_HEIGHT + LABEL_GAP },
-	{ path = "Caption_Duplicate_4frames", frames = 4 },
+	{ path = "Caption_Duplicate_5frames", frames = 5 },
+}
+
+-- The quantise button is a side button like the duplicate button, below it,
+-- to the left of scene 5. Its caption is white, dark grey in setup mode, clear
+-- mode, duplicate mode and record mode, or turquoise in quantise mode.
+local QUANTISE_TOP = LAUNCH_TOP + ROW_PITCH * 4
+front.lamp_quantise = {
+	offset = { FILL_IN_LEFT, QUANTISE_TOP },
+	{ path = "Side_Button_Quantise_5frames", frames = 5 },
+}
+front.click_quantise = {
+	offset = { FILL_IN_LEFT, QUANTISE_TOP },
+	{ size = { 130, 135 } },
+}
+front.caption_quantise = {
+	offset = { FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, QUANTISE_TOP + BUTTON_HEIGHT + LABEL_GAP },
+	{ path = "Caption_Quantise_5frames", frames = 5 },
 }
 
 -- The record button is a side button like the clear button, to the left of

@@ -103,8 +103,8 @@ end
 -- Launch mode, clip picking, then clip editing, fill-in editing, landing
 -- editing, intro editing and outro editing for each of the launch buttons,
 -- then clear mode, then source picking, and destination picking for each
--- launch button and each scene, then record mode
-local SETUP_COUNT = 5 + 6 * TRACK_COUNT * ROW_COUNT + ROW_COUNT
+-- launch button and each scene, then record mode, then quantise mode
+local SETUP_COUNT = 6 + 6 * TRACK_COUNT * ROW_COUNT + ROW_COUNT
 
 -- Unlit, then dim, vibrant and flashing for each colour
 local LIGHT_COUNT = 1 + 3 * COLOUR_COUNT
@@ -196,7 +196,8 @@ local midi_cc_chart = {}
 -- editing, 130..193 = landing editing, 194..257 = intro editing and
 -- 258..321 = outro editing for one launch button, 322 = clear mode, 323 =
 -- source picking, 324..387 = destination picking for one launch button and
--- 388..395 for one scene as the source, 396 = record mode. Written by
+-- 388..395 for one scene as the source, 396 = record mode, 397 = quantise
+-- mode. Written by
 -- the panel and by control surfaces, read by the realtime code (see
 -- docs/adr/0002). Not saved: a song opens in launch mode.
 document_properties.setup = jbox.number{
@@ -371,13 +372,14 @@ rt_properties.forward_label_frame = jbox.number{
 	ui_type = plain_number(4),
 }
 
--- The frame the front panel shows of the clear button, the duplicate button
--- and their captions, computed by the realtime code: 0 = launch mode, 1 =
--- setup mode and record mode, where both are dark, 2 = clear mode, 3 =
--- duplicate mode (see CLauncher::GetSideButtonsFrame). Not a Remote item: a
--- codec can tell it from the setup state.
+-- The frame the front panel shows of the clear button, the duplicate button,
+-- the quantise button and their captions, computed by the realtime code: 0 =
+-- launch mode, 1 = setup mode and record mode, where all three are dark, 2 =
+-- clear mode, 3 = duplicate mode, 4 = quantise mode (see
+-- CLauncher::GetSideButtonsFrame). Not a Remote item: a codec can tell it
+-- from the setup state.
 --
--- One property for the four widgets, not one for each: Recon refuses to
+-- One property for the six widgets, not one for each: Recon refuses to
 -- create a device with more properties than Launchnik had in 1.0.0d42, with
 -- an error about the default of a stepped number at an unrelated line (seen
 -- on 2026-12-04, far below the documented limit of 10,000). Mind the count
@@ -385,9 +387,9 @@ rt_properties.forward_label_frame = jbox.number{
 rt_properties.side_buttons_frame = jbox.number{
 	property_tag = 84,
 	default = 0,
-	steps = 4,
+	steps = 5,
 	ui_name = jbox.ui_text("text_side_buttons_frame"),
-	ui_type = plain_number(3),
+	ui_type = plain_number(4),
 }
 
 -- The record clip picked in record mode: 0 = none, which calls off or ends
@@ -408,22 +410,27 @@ add_remote_item("record", "Record")
 
 -- The last duplicate, which tells the realtime code to send the duplicate
 -- message to Launchnik Rec'n'Run (see CLauncher::SetDuplicate): 0 = none,
--- otherwise 1 + 576 times a count, 0..2, that each duplicate moves on by
+-- otherwise 1 + 648 times a count, 0..2, that each duplicate moves on by
 -- one, plus 64 times the track of a launch button that was copied (0..7),
 -- or 8 for a scene, plus 8 times the source's row (0..7), plus the
--- destination's (0..7). Undo takes the count back, which the realtime code ignores, so
--- that it never copies again what was copied before. The same row as source
--- and destination stands for a clear in clear mode, which tells the realtime
--- code to send the clear message instead (docs/adr/0017). Written by the
--- panel and by control surfaces with every duplicate and clear; not saved and
--- not automatable.
+-- destination's (0..7). Undo takes the count back, which the realtime code
+-- ignores, so that it never copies again what was copied before. The same
+-- row as source and destination stands for a clear in clear mode, which
+-- tells the realtime code to send the clear message instead (docs/adr/0017).
+-- Above those 576 lie the quantises of quantise mode: 576 plus 8 times the
+-- track of a launch button (0..7), or 8 for a scene, plus the row (0..7),
+-- which tell the realtime code to send the quantise message (docs/adr/0018);
+-- so the count goes in steps of 648. Written by the panel and by control
+-- surfaces with every duplicate, clear and quantise; not saved and not
+-- automatable.
+local DUPLICATE_VALUES = 9 * ROW_COUNT * ROW_COUNT + 9 * ROW_COUNT
 document_properties.duplicate = jbox.number{
 	property_tag = 156,
 	default = 0,
-	steps = 1 + 3 * 9 * ROW_COUNT * ROW_COUNT,
+	steps = 1 + 3 * DUPLICATE_VALUES,
 	persistence = "none",
 	ui_name = jbox.ui_text("text_duplicate"),
-	ui_type = plain_number(3 * 9 * ROW_COUNT * ROW_COUNT),
+	ui_type = plain_number(3 * DUPLICATE_VALUES),
 }
 add_remote_item("duplicate", "Duplicate")
 

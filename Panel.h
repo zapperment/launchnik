@@ -4,8 +4,8 @@
 
 // The click handler of the front panel. The launch buttons, the scene buttons,
 // the function buttons, the function select buttons, the setup button, the
-// clear button, the back button, the forward button and the fill-in button
-// are lamps with a
+// clear button, the duplicate button, the quantise button, the record button,
+// the back button, the forward button and the fill-in button are lamps with a
 // transparent display on top; a click on a display
 // ends up here, where the rules in CPress decide which property it changes.
 
@@ -41,6 +41,8 @@ const TJBox_DisplayID kDisplayID_OutputLabels = 19;
 const TJBox_DisplayID kDisplayID_LaunchLabels = 20;
 // The record button.
 const TJBox_DisplayID kDisplayID_RecordButton = 21;
+// The quantise button.
+const TJBox_DisplayID kDisplayID_QuantiseButton = 22;
 
 void HandlePanelGesture(TJBox_GestureArgs& iArgs);
 

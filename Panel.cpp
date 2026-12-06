@@ -578,6 +578,12 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 		iArgs.fGestureNameKey = "gesture_duplicate_mode";
 		return;
 	}
+	if (iArgs.fDisplayInfo.fID == kDisplayID_QuantiseButton) {
+		iArgs.fConsumeFlag = true;
+		Apply(CPress::QuantiseButton(setup), customProps, iArgs);
+		iArgs.fGestureNameKey = "gesture_quantise_mode";
+		return;
+	}
 	// In launch mode a click with the shift key held launches nothing: on a
 	// launch button that holds a clip it is a show press, and on any other
 	// launch button and on a scene button it does nothing.
@@ -624,6 +630,22 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 			}
 			return;
 		}
+		// Quantising a scene and returning to launch mode are one step of the
+		// undo history.
+		if (setup == CLauncher::kSetupQuantiseMode) {
+			bool sceneCanQuantise = false;
+			for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+				sceneCanQuantise = sceneCanQuantise || CLauncher::CanQuantise(holdsClip[track], LoadNumber(customProps, CVModeTag(track, 0)));
+			}
+			const CPress::TChanges changes = CPress::QuantiseModeSceneButton(setup, scene, sceneCanQuantise, LoadNumber(customProps, kCustomPropsTag_Duplicate));
+			for (int i = 0; i < changes.fCount; ++i) {
+				Apply(changes.fChanges[i], customProps, iArgs);
+			}
+			if (changes.fCount > 0) {
+				iArgs.fGestureNameKey = "gesture_quantise_scene";
+			}
+			return;
+		}
 		const CPress::TChanges changes = CPress::SceneButton(setup, scene, holdsClip, colours, LoadNumber(customProps, kCustomPropsTag_Duplicate));
 		for (int i = 0; i < changes.fCount; ++i) {
 			if (changes.fChanges[i].fProperty != CPress::kNothing) {
@@ -664,6 +686,20 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 			Apply(changes.fChanges[i], customProps, iArgs);
 		}
 		iArgs.fGestureNameKey = "gesture_clear_clip";
+		return;
+	}
+
+	// Quantising a launch button and returning to launch mode are one step of
+	// the undo history.
+	if (setup == CLauncher::kSetupQuantiseMode) {
+		const bool canQuantise = CLauncher::CanQuantise(HoldsClip(customProps, CLauncher::ButtonIndex(track, row)), LoadNumber(customProps, CVModeTag(track, 0)));
+		const CPress::TChanges changes = CPress::QuantiseModeLaunchButton(setup, track, row, canQuantise, LoadNumber(customProps, kCustomPropsTag_Duplicate));
+		for (int i = 0; i < changes.fCount; ++i) {
+			Apply(changes.fChanges[i], customProps, iArgs);
+		}
+		if (changes.fCount > 0) {
+			iArgs.fGestureNameKey = "gesture_quantise_clip";
+		}
 		return;
 	}
 

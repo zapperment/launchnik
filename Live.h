@@ -36,6 +36,9 @@ class CLive {
 	// The clear message for Launchnik Rec'n'Run: 0 for none, 1..8 for the
 	// pattern to erase.
 	public: static const int kClearNumber = 104;
+	// The quantise message for Launchnik Rec'n'Run: 0 for none, 1..8 for the
+	// pattern to quantise.
+	public: static const int kQuantiseNumber = 105;
 	public: static int ControlNumber(int iControl);
 	public: static int SwitchNumber(int iSwitch);
 
@@ -79,6 +82,9 @@ class CLive {
 	// Sends a clear message, 1..8, in the same way, in turn with the
 	// duplicate messages.
 	public: void Clear(int iTrack, int iMessage);
+	// Sends a quantise message, 1..8, in the same way, in turn with the
+	// duplicate and clear messages.
+	public: void Quantise(int iTrack, int iMessage);
 	public: bool IsLive(int iTrack) const;
 
 	// Moves on by one batch: works out what the live outputs emit.
@@ -112,8 +118,9 @@ class CLive {
 	// Note events waiting for the gate and note outputs, which take two a
 	// batch; plenty for every key of a keyboard being pressed and let go.
 	private: static const int kQueueSize = 512;
-	// Duplicate and clear messages waiting for the control output; far more
-	// than a user can make in the few milliseconds each takes.
+	// Duplicate, clear and quantise messages waiting for the control
+	// output; far more than a user can make in the few milliseconds each
+	// takes.
 	private: static const int kMessageQueueSize = 16;
 	private: struct TMessage {
 		int fNumber;
@@ -134,8 +141,9 @@ class CLive {
 		int fNextController;
 		int fRecord;
 		bool fRecordDirty;
-		// Duplicate and clear messages waiting to be sent, and the number of
-		// the last one sent while it still needs its 0, otherwise 0.
+		// Duplicate, clear and quantise messages waiting to be sent, and the
+		// number of the last one sent while it still needs its 0, otherwise
+		// 0.
 		TMessage fMessages[kMessageQueueSize];
 		int fMessageCount;
 		int fMessageSent;

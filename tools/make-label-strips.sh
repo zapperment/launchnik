@@ -24,16 +24,19 @@
 #   INTRO in pink and SET OUTRO in turquoise.
 # - GUI2D/Caption_Fill_In_2frames.png holds the caption of the fill-in button:
 #   white, orange.
-# - GUI2D/Caption_Clear_4frames.png and Caption_Duplicate_4frames.png hold
-#   the captions of the clear button and of the duplicate button, a frame for
-#   each of launch mode, setup mode and record mode, clear mode and duplicate
+# - GUI2D/Caption_Clear_5frames.png, Caption_Duplicate_5frames.png and
+#   Caption_Quantise_5frames.png hold the captions of the clear button, the
+#   duplicate button and the quantise button, a frame for each of launch
+#   mode, setup mode and record mode, clear mode, duplicate mode and quantise
 #   mode: white, dark grey like an unlit label, then red for CLEAR in clear
-#   mode and fuchsia for DUPLICATE in duplicate mode, dark grey otherwise.
-# - GUI2D/Side_Button_Clear_4frames.png and Side_Button_Duplicate_4frames.png
-#   hold the buttons themselves, for the same four, cut from
-#   Side_Button_29frames.png: dim white, unlit, then vibrant red for the clear
-#   button in clear mode and vibrant fuchsia for the duplicate button in
-#   duplicate mode, unlit otherwise.
+#   mode, fuchsia for DUPLICATE in duplicate mode and turquoise for QUANTISE
+#   in quantise mode, dark grey otherwise.
+# - GUI2D/Side_Button_Clear_5frames.png, Side_Button_Duplicate_5frames.png
+#   and Side_Button_Quantise_5frames.png hold the buttons themselves, for the
+#   same five, cut from Side_Button_29frames.png: dim white, unlit, then
+#   vibrant red for the clear button in clear mode, vibrant fuchsia for the
+#   duplicate button in duplicate mode and vibrant turquoise for the quantise
+#   button in quantise mode, unlit otherwise.
 # - GUI2D/Caption_Record_6frames.png holds the caption of the record button,
 #   a frame for each record state: dark grey like an unlit label while
 #   inactive, white with no live track and when ready, red in record mode,
@@ -199,12 +202,13 @@ draw_step_strip() {
 draw_step_strip "$BACK_LINES" northeast GUI2D/Label_Back_7frames.png
 draw_step_strip "$FORWARD_LINES" northwest GUI2D/Label_Forward_5frames.png
 draw_strip "$SCENE_SIZE" "$POINTSIZE" FILL-IN GUI2D/Caption_Fill_In_2frames.png "$WHITE" "$ORANGE"
-draw_strip "$SCENE_SIZE" "$POINTSIZE" CLEAR GUI2D/Caption_Clear_4frames.png "$WHITE" "$UNLIT" "$RED" "$UNLIT"
-draw_strip "$SCENE_SIZE" "$POINTSIZE" DUPLICATE GUI2D/Caption_Duplicate_4frames.png "$WHITE" "$UNLIT" "$UNLIT" "$FUCHSIA"
+draw_strip "$SCENE_SIZE" "$POINTSIZE" CLEAR GUI2D/Caption_Clear_5frames.png "$WHITE" "$UNLIT" "$RED" "$UNLIT" "$UNLIT"
+draw_strip "$SCENE_SIZE" "$POINTSIZE" DUPLICATE GUI2D/Caption_Duplicate_5frames.png "$WHITE" "$UNLIT" "$UNLIT" "$FUCHSIA" "$UNLIT"
+draw_strip "$SCENE_SIZE" "$POINTSIZE" QUANTISE GUI2D/Caption_Quantise_5frames.png "$WHITE" "$UNLIT" "$UNLIT" "$UNLIT" "$TURQUOISE"
 draw_strip "$SCENE_SIZE" "$POINTSIZE" RECORD GUI2D/Caption_Record_6frames.png "$UNLIT" "$WHITE" "$WHITE" "$RED" "$RED" "$RED"
 
 # The frames of Side_Button_29frames.png are 135 pixels high: 0 is unlit, 1
-# dim white, 4 vibrant red, 26 vibrant fuchsia. side_button_strip cuts the
+# dim white, 4 vibrant red, 14 vibrant turquoise, 26 vibrant fuchsia. side_button_strip cuts the
 # frames given out of it, in order, into the file given first.
 side_button_strip() {
 	target=$1
@@ -218,8 +222,9 @@ side_button_strip() {
 	rm "$WORK"/lamp*.png
 	echo "Wrote $target"
 }
-side_button_strip GUI2D/Side_Button_Clear_4frames.png 1 0 4 0
-side_button_strip GUI2D/Side_Button_Duplicate_4frames.png 1 0 0 26
+side_button_strip GUI2D/Side_Button_Clear_5frames.png 1 0 4 0 0
+side_button_strip GUI2D/Side_Button_Duplicate_5frames.png 1 0 0 26 0
+side_button_strip GUI2D/Side_Button_Quantise_5frames.png 1 0 0 0 14
 side_button_strip GUI2D/Side_Button_Record_6frames.png 0 1 1 4 4 4
 draw_strip "$SCENE_SIZE" "$POINTSIZE" MUTE GUI2D/Caption_Mute_2frames.png "$WHITE" "$YELLOW"
 draw_strip "$SCENE_SIZE" "$POINTSIZE" SOLO GUI2D/Caption_Solo_2frames.png "$WHITE" "$BLUE"

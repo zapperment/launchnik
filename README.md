@@ -6,7 +6,7 @@ Version 1.0.0d43, a development build. Requires Reason 14 or later.
 
 ## The panel
 
-The front panel has eight **tracks**, one per column. Each track has eight **launch buttons** and a **function button** underneath, which stops, mutes, solos or makes the track **live** depending on the **function** chosen with the **function select buttons** below: MUTE under track 2, SOLO under track 3 and STOP under track 8. A row of launch buttons is a **scene**, with its **scene button** to the right. To the left of the function buttons is the **setup button**, to the left of scene 3 the **clear button**, to the left of scene 4 the **duplicate button**, to the left of scene 6 the **fill-in button**, and above the first two tracks the **back button** and the **forward button**, with the steps of setup mode they lead to beside them. On the left of the panel, below the patch name, is the **big display**, which tells what a clip holds and what its track emits. Below it, left of the fill-in button, are the **transition diagrams**, one set each for clips, fill-ins, landings, intros and outros, in two columns: clips on their own at the top, then fill-ins and landings, then intros and outros. Above every track, launch button and scene button is its name, which you can change. The back panel has six **CV outputs**, A to F from the top, for each track, each with a switch for its **CV mode** and a name, which you can change, and the track names above them; below them, three **live outputs** for each track, gate, note and control.
+The front panel has eight **tracks**, one per column. Each track has eight **launch buttons** and a **function button** underneath, which stops, mutes, solos or makes the track **live** depending on the **function** chosen with the **function select buttons** below: MUTE under track 2, SOLO under track 3 and STOP under track 8. A row of launch buttons is a **scene**, with its **scene button** to the right. To the left of the function buttons is the **setup button**, to the left of scene 3 the **clear button**, to the left of scene 4 the **duplicate button**, to the left of scene 5 the **quantise button**, to the left of scene 6 the **fill-in button**, and above the first two tracks the **back button** and the **forward button**, with the steps of setup mode they lead to beside them. On the left of the panel, below the patch name, is the **big display**, which tells what a clip holds and what its track emits. Below it, left of the fill-in button, are the **transition diagrams**, one set each for clips, fill-ins, landings, intros and outros, in two columns: clips on their own at the top, then fill-ins and landings, then intros and outros. Above every track, launch button and scene button is its name, which you can change. The back panel has six **CV outputs**, A to F from the top, for each track, each with a switch for its **CV mode** and a name, which you can change, and the track names above them; below them, three **live outputs** for each track, gate, note and control.
 
 A launch button either holds a **clip** or is **empty**. A clip has one of fourteen colours and, for each of its track's six CV outputs, a pattern 1–8 or no pattern, a unipolar value, a bipolar value and a transition. A new device has only empty launch buttons.
 
@@ -78,7 +78,7 @@ The big display on the left of the panel is for reading only. It is about one cl
 - In launch mode it is the clip you launched last, from the moment you launch it, while it is still queued. A scene button shows the clip of the leftmost track that has one in that scene. Stopping a track, or clicking an empty launch button, changes nothing, so you can watch an outro play.
 - To look at a clip without launching it, hold the shift key and click its launch button in launch mode. Nothing is launched, queued or stopped; the display shows that clip until you launch or shift-click another. If the clip is neither playing nor queued, none of its values is inverted and every value is the one you set. A shift-click on an empty launch button or on a scene button does nothing. A shift-click cannot be automated, but each one is a step in the undo history, "Show clip", whose undo changes nothing (see [0011](docs/adr/0011-a-show-press-is-a-step-in-the-undo-history.md)).
 - In setup mode, from step 2 on, it is the clip of the launch button you picked.
-- Step 1 of setup mode, clear mode and duplicate mode show what launch mode shows.
+- Step 1 of setup mode, clear mode, duplicate mode and quantise mode show what launch mode shows.
 - After a song is loaded it is the active clip of the leftmost track that is playing one. If no track is playing, the display shows no names and no values.
 
 From the top, the display shows:
@@ -111,7 +111,7 @@ If you would rather see nothing much than "Track 3" or "Clip 5", double-click th
 
 About twelve characters fit; a longer name is kept in full, but shown cut off at both ends. Names are not in capitals, unlike the labels.
 
-Track names and clip names are shown in launch mode, clear mode, duplicate mode and clip picking. In clip editing, fill-in editing, landing editing, intro editing and outro editing, where the launch buttons stand for a clip's settings, only the name of the clip being set up and of its track stay visible, so you can see which one it is. Scene names are shown in launch mode, clear mode and duplicate mode only, since in clip picking the scene buttons stand for the lengths of the switch interval. On the back panel the track names and CV output names are always shown.
+Track names and clip names are shown in launch mode, clear mode, duplicate mode, quantise mode and clip picking. In clip editing, fill-in editing, landing editing, intro editing and outro editing, where the launch buttons stand for a clip's settings, only the name of the clip being set up and of its track stay visible, so you can see which one it is. Scene names are shown in launch mode, clear mode, duplicate mode and quantise mode only, since in clip picking the scene buttons stand for the lengths of the switch interval. On the back panel the track names and CV output names are always shown.
 
 A launch button keeps its clip name while it is empty, like the rest of its clip, so the name comes back with the clip. Fill-ins, landings, intros and outros have no names of their own.
 
@@ -126,7 +126,7 @@ Each track has six CV outputs on the back panel, A to F from the top, each with 
 | Pattern | The pattern of the playing clip, in the steps a Combinator reads as pattern selection; 0 (Off) while the track is stopped, muted or solo-muted. |
 | Unipolar | One of seven values from 0 to 1 (labelled 0 to 100), which can be raised by quarter steps. |
 | Bipolar | One of seven values from −1 to +1 (labelled −100 to +100, 0 in the middle), which can be raised by quarter steps. |
-| Rec'n'Run (output A only, top position) | The pattern of the playing clip's row, pattern 1 in row 1 and so on, as pattern mode would, for Launchnik Rec'n'Run (see [Recording clips](#recording-clips), [Clearing clips](#clearing-clips) and [Duplicating clips and scenes](#duplicating-clips-and-scenes)). It cannot be changed or turned off; in setup mode the row's pattern is vibrant yellow and the others dim yellow. The pattern the clip holds for pattern mode is kept, and comes back when you switch to pattern mode. |
+| Rec'n'Run (output A only, top position) | The pattern of the playing clip's row, pattern 1 in row 1 and so on, as pattern mode would, for Launchnik Rec'n'Run (see [Recording clips](#recording-clips), [Clearing clips](#clearing-clips), [Duplicating clips and scenes](#duplicating-clips-and-scenes) and [Quantising clips](#quantising-clips)). It cannot be changed or turned off; in setup mode the row's pattern is vibrant yellow and the others dim yellow. The pattern the clip holds for pattern mode is kept, and comes back when you switch to pattern mode. |
 
 A new device has output A in pattern mode and B to F in unipolar mode. The CV modes are saved with the song and in patches, but cannot be automated or changed from a control surface. Flipping a switch takes effect at once.
 
@@ -201,7 +201,7 @@ On a track whose output A is in Rec'n'Run mode, clearing a launch button that ho
 
 Either way Launchnik returns to launch mode, and clearing is one step in the undo history. Clicking an empty launch button or the scene button of an empty scene clears nothing and returns to launch mode as well; so do the clear button, the setup button and the back button, which is vibrant white in clear mode, with LAUNCH lit beside it.
 
-The clear button is dim white in launch mode. In setup mode and duplicate mode it does nothing, so it is dark and its caption dark grey.
+The clear button is dim white in launch mode. In setup mode, duplicate mode and quantise mode it does nothing, so it is dark and its caption dark grey.
 
 ## Duplicating clips and scenes
 
@@ -216,7 +216,22 @@ On a track whose output A is in Rec'n'Run mode, a launch button can only be copi
 
 Launchnik then returns to launch mode, and the copy is one step in the undo history. The duplicate button, the setup button and the back button, which is vibrant white with LAUNCH lit beside it, return to launch mode without copying anything.
 
-The duplicate button is dim white in launch mode. In setup mode and clear mode it does nothing, so it is dark and its caption dark grey. It cannot be automated.
+The duplicate button is dim white in launch mode. In setup mode, clear mode and quantise mode it does nothing, so it is dark and its caption dark grey. It cannot be automated.
+
+## Quantising clips
+
+With Launchnik Rec'n'Run, you can tighten the timing of what you recorded into a clip. Connect a track as for [recording clips](#recording-clips), with output A in Rec'n'Run mode, so that each launch button of the track has a Rec'n'Run pattern of its own.
+
+Click the **quantise button** to the left of scene 5 to enter **quantise mode**. The quantise button and its caption turn turquoise, like the logo. Every launch button that holds a clip on a track whose output A is in Rec'n'Run mode flashes in its own colour, and the scene button of every scene that holds one flashes turquoise; everything else is dark and does nothing. Tracks go on playing, and the fill-in button, function buttons and function select buttons go on working.
+
+- Click a launch button to quantise its pattern: Launchnik tells Rec'n'Run, through the track's control output, to move the start of every note in the pattern of the launch button's row to the nearest semiquaver, and so the presses of the sustain pedal. Notes and presses keep their length; other controllers stay as they are.
+- Click a scene button to quantise the pattern of every such launch button of its scene at once.
+
+Rec'n'Run quantises at once, whether it is running, off or bypassed, and only once: what you record into the pattern afterwards is not quantised until you quantise it again. Its KEEP button flashes if anything moved: click a button on Rec'n'Run before you save the song. Launchnik's own clips do not change. Undoing the quantise in Reason does not bring the old timing back; undoing Rec'n'Run's next keep does.
+
+Launchnik then returns to launch mode, and quantising is one step in the undo history. The quantise button and the back button, which is vibrant white with LAUNCH lit beside it, return to launch mode without quantising anything; the setup button, the clear button and the duplicate button are dark and do nothing.
+
+The quantise button is dim white in launch mode. In setup mode, clear mode, duplicate mode and record mode it does nothing, so it is dark and its caption dark grey. It cannot be automated.
 
 ## Recording clips
 
@@ -228,13 +243,13 @@ With Launchnik Rec'n'Run you can record what you play into a clip. Connect a tra
 
 While the transport is stopped, the clip is launched at once, and recording starts at the first switch point the song reaches. Click the record button again to call recording off before it starts, or to end it at once; the back button and the record button leave record mode without picking anything. Recording is also called off, or ends, when the track stops being live, the length becomes immediate, the transport stops, you choose another clip or stop on the track before it starts, or the song position jumps while it records.
 
-The record button is dim white in launch mode; it does nothing while no track is live. In setup mode, clear mode and duplicate mode, and while the length is immediate, it does nothing, so it is dark and its caption dark grey. It cannot be automated. Rec'n'Run keeps what it recorded only with your next click on its KEEP, REC, RUN or a pattern button, so click one of them before you save the song.
+The record button is dim white in launch mode; it does nothing while no track is live. In setup mode, clear mode, duplicate mode and quantise mode, and while the length is immediate, it does nothing, so it is dark and its caption dark grey. It cannot be automated. Rec'n'Run keeps what it recorded only with your next click on its KEEP, REC, RUN or a pattern button, so click one of them before you save the song.
 
 ## Fill-ins
 
 A fill-in is a pattern that a clip plays for a short while instead of its own, such as a drum fill leading into the next pattern. Click the **fill-in button** to the left of scene 6: every track whose playing clip has a fill-in switches to it at once, without waiting for a switch point, and its launch button flashes in the fill-in's colour. At the next switch point each track goes back to its clip, or on to whatever was launched in the meantime. Tracks without a fill-in carry on as before.
 
-The fill-in button is dim white, and vibrant orange, with its caption, from the click until the switch point, whether or not any track has a fill-in to play. It works in launch mode, setup mode, clear mode and duplicate mode alike. A click while a fill-in is playing does nothing, and so does a click while the switch interval is "immediate", which has no switch point to end the fill-in at. With the transport stopped, a fill-in goes on until the song plays through the next switch point.
+The fill-in button is dim white, and vibrant orange, with its caption, from the click until the switch point, whether or not any track has a fill-in to play. It works in launch mode, setup mode, clear mode, duplicate mode, record mode and quantise mode alike. A click while a fill-in is playing does nothing, and so does a click while the switch interval is "immediate", which has no switch point to end the fill-in at. With the transport stopped, a fill-in goes on until the song plays through the next switch point.
 
 With **one-bar pattern** on, the outputs in pattern mode play the fill-in's patterns only in the last bar before the switch point, or from the click if that comes later, and the clip's until then; a drum fill one bar long thus leads straight into the switch point. The unipolar and bipolar outputs and the flashing launch button start at the click as usual. A new fill-in has it on; switch it off for a fill-in whose patterns should play from the click.
 
@@ -331,7 +346,7 @@ The fill-in button can be automated as well, as "Fill-In": it records being pres
 
 Right-clicking a launch button offers automation and Remote Override for its track's selection, in any mode; a function button does so for what it changes in the current function: the selection, the mute or solo press, or whether the track is live; alt-clicking opens the automation lane. The fill-in button does the same for "Fill-In". A scene launch is recorded in the selection lanes of the eight tracks; there is no lane of its own for scenes (see [0004](docs/adr/0004-a-scene-press-writes-eight-selections.md)).
 
-Clips, fill-ins, setup mode, clear mode, duplicate mode, the function, the length of the switch interval and the names cannot be automated.
+Clips, fill-ins, setup mode, clear mode, duplicate mode, quantise mode, the function, the length of the switch interval and the names cannot be automated.
 
 For control surfaces, Launchnik provides these Remote items (N is the track, M the row, both 1–8):
 
@@ -349,7 +364,7 @@ For control surfaces, Launchnik provides these Remote items (N is the track, M t
 | `Switch 1` to `Switch 8` | Input | Off or on, passed on likewise |
 | `Foot Switch` | Input | Off or on, passed on likewise |
 | `Track N Clip M Light` (64 items) | Output only | 0 = unlit, then three values per colour: dim, vibrant, flashing (1–3 white, 4–6 red, … 40–42 pink) |
-| `Scene M Light` (8 items) | Output only | As for a launch button; in practice 0 = unlit, 4 = dim red, 10 = dim yellow, 16 = dim green, in clip picking 3 = flashing white, 18 = flashing green, in clear mode 6 = flashing red, and in duplicate mode 39 = flashing fuchsia, 38 = vibrant fuchsia |
+| `Scene M Light` (8 items) | Output only | As for a launch button; in practice 0 = unlit, 4 = dim red, 10 = dim yellow, 16 = dim green, in clip picking 3 = flashing white, 18 = flashing green, in clear mode 6 = flashing red, in duplicate mode 39 = flashing fuchsia, 38 = vibrant fuchsia, and in quantise mode 21 = flashing turquoise |
 | `Track N Clip M Switches` (64 items) | Input and output | 1 if the launch button holds a clip, + 2 × its colour (0–13 for white to pink), 0–27; see [0008](docs/adr/0008-settings-and-switches-are-packed.md) |
 | `Track N Clip M Output X` (384 items, X = A–F) | Input and output | The pattern (0–7 for patterns 1–8) + 8 × the unipolar value (0–6 for 0 to 100) + 56 × the bipolar value (0–6 for −100 to +100) + 392 × the transition (0 = off, 1–4 = A–D) + 1,960 × the quarter steps of the unipolar value (0–3) + 7,840 × those of the bipolar value (0–3), 0–31359; see [0008](docs/adr/0008-settings-and-switches-are-packed.md) and [0010](docs/adr/0010-quarter-steps-lie-above-the-packed-settings.md) |
 | `Track N Clip M Fill-In Switches` (64 items) | Input and output | 1 if the clip holds a fill-in, + 2 × its colour, + 28 if one-bar pattern is on (the fill-in's patterns play in the last bar only), + 56 if it has been set up before (switched on again, it keeps its settings), 0–111 |
@@ -363,14 +378,14 @@ For control surfaces, Launchnik provides these Remote items (N is the track, M t
 | `Fill-In Light` | Output only | As for a launch button: 1 = dim white, 8 = vibrant orange |
 | `Forward Light` | Output only | As for a launch button: 0 = unlit, 8 = vibrant orange, 29 = vibrant blue, 41 = vibrant pink, 20 = vibrant turquoise |
 | `Switch Interval` | Input and output | 0 = immediate, 1 = one beat, 2 = half a bar, 3–7 = 1, 2, 4, 8 and 16 bars |
-| `Setup` | Input and output | 0 = launch mode, 1 = clip picking, 2–65 = clip editing, 66–129 = fill-in editing, 130–193 = landing editing, 194–257 = intro editing and 258–321 = outro editing for launch button 1–64, counted down track 1 first, 322 = clear mode, 323 = source picking, 324–387 = destination picking for launch button 1–64 as the source, 388–395 = destination picking for scene 1–8 as the source, 396 = record mode |
+| `Setup` | Input and output | 0 = launch mode, 1 = clip picking, 2–65 = clip editing, 66–129 = fill-in editing, 130–193 = landing editing, 194–257 = intro editing and 258–321 = outro editing for launch button 1–64, counted down track 1 first, 322 = clear mode, 323 = source picking, 324–387 = destination picking for launch button 1–64 as the source, 388–395 = destination picking for scene 1–8 as the source, 396 = record mode, 397 = quantise mode |
 | `Record` | Input and output | The record clip: 0 = none, which calls off or ends recording; 1–64 for launch button 1–64, counted down track 1 first, or 65–128 for the same; a pick in record mode flips between the two halves, so that picking the same launch button again is a change |
 | `Record State` | Output only | What a press of the record button means and what it shows: 0 = nothing (dark), 1 = nothing, no track is live (dim white), 2 = enter record mode (dim white), 3 = record mode, return to launch mode (red), 4 = armed, 5 = recording, call off or end it (red) |
-| `Duplicate` | Input and output | Written with every duplicate, and every clear in clear mode, so that Launchnik can tell Rec'n'Run to copy or erase patterns: 0 = none, otherwise 1 + 576 × a count (0–2) that each duplicate moves on by one, from 0 after none, + 64 × the track of the launch button copied (0–7), or 8 for a scene, + 8 × the source's row (0–7) + the destination's row (0–7). A clear has the row of the launch button or scene cleared as both the source's and the destination's. Undo takes the count back, which Launchnik ignores |
+| `Duplicate` | Input and output | Written with every duplicate, every clear in clear mode and every quantise in quantise mode, so that Launchnik can tell Rec'n'Run to copy, erase or quantise patterns: 0 = none, otherwise 1 + 648 × a count (0–2) that each duplicate moves on by one, from 0 after none, + 64 × the track of the launch button copied (0–7), or 8 for a scene, + 8 × the source's row (0–7) + the destination's row (0–7). A clear has the row of the launch button or scene cleared as both the source's and the destination's. A quantise is 1 + 648 × the count + 576 + 8 × the track of the launch button quantised (0–7), or 8 for a scene, + its row (0–7). Undo takes the count back, which Launchnik ignores |
 
 A light is what the launch button shows on the panel, in launch mode and in setup mode alike, so a surface that shows the lights mirrors the panel. "Flashing" is one steady value; the surface flashes by itself.
 
-The output-only items can be used from a Remote map, but they do not appear in "Edit Remote Override Mapping". A codec has to translate a pad press into the property change the same press makes on the panel; see the decision records [0001](docs/adr/0001-selection-in-state-out.md) and [0002](docs/adr/0002-realtime-computes-lights-writers-change-clips.md) for why, and `Press.h` for the rules. A scene button has no Remote item for presses: a codec writes the eight selections itself, in clip picking the length and the setup state, in clear mode the scene's `Switches` items, keeping their colours, and the setup state, and in duplicate mode every setting of the destination scene's launch buttons and the setup state, see [0004](docs/adr/0004-a-scene-press-writes-eight-selections.md).
+The output-only items can be used from a Remote map, but they do not appear in "Edit Remote Override Mapping". A codec has to translate a pad press into the property change the same press makes on the panel; see the decision records [0001](docs/adr/0001-selection-in-state-out.md) and [0002](docs/adr/0002-realtime-computes-lights-writers-change-clips.md) for why, and `Press.h` for the rules. A scene button has no Remote item for presses: a codec writes the eight selections itself, in clip picking the length and the setup state, in clear mode the scene's `Switches` items, keeping their colours, the `Duplicate` item and the setup state, in quantise mode the `Duplicate` item and the setup state, and in duplicate mode every setting of the destination scene's launch buttons and the setup state, see [0004](docs/adr/0004-a-scene-press-writes-eight-selections.md).
 
 Launchnik does not respond to MIDI CC messages.
 

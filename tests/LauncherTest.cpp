@@ -3447,7 +3447,8 @@ void TestDuplicateModeStates() {
 	// each scene, after clear mode.
 	CHECK(CLauncher::kSetupSourcePicking == CLauncher::kSetupClearMode + 1);
 	CHECK(CLauncher::kSetupRecordMode == 396);
-	CHECK(CLauncher::kSetupCount == 397);
+	CHECK(CLauncher::kSetupQuantiseMode == 397);
+	CHECK(CLauncher::kSetupCount == 398);
 	CHECK(CLauncher::SetupForClipDestinationPicking(0, 1) == 324);
 	CHECK(CLauncher::SetupForClipDestinationPicking(7, 8) == 387);
 	CHECK(CLauncher::SetupForSceneDestinationPicking(1) == 388);
@@ -5012,12 +5013,151 @@ void TestClearMessages() {
 	}
 }
 
+void TestQuantiseModeLights() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.SetCVMode(3, 0, CLauncher::kCVModeRecNRun);
+	launcher.SetCVMode(5, 0, CLauncher::kCVModeRecNRun);
+	launcher.SetClipPresent(5, 2, false);
+	launcher.SetClipColour(3, 6, CLauncher::kColourBlue);
+	launcher.Open();
+	launcher.SetSetup(CLauncher::kSetupQuantiseMode);
+	launcher.Advance(Playing(100));
+
+	// Only the clips of tracks in Rec'n'Run mode flash, in their own colour.
+	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+		for (int row = 1; row <= CLauncher::kRowCount; ++row) {
+			const bool quantisable = (track == 3 || track == 5) && !(track == 5 && row == 2);
+			if (quantisable) {
+				const int colour = track == 3 && row == 6 ? CLauncher::kColourBlue : CLauncher::DefaultColour(track);
+				CHECK(IsLight(launcher.GetLight(track, row), CLauncher::kFlashing, colour));
+			}
+			else {
+				CHECK(IsUnlit(launcher.GetLight(track, row)));
+			}
+		}
+	}
+	// Every scene holds a clip of track 3, so every scene button flashes
+	// turquoise, the mode colour.
+	for (int scene = 1; scene <= CLauncher::kRowCount; ++scene) {
+		CHECK(IsLight(launcher.GetSceneLight(scene), CLauncher::kFlashing, CLauncher::kColourTurquoise));
+	}
+	CHECK(launcher.GetModeColour() == CLauncher::kModeTurquoise);
+	CHECK(launcher.GetLogoFrame() == CLauncher::kColourTurquoise);
+
+	// A scene without a clip of a Rec'n'Run track is unlit.
+	launcher.SetClipPresent(3, 2, false);
+	CHECK(IsUnlit(launcher.GetSceneLight(2)));
+	// With no track in Rec'n'Run mode nothing flashes.
+	launcher.SetCVMode(3, 0, CLauncher::kCVModePattern);
+	launcher.SetCVMode(5, 0, CLauncher::kCVModePattern);
+	for (int scene = 1; scene <= CLauncher::kRowCount; ++scene) {
+		CHECK(IsUnlit(launcher.GetSceneLight(scene)));
+		for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+			CHECK(IsUnlit(launcher.GetLight(track, scene)));
+		}
+	}
+}
+
+void TestQuantiseButtonLights() {
+	CLauncher launcher;
+	CHECK(IsLight(launcher.GetQuantiseLight(), CLauncher::kDim, CLauncher::kColourWhite));
+
+	// In quantise mode it is turquoise, the mode colour, like its caption; the
+	// clear button, the duplicate button and the setup button are dark, the
+	// back button white.
+	launcher.SetSetup(CLauncher::kSetupQuantiseMode);
+	CHECK(IsLight(launcher.GetQuantiseLight(), CLauncher::kVibrant, CLauncher::kColourTurquoise));
+	CHECK(launcher.GetSideButtonsFrame() == CLauncher::kSideButtonsQuantiseMode);
+	CHECK(IsUnlit(launcher.GetClearLight()));
+	CHECK(IsUnlit(launcher.GetDuplicateLight()));
+	CHECK(IsUnlit(launcher.GetSetupLight()));
+	CHECK(launcher.GetSetupCaptionFrame() == 1);
+	CHECK(IsLight(launcher.GetBackButtonLight(), CLauncher::kVibrant, CLauncher::kColourWhite));
+	CHECK(launcher.GetBackLabelFrame() == 1);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordInactive);
+
+	// In setup mode, clear mode, duplicate mode and record mode it does
+	// nothing, so it is dark.
+	const int steps[] = {
+		CLauncher::kSetupClipPicking, CLauncher::SetupForClipEditing(2, 4), CLauncher::SetupForOutroEditing(2, 4), CLauncher::kSetupClearMode,
+		CLauncher::kSetupSourcePicking, CLauncher::SetupForClipDestinationPicking(2, 4), CLauncher::SetupForSceneDestinationPicking(4), CLauncher::kSetupRecordMode,
+	};
+	for (int step : steps) {
+		launcher.SetSetup(step);
+		CHECK(IsUnlit(launcher.GetQuantiseLight()));
+	}
+
+	// It is not part of setup mode or duplicate mode.
+	CHECK(!CLauncher::IsSetupMode(CLauncher::kSetupQuantiseMode));
+	CHECK(!CLauncher::IsDuplicateMode(CLauncher::kSetupQuantiseMode));
+	CHECK(CLauncher::PickedButton(CLauncher::kSetupQuantiseMode) == -1);
+	CHECK(CLauncher::SourceScene(CLauncher::kSetupQuantiseMode) == 0);
+}
+
+void TestQuantiseMessages() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.SetCVMode(3, 0, CLauncher::kCVModeRecNRun);
+	launcher.SetCVMode(5, 0, CLauncher::kCVModeRecNRun);
+	launcher.Advance(Stopped());
+	// The quantises lie above the 576 pairs of duplicates and clears.
+	CHECK(CLauncher::kDuplicatePairCount == 648);
+	CHECK(CLauncher::kDuplicateCount == 1 + 3 * 648);
+	CHECK(CLauncher::QuantiseOfButton(3, 6, 0) == 1 + 576 + 3 * 8 + 5);
+	CHECK(CLauncher::QuantiseOfScene(6, 0) == 1 + 576 + 8 * 8 + 5);
+	CHECK(CLauncher::QuantiseOfScene(8, CLauncher::kDuplicateCount - 1) == CLauncher::kDuplicateCount - 1 - 2 * 648);
+	// A launch button of a Rec'n'Run track that holds a clip: its pattern.
+	const int first = CLauncher::QuantiseOfButton(3, 6, 0);
+	launcher.SetDuplicate(first);
+	CHECK(launcher.TakeQuantiseMessage(3) == 6);
+	CHECK(launcher.TakeQuantiseMessage(3) == 0);
+	CHECK(launcher.TakeClearMessage(3) == 0);
+	CHECK(launcher.TakeDuplicateMessage(3) == 0);
+	// Quantising the same again is a change.
+	const int second = CLauncher::QuantiseOfButton(3, 6, first);
+	CHECK(second != first);
+	launcher.SetDuplicate(second);
+	CHECK(launcher.TakeQuantiseMessage(3) == 6);
+	// Undo takes the count back, which quantises nothing; redo quantises
+	// again.
+	launcher.SetDuplicate(first);
+	CHECK(launcher.TakeQuantiseMessage(3) == 0);
+	launcher.SetDuplicate(second);
+	CHECK(launcher.TakeQuantiseMessage(3) == 6);
+	// An empty launch button, and a track not in Rec'n'Run mode, send
+	// nothing.
+	launcher.SetClipPresent(3, 4, false);
+	const int third = CLauncher::QuantiseOfButton(3, 4, second);
+	launcher.SetDuplicate(third);
+	CHECK(launcher.TakeQuantiseMessage(3) == 0);
+	const int fourth = CLauncher::QuantiseOfButton(2, 5, third);
+	launcher.SetDuplicate(fourth);
+	CHECK(launcher.TakeQuantiseMessage(2) == 0);
+	// A scene: every Rec'n'Run track whose launch button holds a clip.
+	launcher.SetClipPresent(5, 7, false);
+	launcher.SetDuplicate(CLauncher::QuantiseOfScene(7, fourth));
+	CHECK(launcher.TakeQuantiseMessage(3) == 7);
+	CHECK(launcher.TakeQuantiseMessage(5) == 0);
+	CHECK(launcher.TakeQuantiseMessage(0) == 0);
+	launcher.SetDuplicate(CLauncher::QuantiseOfScene(2, CLauncher::QuantiseOfScene(7, fourth)));
+	CHECK(launcher.TakeQuantiseMessage(3) == 2);
+	CHECK(launcher.TakeQuantiseMessage(5) == 2);
+	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+		CHECK(launcher.TakeDuplicateMessage(track) == 0);
+		CHECK(launcher.TakeClearMessage(track) == 0);
+	}
+}
+
 int main() {
 	TestRecNRunModeEmitsThePatternOfTheRow();
 	TestRecNRunModeLightsTheRowInYellow();
 	TestRecNRunSourceKeepsItsDuplicatesToItsTrack();
 	TestDuplicateMessages();
 	TestClearMessages();
+	TestQuantiseModeLights();
+	TestQuantiseButtonLights();
+	TestQuantiseMessages();
 	TestInitialState();
 	TestRecordState();
 	TestRecordModeLights();

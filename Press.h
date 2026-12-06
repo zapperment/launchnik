@@ -208,6 +208,17 @@ class CPress {
 	public: static TChange SceneDuplicate(int iSetup, int iScene, int iCurrentDuplicate);
 	// What makes a launch button, iDestination, exactly like iSource.
 	public: static TChanges CopyButton(const TButton& iSource, int iDestination);
+	// A press of a launch button in quantise mode, if it can be quantised,
+	// iCanQuantise (see CLauncher::CanQuantise()), writes the duplicate
+	// property, which holds iCurrentDuplicate, with the quantise, so that its
+	// track sends the quantise message, and returns to launch mode. Any other
+	// launch button does nothing, and outside quantise mode a press changes
+	// nothing here.
+	public: static TChanges QuantiseModeLaunchButton(int iSetup, int iTrack, int iRow, bool iCanQuantise, int iCurrentDuplicate);
+	// The same for a scene button, if a launch button of its scene can be
+	// quantised, iSceneCanQuantise: every such launch button of the scene is
+	// quantised at once.
+	public: static TChanges QuantiseModeSceneButton(int iSetup, int iScene, bool iSceneCanQuantise, int iCurrentDuplicate);
 
 	// Holding down a launch button and letting it go, or a scene button for
 	// each track: in launch mode a press holds the track's relaunch press down
@@ -244,15 +255,16 @@ class CPress {
 	public: static TChange FunctionSelectButton(int iCurrentFunction, int iButton);
 
 	// From launch mode to clip picking, and from any step of setup mode back
-	// to launch mode. In clear mode, duplicate mode and record mode it is dark
-	// and does nothing.
+	// to launch mode. In clear mode, duplicate mode, record mode and quantise
+	// mode it is dark and does nothing.
 	public: static TChange SetupButton(int iSetup);
-	// From launch mode to clear mode and back. In setup mode and duplicate
-	// mode it does nothing.
+	// From launch mode to clear mode and back. Elsewhere it does nothing.
 	public: static TChange ClearButton(int iSetup);
-	// From launch mode to duplicate mode, and from either step of it back. In
-	// setup mode and clear mode it does nothing.
+	// From launch mode to duplicate mode, and from either step of it back.
+	// Elsewhere it does nothing.
 	public: static TChange DuplicateButton(int iSetup);
+	// From launch mode to quantise mode and back. Elsewhere it does nothing.
+	public: static TChange QuantiseButton(int iSetup);
 	// What a press of the record button means, which CLauncher's record
 	// state, iRecordState, says: from launch mode to record mode if a track
 	// is live, from record mode back, and while a record clip is armed or

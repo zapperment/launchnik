@@ -112,6 +112,7 @@ CLauncher::CLauncher()
 		fLastActive[track] = kSelectionStop;
 		fDuplicateMessages[track] = 0;
 		fClearMessages[track] = 0;
+		fQuantiseMessages[track] = 0;
 		for (int row = 0; row < kRowCount; ++row) {
 			fEmptied[track][row] = false;
 		}
@@ -696,6 +697,10 @@ bool CLauncher::CanDuplicateOnto(int iSource, int iSourceCVMode, int iTrack) {
 	return iSourceCVMode != kCVModeRecNRun || iSource / kRowCount == iTrack;
 }
 
+bool CLauncher::CanQuantise(bool iHoldsClip, int iCVMode) {
+	return iHoldsClip && iCVMode == kCVModeRecNRun;
+}
+
 namespace {
 
 // The count of a duplicate property, and the count the next duplicate
@@ -711,9 +716,16 @@ int NextDuplicateCount(int iCurrent) {
 	return (DuplicateCountOf(iCurrent) + 1) % CLauncher::kDuplicateCounts;
 }
 
+int WithNextCount(int iPair, int iCurrent) {
+	return 1 + NextDuplicateCount(iCurrent) * CLauncher::kDuplicatePairCount + iPair;
+}
+
 int Duplicate(int iTarget, int iSourceRow, int iDestinationRow, int iCurrent) {
-	const int pair = iTarget * CLauncher::kRowCount * CLauncher::kRowCount + (iSourceRow - 1) * CLauncher::kRowCount + (iDestinationRow - 1);
-	return 1 + NextDuplicateCount(iCurrent) * CLauncher::kDuplicatePairCount + pair;
+	return WithNextCount(iTarget * CLauncher::kRowCount * CLauncher::kRowCount + (iSourceRow - 1) * CLauncher::kRowCount + (iDestinationRow - 1), iCurrent);
+}
+
+int Quantise(int iTarget, int iRow, int iCurrent) {
+	return WithNextCount(CLauncher::kQuantiseFirst + iTarget * CLauncher::kRowCount + (iRow - 1), iCurrent);
 }
 
 }
@@ -737,6 +749,16 @@ void CLauncher::SetDuplicate(int iDuplicate) {
 		return;
 	}
 	const int pair = (iDuplicate - 1) % kDuplicatePairCount;
+	if (pair >= kQuantiseFirst) {
+		const int target = (pair - kQuantiseFirst) / kRowCount;
+		const int row = (pair - kQuantiseFirst) % kRowCount + 1;
+		for (int track = 0; track < kTrackCount; ++track) {
+			if ((target == track || target == kDuplicateScene) && fCVModes[track][0] == kCVModeRecNRun && Clip(track, row).fPresent) {
+				fQuantiseMessages[track] = row;
+			}
+		}
+		return;
+	}
 	const int target = pair / (kRowCount * kRowCount);
 	const int sourceRow = pair / kRowCount % kRowCount + 1;
 	const int destinationRow = pair % kRowCount + 1;
@@ -779,6 +801,23 @@ int CLauncher::TakeClearMessage(int iTrack) {
 	}
 	const int message = fClearMessages[iTrack];
 	fClearMessages[iTrack] = 0;
+	return message;
+}
+
+int CLauncher::QuantiseOfButton(int iTrack, int iRow, int iCurrent) {
+	return Quantise(iTrack, iRow, iCurrent);
+}
+
+int CLauncher::QuantiseOfScene(int iScene, int iCurrent) {
+	return Quantise(kDuplicateScene, iScene, iCurrent);
+}
+
+int CLauncher::TakeQuantiseMessage(int iTrack) {
+	if (iTrack < 0 || iTrack >= kTrackCount) {
+		return 0;
+	}
+	const int message = fQuantiseMessages[iTrack];
+	fQuantiseMessages[iTrack] = 0;
 	return message;
 }
 
@@ -1908,6 +1947,9 @@ CLauncher::TLight CLauncher::GetLight(int iTrack, int iRow) const {
 	if (fSetup == kSetupRecordMode) {
 		return GetRecordModeLight(iTrack, iRow);
 	}
+	if (fSetup == kSetupQuantiseMode) {
+		return GetQuantiseModeLight(iTrack, iRow);
+	}
 	// Clip editing, fill-in editing, landing editing, intro editing and outro
 	// editing are laid out and lit the same: only the labels tell them apart.
 	return GetEditingLight(iTrack, iRow, EditedSettings());
@@ -1966,6 +2008,13 @@ CLauncher::TLight CLauncher::GetClearModeLight(int iTrack, int iRow) const {
 	return clip.fPresent ? MakeLight(kFlashing, clip.fColour) : kUnlitLight;
 }
 
+// Only the clips whose Rec'n'Run pattern can be quantised flash, in their own
+// colour, as in clear mode.
+CLauncher::TLight CLauncher::GetQuantiseModeLight(int iTrack, int iRow) const {
+	const TClip& clip = Clip(iTrack, iRow);
+	return CanQuantise(clip.fPresent, fCVModes[iTrack][0]) ? MakeLight(kFlashing, clip.fColour) : kUnlitLight;
+}
+
 // In source picking what there is to copy flashes; in destination picking for
 // a launch button the source stands still and everything else flashes, empty
 // launch buttons in white. With a scene as the source, the launch buttons are
@@ -1993,6 +2042,15 @@ CLauncher::TLight CLauncher::GetDuplicateModeLight(int iTrack, int iRow) const {
 bool CLauncher::SceneHasClips(int iScene) const {
 	for (int track = 0; track < kTrackCount; ++track) {
 		if (Clip(track, iScene).fPresent) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool CLauncher::SceneCanQuantise(int iScene) const {
+	for (int track = 0; track < kTrackCount; ++track) {
+		if (CanQuantise(Clip(track, iScene).fPresent, fCVModes[track][0])) {
 			return true;
 		}
 	}
@@ -2108,6 +2166,10 @@ CLauncher::TLight CLauncher::GetSceneLight(int iScene) const {
 	if (fSetup == kSetupRecordMode) {
 		return kUnlitLight;
 	}
+	if (fSetup == kSetupQuantiseMode) {
+		const bool quantisable = iScene >= 1 && iScene <= kRowCount && SceneCanQuantise(iScene);
+		return quantisable ? MakeLight(kFlashing, kColourTurquoise) : kUnlitLight;
+	}
 	if (IsDuplicateMode(fSetup)) {
 		const int source = SourceScene(fSetup);
 		if (source == 0 || iScene < 1 || iScene > kRowCount) {
@@ -2150,6 +2212,9 @@ CLauncher::EModeColour CLauncher::GetModeColour() const {
 	if (IsDuplicateMode(fSetup)) {
 		return kModeFuchsia;
 	}
+	if (fSetup == kSetupQuantiseMode) {
+		return kModeTurquoise;
+	}
 	if (IsFillInEditing(fSetup)) {
 		return kModeOrange;
 	}
@@ -2181,7 +2246,7 @@ CLauncher::TLight CLauncher::GetBackButtonLight() const {
 	if (fSetup == kSetupLaunchMode) {
 		return kUnlitLight;
 	}
-	if (fSetup == kSetupClipPicking || fSetup == kSetupClearMode || IsDuplicateMode(fSetup) || fSetup == kSetupRecordMode) {
+	if (fSetup == kSetupClipPicking || fSetup == kSetupClearMode || IsDuplicateMode(fSetup) || fSetup == kSetupRecordMode || fSetup == kSetupQuantiseMode) {
 		return MakeLight(kVibrant, kColourWhite);
 	}
 	if (IsFillInEditing(fSetup)) {
@@ -2205,7 +2270,7 @@ CLauncher::TLight CLauncher::GetSetupLight() const {
 	if (fSetup == kSetupLaunchMode) {
 		return MakeLight(kDim, kColourGreen);
 	}
-	if (fSetup == kSetupClearMode || IsDuplicateMode(fSetup) || fSetup == kSetupRecordMode) {
+	if (fSetup == kSetupClearMode || IsDuplicateMode(fSetup) || fSetup == kSetupRecordMode || fSetup == kSetupQuantiseMode) {
 		return kUnlitLight;
 	}
 	if (fSetup == kSetupClipPicking) {
@@ -2251,7 +2316,7 @@ int CLauncher::GetBackLabelFrame() const {
 	if (fSetup == kSetupLaunchMode) {
 		return 0;
 	}
-	if (fSetup == kSetupClipPicking || fSetup == kSetupClearMode || IsDuplicateMode(fSetup) || fSetup == kSetupRecordMode) {
+	if (fSetup == kSetupClipPicking || fSetup == kSetupClearMode || IsDuplicateMode(fSetup) || fSetup == kSetupRecordMode || fSetup == kSetupQuantiseMode) {
 		return 1;
 	}
 	if (IsFillInEditing(fSetup)) {
@@ -2327,12 +2392,22 @@ CLauncher::TLight CLauncher::GetDuplicateLight() const {
 	return IsDuplicateMode(fSetup) ? MakeLight(kVibrant, kColourFuchsia) : kUnlitLight;
 }
 
+CLauncher::TLight CLauncher::GetQuantiseLight() const {
+	if (fSetup == kSetupLaunchMode) {
+		return MakeLight(kDim, kColourWhite);
+	}
+	return fSetup == kSetupQuantiseMode ? MakeLight(kVibrant, kColourTurquoise) : kUnlitLight;
+}
+
 CLauncher::ESideButtonsFrame CLauncher::GetSideButtonsFrame() const {
 	if (fSetup == kSetupLaunchMode) {
 		return kSideButtonsLaunchMode;
 	}
 	if (fSetup == kSetupClearMode) {
 		return kSideButtonsClearMode;
+	}
+	if (fSetup == kSetupQuantiseMode) {
+		return kSideButtonsQuantiseMode;
 	}
 	return IsDuplicateMode(fSetup) ? kSideButtonsDuplicateMode : kSideButtonsElsewhere;
 }

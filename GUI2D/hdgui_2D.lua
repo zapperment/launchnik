@@ -124,6 +124,14 @@ table.insert(front_widgets, jbox.sequence_meter{
 	graphics = { node = "caption_duplicate" },
 	value = "/custom_properties/side_buttons_frame",
 })
+table.insert(front_widgets, jbox.sequence_meter{
+	graphics = { node = "lamp_quantise" },
+	value = "/custom_properties/side_buttons_frame",
+})
+table.insert(front_widgets, jbox.sequence_meter{
+	graphics = { node = "caption_quantise" },
+	value = "/custom_properties/side_buttons_frame",
+})
 
 -- Stop, mute and solo, in the order of their display ids from 8 (see Panel.h).
 local FUNCTIONS = { "stop", "mute", "solo" }
@@ -170,9 +178,9 @@ for scene = 1, ROW_COUNT do
 end
 
 -- Clicks on the launch buttons, the scene buttons, the setup button, the
--- clear button, the duplicate button, the back button and the forward button
--- mean different things in launch mode, in setup mode, in clear mode and in
--- duplicate mode, and clicks on the function buttons different things in each
+-- clear button, the duplicate button, the quantise button, the back button and
+-- the forward button mean different things in launch mode, in setup mode, in
+-- clear mode, in duplicate mode and in quantise mode, and clicks on the function buttons different things in each
 -- function, so they go to the click handler in Panel.cpp, which tells the
 -- displays apart by display_id. So do the function select buttons, and the
 -- fill-in button, which is held down while the mouse button is, as are the
@@ -315,6 +323,14 @@ table.insert(front_widgets, jbox.custom_display{
 	display_height_pixels = 135,
 	display_id = 12,
 	values = { "/custom_properties/setup", "/custom_properties/duplicate" },
+})
+table.insert(front_widgets, jbox.custom_display{
+	graphics = { node = "click_quantise" },
+	background = "transparent",
+	display_width_pixels = 130,
+	display_height_pixels = 135,
+	display_id = 22,
+	values = { "/custom_properties/setup" },
 })
 table.insert(front_widgets, jbox.custom_display{
 	graphics = { node = "click_forward" },

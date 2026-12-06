@@ -296,6 +296,28 @@ CPress::TChange CPress::SceneDuplicate(int iSetup, int iScene, int iCurrentDupli
 	return MakeChange(kDuplicate, 0, CLauncher::DuplicateOfScene(source, iScene, iCurrentDuplicate));
 }
 
+CPress::TChanges CPress::QuantiseModeLaunchButton(int iSetup, int iTrack, int iRow, bool iCanQuantise, int iCurrentDuplicate) {
+	TChanges changes;
+	changes.fCount = 0;
+	if (iSetup != CLauncher::kSetupQuantiseMode || !iCanQuantise) {
+		return changes;
+	}
+	changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::QuantiseOfButton(iTrack, iRow, iCurrentDuplicate));
+	changes.fChanges[changes.fCount++] = MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
+	return changes;
+}
+
+CPress::TChanges CPress::QuantiseModeSceneButton(int iSetup, int iScene, bool iSceneCanQuantise, int iCurrentDuplicate) {
+	TChanges changes;
+	changes.fCount = 0;
+	if (iSetup != CLauncher::kSetupQuantiseMode || !iSceneCanQuantise) {
+		return changes;
+	}
+	changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::QuantiseOfScene(iScene, iCurrentDuplicate));
+	changes.fChanges[changes.fCount++] = MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
+	return changes;
+}
+
 CPress::TChanges CPress::CopyButton(const TButton& iSource, int iDestination) {
 	TChanges changes;
 	changes.fCount = 0;
@@ -387,7 +409,7 @@ CPress::TChanges CPress::SceneButton(int iSetup, int iScene, const bool iHoldsCl
 }
 
 CPress::TChange CPress::SetupButton(int iSetup) {
-	if (iSetup == CLauncher::kSetupClearMode || CLauncher::IsDuplicateMode(iSetup) || iSetup == CLauncher::kSetupRecordMode) {
+	if (iSetup == CLauncher::kSetupClearMode || CLauncher::IsDuplicateMode(iSetup) || iSetup == CLauncher::kSetupRecordMode || iSetup == CLauncher::kSetupQuantiseMode) {
 		return kNoChange;
 	}
 	const bool inSetupMode = iSetup != CLauncher::kSetupLaunchMode;
@@ -414,6 +436,16 @@ CPress::TChange CPress::DuplicateButton(int iSetup) {
 	return kNoChange;
 }
 
+CPress::TChange CPress::QuantiseButton(int iSetup) {
+	if (iSetup == CLauncher::kSetupLaunchMode) {
+		return MakeChange(kSetup, 0, CLauncher::kSetupQuantiseMode);
+	}
+	if (iSetup == CLauncher::kSetupQuantiseMode) {
+		return MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
+	}
+	return kNoChange;
+}
+
 CPress::TChange CPress::RecordButton(int iSetup, int iRecordState) {
 	switch (iRecordState) {
 		case CLauncher::kRecordReady:
@@ -432,7 +464,7 @@ CPress::TChange CPress::BackButton(int iSetup) {
 	if (iSetup == CLauncher::kSetupLaunchMode) {
 		return kNoChange;
 	}
-	if (iSetup == CLauncher::kSetupClearMode || CLauncher::IsDuplicateMode(iSetup) || iSetup == CLauncher::kSetupRecordMode) {
+	if (iSetup == CLauncher::kSetupClearMode || CLauncher::IsDuplicateMode(iSetup) || iSetup == CLauncher::kSetupRecordMode || iSetup == CLauncher::kSetupQuantiseMode) {
 		return MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
 	}
 	if (CLauncher::IsOutroEditing(iSetup)) {
