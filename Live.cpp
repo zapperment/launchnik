@@ -198,6 +198,12 @@ void CLive::Clear(int iTrack, int iMessage) {
 	}
 }
 
+void CLive::Quantise(int iTrack, int iMessage) {
+	if (iMessage >= 1 && iMessage <= 8) {
+		QueueMessage(iTrack, kQuantiseNumber, iMessage);
+	}
+}
+
 void CLive::QueueMessage(int iTrack, int iNumber, int iValue) {
 	if (iTrack < 0 || iTrack >= kTrackCount) {
 		return;

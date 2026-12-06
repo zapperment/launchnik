@@ -387,6 +387,59 @@ void TestSceneButtonInClearModeEmptiesItsSceneAndReturns() {
 	CHECK(IsChange(nothing.fChanges[0], CPress::kSetup, 0, kLaunchMode));
 }
 
+const int kQuantiseMode = CLauncher::kSetupQuantiseMode;
+
+void TestQuantiseButtonSwitchesBetweenLaunchModeAndQuantiseMode() {
+	CHECK(IsChange(CPress::QuantiseButton(kLaunchMode), CPress::kSetup, 0, kQuantiseMode));
+	CHECK(IsChange(CPress::QuantiseButton(kQuantiseMode), CPress::kSetup, 0, kLaunchMode));
+	// In setup mode, clear mode, duplicate mode and record mode it does
+	// nothing, and the other mode buttons do nothing in quantise mode, except
+	// the back button, which returns to launch mode.
+	CHECK(IsNoChange(CPress::QuantiseButton(kClipPicking)));
+	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::SetupForOutroEditing(3, 6))));
+	CHECK(IsNoChange(CPress::QuantiseButton(kClearMode)));
+	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::kSetupSourcePicking)));
+	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::SetupForSceneDestinationPicking(3))));
+	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::kSetupRecordMode)));
+	CHECK(IsNoChange(CPress::SetupButton(kQuantiseMode)));
+	CHECK(IsNoChange(CPress::ClearButton(kQuantiseMode)));
+	CHECK(IsNoChange(CPress::DuplicateButton(kQuantiseMode)));
+	CHECK(IsNoChange(CPress::RecordButton(kQuantiseMode, CLauncher::kRecordInactive)));
+	CHECK(IsNoChange(CPress::ForwardButton(kQuantiseMode, true)));
+	CHECK(IsChange(CPress::BackButton(kQuantiseMode), CPress::kSetup, 0, kLaunchMode));
+	CHECK(IsChange(CPress::HeldBackButton(kQuantiseMode), CPress::kSetup, 0, kLaunchMode));
+}
+
+void TestQuantiseModeQuantisesThePressedLaunchButtonAndReturns() {
+	const int current = CLauncher::ClearOfButton(1, 2, 0);
+	const CPress::TChanges changes = CPress::QuantiseModeLaunchButton(kQuantiseMode, 3, 6, true, current);
+	CHECK(changes.fCount == 2);
+	CHECK(IsChange(changes.fChanges[0], CPress::kDuplicate, 0, CLauncher::QuantiseOfButton(3, 6, current)));
+	CHECK(IsChange(changes.fChanges[1], CPress::kSetup, 0, kLaunchMode));
+	// A launch button that cannot be quantised does nothing.
+	CHECK(CPress::QuantiseModeLaunchButton(kQuantiseMode, 3, 6, false, current).fCount == 0);
+	// Nor does a press elsewhere, and the ordinary rules do nothing in
+	// quantise mode.
+	CHECK(CPress::QuantiseModeLaunchButton(kLaunchMode, 3, 6, true, current).fCount == 0);
+	CHECK(CPress::QuantiseModeLaunchButton(kClearMode, 3, 6, true, current).fCount == 0);
+	CHECK(IsNoChange(CPress::LaunchButton(kQuantiseMode, 3, 6, true, CPress::Edited(false))));
+	CHECK(IsNoChange(CPress::RelaunchButton(kQuantiseMode, 3, true)));
+	CHECK(IsNoChange(CPress::ShowButton(kQuantiseMode, 3, 6, true, true)));
+}
+
+void TestSceneButtonInQuantiseModeQuantisesItsSceneAndReturns() {
+	const int current = CLauncher::DuplicateOfScene(1, 2, 0);
+	const CPress::TChanges changes = CPress::QuantiseModeSceneButton(kQuantiseMode, 5, true, current);
+	CHECK(changes.fCount == 2);
+	CHECK(IsChange(changes.fChanges[0], CPress::kDuplicate, 0, CLauncher::QuantiseOfScene(5, current)));
+	CHECK(IsChange(changes.fChanges[1], CPress::kSetup, 0, kLaunchMode));
+	CHECK(CPress::QuantiseModeSceneButton(kQuantiseMode, 5, false, current).fCount == 0);
+	CHECK(CPress::QuantiseModeSceneButton(kLaunchMode, 5, true, current).fCount == 0);
+	// The ordinary scene button does nothing in quantise mode.
+	const bool holdsClip[8] = { true, true, true, true, true, true, true, true };
+	CHECK(CPress::SceneButton(kQuantiseMode, 5, holdsClip, kColours, current).fCount == 0);
+}
+
 const int kSourcePicking = CLauncher::kSetupSourcePicking;
 
 void TestDuplicateButtonSwitchesBetweenLaunchModeAndDuplicateMode() {
@@ -1123,6 +1176,9 @@ int main() {
 	TestClearModeLeavesAnEmptyLaunchButtonEmpty();
 	TestClearModeLaunchButtonDoesNothingElsewhere();
 	TestSceneButtonInClearModeEmptiesItsSceneAndReturns();
+	TestQuantiseButtonSwitchesBetweenLaunchModeAndQuantiseMode();
+	TestQuantiseModeQuantisesThePressedLaunchButtonAndReturns();
+	TestSceneButtonInQuantiseModeQuantisesItsSceneAndReturns();
 	TestDuplicateButtonSwitchesBetweenLaunchModeAndDuplicateMode();
 	TestBackButtonLeavesDuplicateMode();
 	TestSourcePickingPicksALaunchButtonWithAClip();

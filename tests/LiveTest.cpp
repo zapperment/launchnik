@@ -495,11 +495,37 @@ void TestClearMessages() {
 	CHECK(listener.GetController(CLive::kDuplicateNumber) == 0);
 }
 
+void TestQuantiseMessages() {
+	CLive live;
+	CListener listener(0);
+	Connect(live, listener);
+	Run(live, listener, 30);
+	// Quantise messages wait their turn with clear messages, in order.
+	live.Clear(0, 3);
+	live.Quantise(0, 5);
+	live.Quantise(0, 0);
+	live.Quantise(0, 9);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kClearNumber) == 3);
+	CHECK(listener.GetController(CLive::kQuantiseNumber) != 5);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kClearNumber) == 0);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kQuantiseNumber) == 5);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kQuantiseNumber) == 0);
+	// Nonsense was ignored.
+	live.SetLive(0, true);
+	Run(live, listener, 40);
+	CHECK(listener.GetController(CLive::kQuantiseNumber) == 0);
+}
+
 } // namespace
 
 int main() {
 	TestDuplicateMessages();
 	TestClearMessages();
+	TestQuantiseMessages();
 	TestNewDeviceHasNoTrackLive();
 	TestOutputsSendTheHandshake();
 	TestALiveTrackPassesNotesOn();

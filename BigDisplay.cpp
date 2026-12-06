@@ -90,6 +90,9 @@ const char* CBigDisplay::ModeLine(int iSetup) {
 	if (iSetup == CLauncher::kSetupRecordMode) {
 		return "Record: PICK CLIP";
 	}
+	if (iSetup == CLauncher::kSetupQuantiseMode) {
+		return "Quantise: PICK CLIP";
+	}
 	return "LAUNCH MODE";
 }
 

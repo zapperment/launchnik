@@ -132,6 +132,7 @@ void CLaunchnik::RenderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UI
 		fLive.SetRecord(track, fLauncher.GetRecordMessage(track));
 		fLive.Duplicate(track, fLauncher.TakeDuplicateMessage(track));
 		fLive.Clear(track, fLauncher.TakeClearMessage(track));
+		fLive.Quantise(track, fLauncher.TakeQuantiseMessage(track));
 	}
 	fLive.Advance();
 	WriteOutputs();

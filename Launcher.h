@@ -143,8 +143,9 @@ class CLauncher {
 	// fill-in editing, landing editing, intro editing or outro editing for one
 	// launch button, clear mode,
 	// duplicate mode: source picking, then destination picking for a launch
-	// button or a scene as the source, or record mode. Clear mode, duplicate
-	// mode and record mode are not part of setup mode.
+	// button or a scene as the source, record mode, or quantise mode. Clear
+	// mode, duplicate mode, record mode and quantise mode are not part of
+	// setup mode.
 	public: static const int kSetupLaunchMode = 0;
 	public: static const int kSetupClipPicking = 1;
 	public: static const int kSetupFirstClipEditing = 2;
@@ -157,7 +158,8 @@ class CLauncher {
 	public: static const int kSetupFirstClipDestinationPicking = kSetupSourcePicking + 1;
 	public: static const int kSetupFirstSceneDestinationPicking = kSetupFirstClipDestinationPicking + kButtonCount;
 	public: static const int kSetupRecordMode = kSetupFirstSceneDestinationPicking + kRowCount;
-	public: static const int kSetupCount = kSetupRecordMode + 1;
+	public: static const int kSetupQuantiseMode = kSetupRecordMode + 1;
+	public: static const int kSetupCount = kSetupQuantiseMode + 1;
 
 	// Where the controls of clip editing sit on the grid; fill-in editing,
 	// landing editing, intro editing and outro editing have them in the same
@@ -409,6 +411,9 @@ class CLauncher {
 	// launch button, whose track's output A is in iSourceCVMode: in
 	// Rec'n'Run mode only a launch button of the same track may.
 	public: static bool CanDuplicateOnto(int iSource, int iSourceCVMode, int iTrack);
+	// Whether quantise mode can pick a launch button: it holds a clip, and
+	// its track's output A is in iCVMode, which must be Rec'n'Run mode.
+	public: static bool CanQuantise(bool iHoldsClip, int iCVMode);
 	// The duplicate property, which the panel and control surfaces write with
 	// every duplicate, so that the realtime code can send the duplicate
 	// message: 0 for none, otherwise 1 + kDuplicatePairCount times a count,
@@ -419,9 +424,12 @@ class CLauncher {
 	// takes it back, which SetDuplicate() ignores, so that it never copies
 	// again what was copied before. Redo copies again. A source row equal
 	// to the destination's stands for a clear in clear mode instead, which
-	// no duplicate can be (see docs/adr/0017).
+	// no duplicate can be (see docs/adr/0017). Above the pairs lie the
+	// quantises of quantise mode: kQuantiseFirst plus 8 times the track, or
+	// kDuplicateScene, plus the row, 0..7 (see docs/adr/0018).
 	public: static const int kDuplicateScene = kTrackCount;
-	public: static const int kDuplicatePairCount = (kTrackCount + 1) * kRowCount * kRowCount;
+	public: static const int kQuantiseFirst = (kTrackCount + 1) * kRowCount * kRowCount;
+	public: static const int kDuplicatePairCount = kQuantiseFirst + (kTrackCount + 1) * kRowCount;
 	public: static const int kDuplicateCounts = 3;
 	public: static const int kDuplicateCount = 1 + kDuplicateCounts * kDuplicatePairCount;
 	// The duplicate property that copying the launch button of iTrack in
@@ -449,6 +457,16 @@ class CLauncher {
 	// launch button held a clip in this batch, before or after the clip
 	// changes that arrived with it. Taking it leaves none waiting.
 	public: int TakeClearMessage(int iTrack);
+	// The duplicate property that quantising the launch button of iTrack in
+	// iRow writes, and quantising the scene iScene, while it holds iCurrent.
+	public: static int QuantiseOfButton(int iTrack, int iRow, int iCurrent);
+	public: static int QuantiseOfScene(int iScene, int iCurrent);
+	// The quantise message waiting for a track's control output: the pattern
+	// of the launch button quantised, 1..8, or 0 if there is none. A new
+	// duplicate property that stands for a quantise leaves one waiting for
+	// every track it quantised whose output A is in Rec'n'Run mode and whose
+	// launch button holds a clip. Taking it leaves none waiting.
+	public: int TakeQuantiseMessage(int iTrack);
 
 	public: void SetLength(int iLength);
 
@@ -630,8 +648,9 @@ class CLauncher {
 	// its scene holds a clip and unlit otherwise. In source picking it flashes
 	// fuchsia if its scene holds a clip; in destination picking for a scene it
 	// is vibrant fuchsia if its scene is the source and flashes fuchsia
-	// otherwise, and for a launch button it is unlit. Scenes are numbered like rows,
-	// 1..8 from the top, so the meter fills from scene 8 upwards. The value is
+	// otherwise, and for a launch button it is unlit. In quantise mode it
+	// flashes turquoise if a launch button of its scene can be quantised. In
+	// record mode it is unlit. Scenes are numbered like rows, 1..8 from the top, so the meter fills from scene 8 upwards. The value is
 	// encoded like the light of a launch button.
 	public: TLight GetSceneLight(int iScene) const;
 	public: int GetSceneLightValue(int iScene) const;
@@ -640,7 +659,8 @@ class CLauncher {
 	// The mode colour, worn by the logo and the lit labels: white in launch
 	// mode, green in clip picking, yellow in clip editing, orange in fill-in
 	// editing, blue in landing editing, pink in intro editing, turquoise in
-	// outro editing, red in clear mode, fuchsia in duplicate mode.
+	// outro editing and quantise mode, red in clear mode and record mode,
+	// fuchsia in duplicate mode.
 	public: enum EModeColour {
 		kModeWhite = 0,
 		kModeGreen = 1,
@@ -735,18 +755,24 @@ class CLauncher {
 	// does nothing.
 	public: TLight GetDuplicateLight() const;
 
+	// What the quantise button shows: dim white in launch mode, vibrant
+	// turquoise in quantise mode, unlit in setup mode, clear mode, duplicate
+	// mode and record mode, where it does nothing.
+	public: TLight GetQuantiseLight() const;
+
 	// The frame the front panel shows of the clear button, the duplicate
-	// button and their captions, which have a frame for each: 0 in launch
-	// mode, 1 in setup mode and record mode, 2 in clear mode, 3 in duplicate
-	// mode. One property for all four, as Recon limits the number of
-	// properties (see motherboard_def.lua).
+	// button, the quantise button and their captions, which have a frame for
+	// each: 0 in launch mode, 1 in setup mode and record mode, 2 in clear
+	// mode, 3 in duplicate mode, 4 in quantise mode. One property for all six,
+	// as Recon limits the number of properties (see motherboard_def.lua).
 	public: enum ESideButtonsFrame {
 		kSideButtonsLaunchMode = 0,
 		kSideButtonsElsewhere = 1,
 		kSideButtonsClearMode = 2,
 		kSideButtonsDuplicateMode = 3,
+		kSideButtonsQuantiseMode = 4,
 	};
-	public: static const int kSideButtonsFrameCount = 4;
+	public: static const int kSideButtonsFrameCount = 5;
 	public: ESideButtonsFrame GetSideButtonsFrame() const;
 
 	// What the forward button shows: vibrant orange in clip editing, vibrant
@@ -895,11 +921,14 @@ class CLauncher {
 	private: TLight GetLaunchModeLight(int iTrack, int iRow) const;
 	private: TLight GetClipPickingLight(int iTrack, int iRow) const;
 	private: TLight GetClearModeLight(int iTrack, int iRow) const;
+	private: TLight GetQuantiseModeLight(int iTrack, int iRow) const;
 	private: TLight GetDuplicateModeLight(int iTrack, int iRow) const;
 	private: TLight GetRecordModeLight(int iTrack, int iRow) const;
 	// Picks, calls off, starts and ends clip recording; part of Advance().
 	private: void AdvanceRecording(const TTransport& iTransport, bool iWasPlaying, bool iJump, bool iSwitchPointInBatch, bool iSwitchPointInPreviousBatch);
 	private: bool SceneHasClips(int iScene) const;
+	// Whether a launch button of a scene can be picked in quantise mode.
+	private: bool SceneCanQuantise(int iScene) const;
 	// The light of a launch button in clip editing, fill-in editing or landing
 	// editing, given the settings being edited and the CV modes of the picked
 	// track.
@@ -1029,6 +1058,7 @@ class CLauncher {
 	private: int fDuplicate;
 	private: int fDuplicateMessages[kTrackCount];
 	private: int fClearMessages[kTrackCount];
+	private: int fQuantiseMessages[kTrackCount];
 	// Which launch buttons were emptied in this batch, so that a clear that
 	// arrives after its clip changes still finds the clips it cleared.
 	private: bool fEmptied[kTrackCount][kRowCount];
