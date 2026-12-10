@@ -68,6 +68,8 @@ CLive::CLive() {
 		track.fNextController = 0;
 		track.fRecord = 0;
 		track.fRecordDirty = false;
+		track.fRecordBars = 4;
+		track.fLengthDirty = false;
 		track.fMessageCount = 0;
 		track.fMessageSent = 0;
 		track.fGateValue = 0.0f;
@@ -175,7 +177,7 @@ void CLive::SetLive(int iTrack, bool iLive) {
 	}
 }
 
-void CLive::SetRecord(int iTrack, int iValue) {
+void CLive::SetRecord(int iTrack, int iValue, int iBars) {
 	if (iTrack < 0 || iTrack >= kTrackCount) {
 		return;
 	}
@@ -183,6 +185,11 @@ void CLive::SetRecord(int iTrack, int iValue) {
 	if (fTracks[iTrack].fRecord != value) {
 		fTracks[iTrack].fRecord = value;
 		fTracks[iTrack].fRecordDirty = true;
+		// A receiver reads 96 and above as record.
+		if (value >= 96) {
+			fTracks[iTrack].fRecordBars = Clamp(iBars, 1, 16);
+			fTracks[iTrack].fLengthDirty = true;
+		}
 	}
 }
 
@@ -248,7 +255,15 @@ void CLive::AdvanceTrack(TTrack& ioTrack) {
 	// value as the two events, taking turns so that a pitch bend that keeps
 	// moving does not hold up the others. Only sustain goes first, since
 	// Rec'n'Run holds notes with it. The record message goes before all of
-	// them, since it starts recording at a switch point.
+	// them, since it starts recording at a switch point, and the length
+	// message before a record.
+	if (ioTrack.fLengthDirty) {
+		ioTrack.fLengthDirty = false;
+		ioTrack.fControlSender.push_note_event(kNumberChannel, static_cast<TJBox_UInt8>(kLengthNumber));
+		ioTrack.fControlSender.push_note_event(kValueChannel, static_cast<TJBox_UInt8>(ioTrack.fRecordBars));
+		ioTrack.fControlValue = ioTrack.fControlSender.pop_polynote_value();
+		return;
+	}
 	if (ioTrack.fRecordDirty) {
 		ioTrack.fRecordDirty = false;
 		ioTrack.fControlSender.push_note_event(kNumberChannel, static_cast<TJBox_UInt8>(kRecordNumber));

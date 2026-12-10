@@ -369,7 +369,7 @@ class CLauncher {
 	// the button index of the record clip plus 1, or plus 1 + kButtonCount:
 	// a pick in record mode flips between the two, so that picking the same
 	// launch button again is a change (see RecordPick()). A pick arms the
-	// record clip, if its track is live and the length is not immediate; the
+	// record clip, if its track is live and the length is a bar or more; the
 	// next switch point at which it is active, while the song plays, starts
 	// recording, and the one after that ends it. 0 calls off or ends it at
 	// once. Call before Advance() for changes that arrived in the same batch,
@@ -380,7 +380,7 @@ class CLauncher {
 	public: static int RecordPick(int iButton, int iCurrent);
 	// What the record button stands for, which tells the panel and control
 	// surfaces what a press of it means: inactive (dark, outside launch mode
-	// and record mode or with the length immediate), no live track (dim
+	// and record mode or with the length shorter than a bar), no live track (dim
 	// white, a press does nothing), ready (dim white, a press enters record
 	// mode), picking (record mode, red, a press returns to launch mode),
 	// armed and recording (red, a press calls off or ends the recording).
@@ -405,6 +405,10 @@ class CLauncher {
 	public: static const int kRecordMessageArmed = 64;
 	public: static const int kRecordMessageRecord = 127;
 	public: int GetRecordMessage(int iTrack) const;
+	// The length of the switch intervals in bars, for the length message that
+	// goes before a record: 1 to 16, or 4 while they are shorter than a bar,
+	// when nothing is recorded.
+	public: int GetRecordBars() const;
 
 	// Duplicating on a track whose output A is in Rec'n'Run mode. Whether a
 	// launch button may be the destination of iSource, the number of a
@@ -977,6 +981,9 @@ class CLauncher {
 	// Whether the song position has moved other than by playing on since the
 	// last call of Advance().
 	private: bool IsJump(const TTransport& iTransport) const;
+	// Whether the song position is a switch point, or less than kJumpTolerance
+	// past one, as after a loop that wraps round at a switch point.
+	private: bool IsAtSwitchPoint(const TTransport& iTransport) const;
 	private: void EndMutesAndSolos();
 	private: static int FunctionColour(int iFunction);
 

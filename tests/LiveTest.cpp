@@ -419,24 +419,52 @@ void TestTheRecordMessageGoesFirst() {
 	live.SetLive(0, true);
 	Run(live, listener, 30);
 	live.SetSustain(1.0);
-	live.SetRecord(0, 64);
+	live.SetRecord(0, 64, 4);
 	Run(live, listener, 1);
 	CHECK(listener.GetController(CLive::kRecordNumber) == 64);
 	CHECK(listener.GetController(64) != 127);
 	Run(live, listener, 1);
 	CHECK(listener.GetController(64) == 127);
-	live.SetRecord(0, 127);
-	Run(live, listener, 1);
+	live.SetRecord(0, 127, 4);
+	// After the length message.
+	Run(live, listener, 2);
 	CHECK(listener.GetController(CLive::kRecordNumber) == 127);
 	// The same value again is no new message.
-	live.SetRecord(0, 127);
+	live.SetRecord(0, 127, 4);
 	live.SetModWheel(1.0);
 	Run(live, listener, 1);
 	CHECK(listener.GetController(CLive::kModWheelNumber) == 127);
 	live.SetLive(0, false);
-	live.SetRecord(0, 0);
+	live.SetRecord(0, 0, 4);
 	Run(live, listener, 1);
 	CHECK(listener.GetController(CLive::kRecordNumber) == 0);
+}
+
+// Each record that starts recording follows the length message, in the batch
+// before it; armed and stop do not.
+void TestTheLengthMessageGoesBeforeRecord() {
+	CLive live;
+	CListener listener(0);
+	Connect(live, listener);
+	Run(live, listener, 30);
+	live.SetRecord(0, 64, 2);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kRecordNumber) == 64);
+	CHECK(listener.GetController(CLive::kLengthNumber) == -1);
+	live.SetRecord(0, 127, 2);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kLengthNumber) == 2);
+	CHECK(listener.GetController(CLive::kRecordNumber) == 64);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kRecordNumber) == 127);
+	live.SetRecord(0, 0, 16);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kRecordNumber) == 0);
+	CHECK(listener.GetController(CLive::kLengthNumber) == 2);
+	live.SetRecord(0, 127, 16);
+	Run(live, listener, 2);
+	CHECK(listener.GetController(CLive::kLengthNumber) == 16);
+	CHECK(listener.GetController(CLive::kRecordNumber) == 127);
 }
 
 // A duplicate message follows the record message, and is followed by 0, so
@@ -447,7 +475,7 @@ void TestDuplicateMessages() {
 	CListener listener(0);
 	Connect(live, listener);
 	Run(live, listener, 30);
-	live.SetRecord(0, 64);
+	live.SetRecord(0, 64, 4);
 	live.Duplicate(0, 42);
 	live.Duplicate(0, 42);
 	live.Duplicate(0, 0);
@@ -540,6 +568,7 @@ int main() {
 	TestATrackNoLongerLivePutsItsPedalsOff();
 	TestSustainGoesFirst();
 	TestTheRecordMessageGoesFirst();
+	TestTheLengthMessageGoesBeforeRecord();
 	TestTheMostSignificantBitsAlwaysFollow();
 	TestAMovingPitchBendHoldsNothingUp();
 	TestPitchBendIsSentInFourteenBits();

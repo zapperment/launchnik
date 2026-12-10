@@ -39,6 +39,9 @@ class CLive {
 	// The quantise message for Launchnik Rec'n'Run: 0 for none, 1..8 for the
 	// pattern to quantise.
 	public: static const int kQuantiseNumber = 105;
+	// The length message for Launchnik Rec'n'Run: the length of the switch
+	// intervals in bars, 1, 2, 4, 8 or 16, sent before each record.
+	public: static const int kLengthNumber = 106;
 	public: static int ControlNumber(int iControl);
 	public: static int SwitchNumber(int iSwitch);
 
@@ -72,8 +75,10 @@ class CLive {
 	public: void SetLive(int iTrack, bool iLive);
 	// The record message of a track's control output (see CLauncher::
 	// GetRecordMessage). Each change is sent once, before any controller,
-	// also while the track is not live, so that a stop always arrives.
-	public: void SetRecord(int iTrack, int iValue);
+	// also while the track is not live, so that a stop always arrives. A
+	// change to record is sent after the length message, in the batch before
+	// it, which carries iBars (see CLauncher::GetRecordBars).
+	public: void SetRecord(int iTrack, int iValue, int iBars);
 	// Sends a duplicate message, 1..64, on a track's control output, then 0
 	// in the next batch, so that the same copy again is a change. It goes
 	// right after the record message, also while the track is not live, and
@@ -141,6 +146,8 @@ class CLive {
 		int fNextController;
 		int fRecord;
 		bool fRecordDirty;
+		int fRecordBars;
+		bool fLengthDirty;
 		// Duplicate, clear and quantise messages waiting to be sent, and the
 		// number of the last one sent while it still needs its 0, otherwise
 		// 0.

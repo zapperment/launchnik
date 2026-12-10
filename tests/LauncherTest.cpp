@@ -1058,6 +1058,13 @@ void TestRecordState() {
 	launcher.SetSetup(CLauncher::kSetupLaunchMode);
 	launcher.SetLength(CLauncher::kLengthImmediate);
 	CHECK(launcher.GetRecordState() == CLauncher::kRecordInactive);
+	// Nor with switch intervals shorter than a bar.
+	launcher.SetLength(CLauncher::kLengthBeat);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordInactive);
+	launcher.SetLength(CLauncher::kLengthHalfBar);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordInactive);
+	launcher.SetLength(CLauncher::kLengthFirstBars);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
 	launcher.SetLength(CLauncher::kDefaultLength);
 	launcher.SetSetup(CLauncher::kSetupRecordMode);
 	CHECK(launcher.GetRecordState() == CLauncher::kRecordPicking);
@@ -1143,6 +1150,16 @@ void TestRecordingPickedJustAfterASwitchPoint() {
 	CHECK(launcher.GetRecordState() == CLauncher::kRecordRecording);
 }
 
+void TestRecordBars() {
+	CLauncher launcher;
+	CHECK(launcher.GetRecordBars() == 4);
+	const int bars[CLauncher::kLengthCount] = { 4, 4, 4, 1, 2, 4, 8, 16 };
+	for (int length = 0; length < CLauncher::kLengthCount; ++length) {
+		launcher.SetLength(length);
+		CHECK(launcher.GetRecordBars() == bars[length]);
+	}
+}
+
 void TestRecordingCalledOff() {
 	CLauncher launcher;
 	FillGrid(launcher);
@@ -1197,6 +1214,18 @@ void TestRecordingCalledOff() {
 	CHECK(launcher.GetRecordButton() == -1);
 	launcher.SetLength(CLauncher::kDefaultLength);
 
+	// By the length becoming shorter than a bar.
+	PickRecordClip(launcher, 2, 4, pick);
+	launcher.Advance(Playing(3 * kBar + 5 * kBatch));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordArmed);
+	launcher.SetLength(CLauncher::kLengthHalfBar);
+	launcher.Advance(Playing(3 * kBar + 6 * kBatch));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordInactive);
+	PickRecordClip(launcher, 2, 4, pick);
+	launcher.Advance(Playing(3 * kBar + 7 * kBatch));
+	CHECK(launcher.GetRecordButton() == -1);
+	launcher.SetLength(CLauncher::kDefaultLength);
+
 	// By the transport stopping.
 	PickRecordClip(launcher, 2, 4, pick);
 	launcher.Advance(Playing(3 * kBar + 5 * kBatch));
@@ -1238,6 +1267,45 @@ void TestRecordingEnded() {
 	CHECK(launcher.GetRecordState() == CLauncher::kRecordRecording);
 	launcher.SetClipPresent(2, 4, false);
 	launcher.Advance(Playing(2 * kInterval + kBatch));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
+}
+
+// A loop from one switch point to the next: the song position jumps back just
+// as recording starts, and recording goes on until the switch point after.
+void TestRecordingGoesOnThroughALoop() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.SetLive(2, true);
+	int pick = 0;
+	PlayThrough(launcher, kInterval + kBar, kInterval + kBar + 100);
+	PickRecordClip(launcher, 2, 4, pick);
+	launcher.Advance(Playing(kInterval + kBar + 100));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordArmed);
+	// The batch that reaches the end of the loop, then the one after it wraps.
+	launcher.Advance(Playing(2 * kInterval - 10));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordRecording);
+	launcher.Advance(Playing(kInterval + 10));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordRecording);
+	CHECK(launcher.GetRecordMessage(2) == CLauncher::kRecordMessageRecord);
+	// It ends at the next switch point, as the loop wraps round again.
+	PlayThrough(launcher, kInterval + 10 + kBatch, 2 * kInterval - 10);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordRecording);
+	launcher.Advance(Playing(2 * kInterval - 10));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
+
+	// A loop whose start is not a switch point ends recording.
+	PickRecordClip(launcher, 2, 4, pick);
+	PlayThrough(launcher, kInterval + 10, 2 * kInterval - 10);
+	launcher.Advance(Playing(2 * kInterval - 10));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordRecording);
+	launcher.Advance(Playing(kInterval + kBar + 10));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
+
+	// So does a jump back to a switch point later on.
+	PickRecordClip(launcher, 2, 4, pick);
+	PlayThrough(launcher, kInterval + kBar + 10 + kBatch, 2 * kInterval + kBatch);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordRecording);
+	launcher.Advance(Playing(kInterval + 10));
 	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
 }
 
@@ -5164,7 +5232,9 @@ int main() {
 	TestClipRecording();
 	TestRecordingPickedJustAfterASwitchPoint();
 	TestRecordingCalledOff();
+	TestRecordBars();
 	TestRecordingEnded();
+	TestRecordingGoesOnThroughALoop();
 	TestRecordingWhileStopped();
 	TestPickingTheActiveClipRelaunchesIt();
 	TestClickWhileStoppedTakesEffectAtOnce();
