@@ -2,7 +2,7 @@
 
 Launchnik is a utility Rack Extension for Reason that launches Player patterns the way clips are launched in the session view of Ableton Live. It sends pattern-selecting CV to Combinators that wrap Player devices, and changes patterns only at regular points in the song, every four bars unless set otherwise, so that everything stays in time. Each track has six CV outputs: one or more of them select patterns, the others send unipolar or bipolar values that can glide from clip to clip, for filter sweeps or risers. What each launch button sends, and in which colour it shows, is set up on the panel itself.
 
-Version 1.0.0d43, a development build. Requires Reason 14 or later.
+Version 1.0.0d48, a development build. Requires Reason 14 or later.
 
 ## The panel
 
@@ -239,11 +239,11 @@ With Launchnik Rec'n'Run you can record what you play into a clip. Connect a tra
 
 1. Click the **record button** to the left of scene 8. It turns red, like the logo, and Launchnik enters **record mode**: every launch button of a live track flashes, in its clip's colour or, if empty, in white; everything else is dark.
 2. Click the launch button to record into, the **record clip**. It is launched, as in launch mode, and an empty one is switched on with a new clip, as SET/CLEAR does in setup mode. A new clip plays the pattern of its row on every CV output in pattern mode (pattern 2 in row 2, and so on), so that each records into a pattern of its own. Launchnik returns to launch mode; the record clip flashes, and the record button stays red. Picking the clip that is already playing relaunches it.
-3. At the next switch point Launchnik tells Rec'n'Run, through the control output, to record into the clip's pattern from its first bar, starting it if it was paused. At the switch point after that it tells it to stop recording; the clip and Rec'n'Run play on, and the record button turns dim white again.
+3. At the next switch point Launchnik tells Rec'n'Run, through the control output, to record into the clip's pattern, starting it if it was paused. Rec'n'Run's patterns play in step with the song, so recording starts at the place in the pattern that the song position matches; a pattern that holds nothing yet takes the length of the switch intervals, so that one take fills it once. At the switch point after that it tells it to stop recording; the clip and Rec'n'Run play on, and the record button turns dim white again.
 
-While the transport is stopped, the clip is launched at once, and recording starts at the first switch point the song reaches. Click the record button again to call recording off before it starts, or to end it at once; the back button and the record button leave record mode without picking anything. Recording is also called off, or ends, when the track stops being live, the length becomes immediate, the transport stops, you choose another clip or stop on the track before it starts, or the song position jumps while it records.
+While the transport is stopped, the clip is launched at once, and recording starts at the first switch point the song reaches. Click the record button again to call recording off before it starts, or to end it at once; the back button and the record button leave record mode without picking anything. Recording is also called off, or ends, when the track stops being live, the length becomes shorter than a bar, the transport stops, you choose another clip or stop on the track before it starts, or the song position jumps while it records. A loop that wraps round just as recording starts does not end it, as long as the loop starts on a switch point: with an 8-bar length and a loop from bar 9 to bar 17, recording starts at bar 9.
 
-The record button is dim white in launch mode; it does nothing while no track is live. In setup mode, clear mode, duplicate mode and quantise mode, and while the length is immediate, it does nothing, so it is dark and its caption dark grey. It cannot be automated. Rec'n'Run keeps what it recorded only with your next click on its KEEP, REC, RUN or a pattern button, so click one of them before you save the song.
+The record button is dim white in launch mode; it does nothing while no track is live. In setup mode, clear mode, duplicate mode and quantise mode, and while the length is shorter than a bar (one beat, half a bar or immediate), it does nothing, so it is dark and its caption dark grey. It cannot be automated. Rec'n'Run keeps what it recorded only with your next click on its KEEP, REC, RUN or a pattern button, so click one of them before you save the song.
 
 ## Fill-ins
 

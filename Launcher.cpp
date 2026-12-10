@@ -832,6 +832,10 @@ int CLauncher::GetRecordMessage(int iTrack) const {
 	return fRecording == kRecordingArmed ? kRecordMessageArmed : kRecordMessageRecord;
 }
 
+int CLauncher::GetRecordBars() const {
+	return fLength >= kLengthFirstBars ? 1 << (fLength - kLengthFirstBars) : 4;
+}
+
 CLauncher::ERecordState CLauncher::GetRecordState() const {
 	if (fRecording == kRecordingArmed) {
 		return kRecordArmed;
@@ -842,7 +846,7 @@ CLauncher::ERecordState CLauncher::GetRecordState() const {
 	if (fSetup == kSetupRecordMode) {
 		return kRecordPicking;
 	}
-	if (fSetup != kSetupLaunchMode || fLength == kLengthImmediate) {
+	if (fSetup != kSetupLaunchMode || fLength < kLengthFirstBars) {
 		return kRecordInactive;
 	}
 	for (int track = 0; track < kTrackCount; ++track) {
@@ -855,10 +859,11 @@ CLauncher::ERecordState CLauncher::GetRecordState() const {
 
 // A pick arms the record clip; it records from the next switch point at which
 // it is active while the song plays, until the one after that. Its track
-// ceasing to be live, the length becoming immediate or the transport
+// ceasing to be live, the length becoming shorter than a bar or the transport
 // stopping calls it off or ends it, and so does another clip or stop chosen
 // on its track before recording starts, or the record clip ceasing to be
-// active while it records, or a jump of the song position while it records.
+// active while it records, or a jump of the song position while it records
+// (other than a loop wrapping round at the switch point where it started).
 void CLauncher::AdvanceRecording(const TTransport& iTransport, bool iWasPlaying, bool iJump, bool iSwitchPointInBatch, bool iSwitchPointInPreviousBatch) {
 	if (fRecordCalledOff) {
 		fRecording = kRecordingOff;
@@ -869,7 +874,7 @@ void CLauncher::AdvanceRecording(const TTransport& iTransport, bool iWasPlaying,
 		const int button = (fRecordPick - 1) % kButtonCount;
 		const int track = button / kRowCount;
 		fRecording = kRecordingOff;
-		if (fLive[track] && fLength != kLengthImmediate) {
+		if (fLive[track] && fLength >= kLengthFirstBars) {
 			fRecordButton = button;
 			fRecording = kRecordingArmed;
 		}
@@ -879,13 +884,16 @@ void CLauncher::AdvanceRecording(const TTransport& iTransport, bool iWasPlaying,
 		const int track = fRecordButton / kRowCount;
 		const int row = fRecordButton % kRowCount + 1;
 		const bool stopped = iWasPlaying && !iTransport.fPlaying;
-		if (!fLive[track] || fLength == kLengthImmediate || stopped) {
+		if (!fLive[track] || fLength < kLengthFirstBars || stopped) {
 			fRecording = kRecordingOff;
 		}
 		else if (fRecording == kRecordingArmed && Target(track) != row) {
 			fRecording = kRecordingOff;
 		}
-		else if (fRecording == kRecordingOn && (fActive[track] != row || iJump)) {
+		// A loop that wraps round at the switch point where recording has
+		// just started jumps back to another switch point: that is the song
+		// playing on through the switch point, so recording goes on.
+		else if (fRecording == kRecordingOn && (fActive[track] != row || (iJump && !(fRecordSwitchedInPreviousBatch && IsAtSwitchPoint(iTransport))))) {
 			fRecording = kRecordingOff;
 		}
 		else {
@@ -1150,6 +1158,15 @@ bool CLauncher::IsJump(const TTransport& iTransport) const {
 	}
 	const double distance = iTransport.fPlayPos - expected;
 	return distance > kJumpTolerance || distance < -kJumpTolerance;
+}
+
+bool CLauncher::IsAtSwitchPoint(const TTransport& iTransport) const {
+	const long long intervalLength = ComputeSwitchIntervalLength(fLength, iTransport.fTimeSignatureNumerator, iTransport.fTimeSignatureDenominator);
+	if (iTransport.fPlayPos < 0.0 || intervalLength == 0) {
+		return false;
+	}
+	const long long position = static_cast<long long>(iTransport.fPlayPos) % intervalLength;
+	return position < kJumpTolerance;
 }
 
 int CLauncher::Target(int iTrack) const {
