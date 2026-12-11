@@ -338,7 +338,7 @@ The **length** with which there are no **switch intervals** and no **switch poin
 _Avoid_: Off (an **off** button is something else), none, unquantised
 
 **Switch point**:
-The moment in musical time at which one **switch interval** ends and the next begins; while the song plays, the only moment at which a track's selection takes effect, unless the **length** is **immediate**.
+The moment in musical time at which one **switch interval** ends and the next begins; while the song plays, the only moment at which a track's selection takes effect, unless the **length** is **immediate**. Switch points are counted from the start of the song, not from a loop's start, so a loop in the transport must start on a switch point and be at least one switch interval long, or the song may never reach one.
 _Avoid_: Boundary, downbeat, launch point
 
 **Segment**:

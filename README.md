@@ -335,6 +335,7 @@ Launchnik comes with two patches: "Init Patch", in which every launch button is 
 - Clicking another button on the same track before the switch point replaces the queued one. Clicking the queued button again does nothing. Clicking the active button cancels whatever is queued.
 - When the transport stops, queued buttons become active immediately, without a transition, and the CV outputs otherwise keep their values.
 - Each track's choice is saved with the song. On reopening, it is active straight away.
+- **With Loop on in the transport**, the loop must start on a switch point and be at least one switch interval long, best a whole number of them: with four bars, a loop from bar 5 to bar 13. A loop shorter than that, such as bar 5 to bar 7, may never play through a switch point: queued buttons and an armed record clip wait for one indefinitely, and the interval meter never reaches the top. A loop that does not start on a switch point, such as bar 3 to bar 11, ends a recording when it wraps round.
 
 ## Automation and Remote
 
@@ -394,7 +395,7 @@ Launchnik does not respond to MIDI CC messages.
 - Nothing shows the length of the switch interval outside clip picking.
 - At the lengths of one beat and half a bar the interval meter runs very fast.
 - Switch points are worked out from the current time signature. In a song whose time signature changes part-way through, they may not line up with the bar numbers in the sequencer.
-- Only playing through a switch point fires a queued button. Dragging the song position past one does not, and a loop that neither contains nor ends on a switch point keeps a button queued indefinitely.
+- Only playing through a switch point fires a queued button. Dragging the song position past one does not, and a loop that neither contains nor ends on a switch point keeps a button queued indefinitely; see the rule for loops under [How launching works](#how-launching-works).
 - A clip that was switched off while its track's selection still named it is queued again as soon as it is switched back on, or its clear undone.
 - There is no stop-all button.
 - A scene launch is recorded as automation of each track's selection, not as one event.
