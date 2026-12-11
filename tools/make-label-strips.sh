@@ -3,14 +3,18 @@
 # buttons, and beside the back button and the forward button (see "Label" in
 # CONTEXT.md):
 #
-# - GUI2D/Labels_Launch_Words_16frames.png holds the words of the labels of the
+# - GUI2D/Labels_Launch_Words_31frames.png holds the words of the labels of the
 #   launch buttons in scenes 1 and 2, white, each in a frame wider than a
 #   launch button and centred on it: SET/CLEAR, the colours of scene
-#   1, those of scene 2, then 1 BAR PATT. LabelsPanel.cpp draws them in the
-#   colour they are lit in, or grey (see Labels.h and docs/adr/0016): SET/CLEAR
-#   in every launch button's editing, the colours only while there is
-#   something to set up, 1 BAR PATT, the one-bar pattern switch of a fill-in,
-#   a landing, an intro or an outro, only in their editing. The labels of the
+#   1, those of scene 2, then 1 BAR PATT, then the second line of quantise
+#   setup: TRIPLETS, 1/32 to 1 BAR and OFF/ON/AUTO for scene 1, 53% to 75% and
+#   SHUFFLE for scene 2. LabelsPanel.cpp draws them in the colour they are lit
+#   in, or grey (see Labels.h and docs/adr/0016): SET/CLEAR in every launch
+#   button's editing, the colours only while there is something to set up, 1
+#   BAR PATT, the one-bar pattern switch of a fill-in, a landing, an intro or
+#   an outro, only in their editing; the words of quantise setup cyan in it
+#   where a press does something, and the quantisation chosen white in launch
+#   mode and quantise mode. The labels of the
 #   CV outputs in scenes 3 to 8 are made by tools/make-cv-labels.py.
 # - GUI2D/Labels_Setup_Words_27frames.png holds the words of the labels of the
 #   scene buttons, of the lines beside the back button and the forward button,
@@ -26,7 +30,9 @@
 #     SET INTRO in pink, SET OUTRO in turquoise;
 #   - FILL-IN white, or orange while held;
 #   - CLEAR, DUPLICATE and QUANTISE white in launch mode, otherwise dark grey,
-#     or red, fuchsia and turquoise in their own modes;
+#     or red, fuchsia and turquoise in their own modes; QUANTISE also white in
+#     clip picking and cyan in quantise setup, and dark grey while no track
+#     is in Rec'n'Run mode;
 #   - RECORD dark grey where a press does nothing, otherwise white, or red in
 #     record mode, while armed and while recording;
 #   - STOP, MUTE and SOLO white, or red, yellow and blue while chosen;
@@ -34,14 +40,18 @@
 #     the step.
 #   Every lit or unlit form of these labels looks exactly as the lamps with a
 #   frame for each showed it before (see docs/adr/0016).
-# - GUI2D/Side_Button_Clear_5frames.png, Side_Button_Duplicate_5frames.png
-#   and Side_Button_Quantise_5frames.png hold the clear button, the duplicate
+# - GUI2D/Side_Button_Clear_8frames.png, Side_Button_Duplicate_8frames.png
+#   and Side_Button_Quantise_8frames.png hold the clear button, the duplicate
 #   button and the quantise button, a frame for each of launch mode, setup
-#   mode and record mode, clear mode, duplicate mode and quantise mode, cut
-#   from Side_Button_29frames.png: dim white, unlit, then vibrant red for the
+#   mode and record mode, clear mode, duplicate mode, quantise mode, quantise
+#   setup, clip picking with a track in Rec'n'Run mode and launch mode
+#   without one (CLauncher::ESideButtonsFrame), cut from
+#   Side_Button_29frames.png: dim white, unlit, then vibrant red for the
 #   clear button in clear mode, vibrant fuchsia for the duplicate button in
-#   duplicate mode and vibrant turquoise for the quantise button in quantise
-#   mode, unlit otherwise.
+#   duplicate mode, vibrant turquoise for the quantise button in quantise
+#   mode and vibrant cyan in quantise setup, the quantise button dim white
+#   in clip picking, and the quantise button unlit in launch mode without a
+#   track in Rec'n'Run mode.
 # - GUI2D/Side_Button_Record_6frames.png holds the record button itself, a
 #   frame for each record state, cut from Side_Button_29frames.png: unlit,
 #   dim white twice, vibrant red three times.
@@ -69,7 +79,7 @@ trap 'rm -rf "$WORK"' EXIT
 # CLabels::LaunchWord, with "|" for a space. A frame is 260 pixels wide, room
 # enough for TURQUOISE, and starts 28 pixels left of its button
 # (CLabels::kLaunchWordInset), so that its middle is the button's.
-LAUNCH_WORDS="SET/CLEAR WHITE RED ORANGE YELLOW LIME GREEN TURQUOISE CYAN LIGHT|BLUE BLUE DARK|BLUE PURPLE FUCHSIA PINK 1|BAR|PATT"
+LAUNCH_WORDS="SET/CLEAR WHITE RED ORANGE YELLOW LIME GREEN TURQUOISE CYAN LIGHT|BLUE BLUE DARK|BLUE PURPLE FUCHSIA PINK 1|BAR|PATT TRIPLETS 1/32 1/16 1/8 1/4 1/2 1|BAR OFF/ON/AUTO 53% 56% 60% 65% 70% 75% SHUFFLE"
 LAUNCH_WORD_SIZE=260x30
 index=0
 for word in $LAUNCH_WORDS; do
@@ -114,7 +124,8 @@ magick "$WORK"/setup*.png -background none -append +repage "PNG32:GUI2D/Labels_S
 echo "Wrote GUI2D/Labels_Setup_Words_${index}frames.png"
 
 # The frames of Side_Button_29frames.png are 135 pixels high: 0 is unlit, 1
-# dim white, 4 vibrant red, 14 vibrant turquoise, 26 vibrant fuchsia. side_button_strip cuts the
+# dim white, 4 vibrant red, 14 vibrant turquoise, 16 vibrant cyan, 26 vibrant
+# fuchsia. side_button_strip cuts the
 # frames given out of it, in order, into the file given first.
 side_button_strip() {
 	target=$1
@@ -128,7 +139,7 @@ side_button_strip() {
 	rm "$WORK"/lamp*.png
 	echo "Wrote $target"
 }
-side_button_strip GUI2D/Side_Button_Clear_5frames.png 1 0 4 0 0
-side_button_strip GUI2D/Side_Button_Duplicate_5frames.png 1 0 0 26 0
-side_button_strip GUI2D/Side_Button_Quantise_5frames.png 1 0 0 0 14
+side_button_strip GUI2D/Side_Button_Clear_8frames.png 1 0 4 0 0 0 0 1
+side_button_strip GUI2D/Side_Button_Duplicate_8frames.png 1 0 0 26 0 0 0 1
+side_button_strip GUI2D/Side_Button_Quantise_8frames.png 1 0 0 0 14 16 1 0
 side_button_strip GUI2D/Side_Button_Record_6frames.png 0 1 1 4 4 4

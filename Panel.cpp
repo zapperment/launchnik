@@ -372,6 +372,10 @@ void Apply(const CPress::TChange& iChange, TJBox_ObjectRef iCustomProps, TJBox_G
 		case CPress::kDuplicate:
 			JBox_StoreMOMPropertyByTag(iCustomProps, kCustomPropsTag_Duplicate, JBox_MakeNumber(iChange.fValue));
 			break;
+		case CPress::kQuantisation:
+			JBox_StoreMOMPropertyByTag(iCustomProps, kCustomPropsTag_Quantisation, JBox_MakeNumber(iChange.fValue));
+			iArgs.fGestureNameKey = "gesture_quantisation";
+			break;
 		case CPress::kNothing:
 			break;
 	}
@@ -580,7 +584,11 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 	}
 	if (iArgs.fDisplayInfo.fID == kDisplayID_QuantiseButton) {
 		iArgs.fConsumeFlag = true;
-		Apply(CPress::QuantiseButton(setup), customProps, iArgs);
+		bool hasRecNRunTrack = false;
+		for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+			hasRecNRunTrack = hasRecNRunTrack || LoadNumber(customProps, CVModeTag(track, 0)) == CLauncher::kCVModeRecNRun;
+		}
+		Apply(CPress::QuantiseButton(setup, hasRecNRunTrack), customProps, iArgs);
 		iArgs.fGestureNameKey = "gesture_quantise_mode";
 		return;
 	}
@@ -686,6 +694,11 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 			Apply(changes.fChanges[i], customProps, iArgs);
 		}
 		iArgs.fGestureNameKey = "gesture_clear_clip";
+		return;
+	}
+
+	if (setup == CLauncher::kSetupQuantiseSetup) {
+		Apply(CPress::QuantiseSetupLaunchButton(setup, track, row, LoadNumber(customProps, kCustomPropsTag_Quantisation)), customProps, iArgs);
 		return;
 	}
 

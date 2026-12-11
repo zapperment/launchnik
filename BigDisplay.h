@@ -17,6 +17,14 @@ class CBigDisplay {
 	// clear mode and duplicate mode.
 	public: static const char* ModeLine(int iSetup);
 
+	// What quantise setup shows in place of the CV outputs' blocks: the
+	// quantise setting, and unless it is OFF the grid, with triplets if they
+	// are on, and the shuffle, from a packed default quantisation (see
+	// CLauncher::PackQuantisation); a line not shown is empty. Each must have
+	// room for kQuantisationLineSize characters.
+	public: static const int kQuantisationLineSize = 40;
+	public: static void FormatQuantisation(int iPacked, char oSetting[], char oGrid[], char oShuffle[]);
+
 	// The name shown while a track or a clip has none of its own (see
 	// docs/adr/0007): Track 1 to Track 8, counting tracks from 0, and Clip 1
 	// to Clip 8 by row. oName must have room for kDefaultNameSize characters.

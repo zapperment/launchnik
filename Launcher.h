@@ -9,7 +9,8 @@
 // active, light, label, mode colour, switch interval, switch point, length,
 // immediate, clip picking, clip editing, fill-in, fill-in editing, landing,
 // landing editing, intro, intro editing, outro, outro editing, one-bar
-// pattern, relaunch, forward button, clear mode,
+// pattern, relaunch, forward button, clear mode, quantise mode, quantise
+// setup, quantisation, grid, shuffle, default quantisation, quantise setting,
 // clear button, record button, record mode, record clip, armed, record
 // message, duplicate mode, duplicate button, source, destination, source
 // picking, destination picking, scene,
@@ -143,9 +144,10 @@ class CLauncher {
 	// fill-in editing, landing editing, intro editing or outro editing for one
 	// launch button, clear mode,
 	// duplicate mode: source picking, then destination picking for a launch
-	// button or a scene as the source, record mode, or quantise mode. Clear
-	// mode, duplicate mode, record mode and quantise mode are not part of
-	// setup mode.
+	// button or a scene as the source, record mode, quantise mode, or
+	// quantise setup. Clear mode, duplicate mode, record mode and quantise
+	// mode are not part of setup mode; quantise setup is, reached from clip
+	// picking.
 	public: static const int kSetupLaunchMode = 0;
 	public: static const int kSetupClipPicking = 1;
 	public: static const int kSetupFirstClipEditing = 2;
@@ -159,7 +161,8 @@ class CLauncher {
 	public: static const int kSetupFirstSceneDestinationPicking = kSetupFirstClipDestinationPicking + kButtonCount;
 	public: static const int kSetupRecordMode = kSetupFirstSceneDestinationPicking + kRowCount;
 	public: static const int kSetupQuantiseMode = kSetupRecordMode + 1;
-	public: static const int kSetupCount = kSetupQuantiseMode + 1;
+	public: static const int kSetupQuantiseSetup = kSetupQuantiseMode + 1;
+	public: static const int kSetupCount = kSetupQuantiseSetup + 1;
 
 	// Where the controls of clip editing sit on the grid; fill-in editing,
 	// landing editing, intro editing and outro editing have them in the same
@@ -277,7 +280,8 @@ class CLauncher {
 	// launch mode and clip picking.
 	public: static int PickedButton(int iSetup);
 	// Whether a setup state is one of setup mode: clip picking, clip editing,
-	// fill-in editing, landing editing, intro editing or outro editing.
+	// fill-in editing, landing editing, intro editing, outro editing or
+	// quantise setup.
 	public: static bool IsSetupMode(int iSetup);
 	// Duplicate mode: source picking or destination picking.
 	public: static bool IsDuplicateMode(int iSetup);
@@ -469,8 +473,70 @@ class CLauncher {
 	// of the launch button quantised, 1..8, or 0 if there is none. A new
 	// duplicate property that stands for a quantise leaves one waiting for
 	// every track it quantised whose output A is in Rec'n'Run mode and whose
-	// launch button holds a clip. Taking it leaves none waiting.
+	// launch button holds a clip, and so may a new default quantisation (see
+	// SetQuantisation()). Taking it leaves none waiting.
 	public: int TakeQuantiseMessage(int iTrack);
+
+	// The default quantisation and the quantise setting, as one number, the
+	// way the patch, the panel and control surfaces keep them (see
+	// docs/adr/0019): the quantise setting (OFF, ON, AUTO), plus 3 times the
+	// grid (1/32, 1/16, 1/8, 1/4, 1/2, 1 bar), plus 18 if triplets are on,
+	// plus 36 if shuffle is on, plus 72 times the shuffle amount (53%, 56%,
+	// 60%, 65%, 70%, 75%). The grid, triplets and shuffle are kept while the
+	// setting is OFF, and the amount while shuffle is off. A new device has
+	// ON, 1/16, triplets and shuffle off, and 56%.
+	public: static const int kQuantiseOff = 0;
+	public: static const int kQuantiseOn = 1;
+	public: static const int kQuantiseAuto = 2;
+	public: static const int kQuantiseSettingCount = 3;
+	public: static const int kGridCount = 6;
+	public: static const int kShuffleAmountCount = 6;
+	public: struct TQuantisation {
+		int fSetting;
+		int fGrid;
+		bool fTriplets;
+		bool fShuffle;
+		int fShuffleAmount;
+	};
+	public: static const int kQuantisationCount = kQuantiseSettingCount * kGridCount * 2 * 2 * kShuffleAmountCount;
+	public: static int PackQuantisation(const TQuantisation& iQuantisation);
+	public: static TQuantisation UnpackQuantisation(int iPacked);
+	public: static const int kDefaultQuantisation = 1 + 3 * 1 + 72 * 1;
+	// A new default quantisation and quantise setting. While the setting is
+	// AUTO before and after, a change to what the quantisation message
+	// carries leaves a quantise message waiting for every live track whose
+	// output A is in Rec'n'Run mode and that is playing a pattern: that
+	// pattern.
+	public: void SetQuantisation(int iPacked);
+	public: TQuantisation GetQuantisation() const;
+	// Where the controls of quantise setup sit on the grid: in row 1, TRIPLETS
+	// in the first track, the grids in the next six and OFF/ON/AUTO in the
+	// last; in row 2, the shuffle amounts in the second to seventh tracks
+	// and SHUFFLE in the last.
+	public: static const int kQuantiseGridRow = 1;
+	public: static const int kQuantiseTripletsTrack = 0;
+	public: static const int kQuantiseFirstGridTrack = 1;
+	public: static const int kQuantiseSettingTrack = 7;
+	public: static const int kQuantiseShuffleRow = 2;
+	public: static const int kQuantiseFirstAmountTrack = 1;
+	public: static const int kQuantiseShuffleTrack = 7;
+	// What a press of a launch button in quantise setup makes of iQuantisation:
+	// OFF/ON/AUTO steps through the setting; while it is ON or AUTO, a grid
+	// chooses itself, TRIPLETS and SHUFFLE switch, and while shuffle is on,
+	// an amount chooses itself. Anything else stays as it is.
+	public: static TQuantisation PressQuantiseSetup(const TQuantisation& iQuantisation, int iTrack, int iRow);
+	// The quantisation the quantisation message carries, as Launchnik
+	// Rec'n'Run reads it (see docs/adr/0019): 0 for off, otherwise 1 + the
+	// grid + 6 if triplets + 12 times (the shuffle amount + 1) if shuffle is
+	// on, up to 84. Before a quantise message it is the default quantisation,
+	// or off if the setting is OFF; before a record it is the default
+	// quantisation only if the setting is AUTO.
+	public: static int QuantisationMessage(const TQuantisation& iQuantisation);
+	public: int GetQuantiseQuantisation() const;
+	public: int GetRecordQuantisation() const;
+	// Whether any track's output A is in Rec'n'Run mode: only then is the
+	// quantise button lit and does anything.
+	public: bool HasRecNRunTrack() const;
 
 	public: void SetLength(int iLength);
 
@@ -664,7 +730,7 @@ class CLauncher {
 	// mode, green in clip picking, yellow in clip editing, orange in fill-in
 	// editing, blue in landing editing, pink in intro editing, turquoise in
 	// outro editing and quantise mode, red in clear mode and record mode,
-	// fuchsia in duplicate mode.
+	// fuchsia in duplicate mode, cyan in quantise setup.
 	public: enum EModeColour {
 		kModeWhite = 0,
 		kModeGreen = 1,
@@ -674,9 +740,10 @@ class CLauncher {
 		kModeOrange = 5,
 		kModeFuchsia = 6,
 		kModePink = 7,
-		kModeTurquoise = 8
+		kModeTurquoise = 8,
+		kModeCyan = 9
 	};
-	public: static const int kModeColourCount = 9;
+	public: static const int kModeColourCount = 10;
 	public: EModeColour GetModeColour() const;
 	// The frame of the logo's film strip, which holds the lettering in each
 	// colour: the mode colour's.
@@ -695,9 +762,9 @@ class CLauncher {
 	public: TLight GetSetupLight() const;
 	public: int GetSetupLightFrame() const;
 	// The frame of the SETUP caption: 0 white, 1 dark grey, then green,
-	// yellow, orange, blue, pink and turquoise (2 to 7), coloured like the
-	// light.
-	public: static const int kSetupCaptionFrameCount = 8;
+	// yellow, orange, blue, pink, turquoise and cyan (2 to 8), coloured like
+	// the light.
+	public: static const int kSetupCaptionFrameCount = 9;
 	public: int GetSetupCaptionFrame() const;
 
 	// The frame of the back button's labels to show, one line for each step
@@ -716,8 +783,18 @@ class CLauncher {
 	// up: the picked launch button's clip, fill-in, landing, intro or outro.
 	// 1 BAR PATT is lit only in the frames with all lit in orange, blue, pink
 	// and turquoise.
+	// The labels of quantise setup, below those, follow: in quantise setup
+	// they are cyan, OFF/ON/AUTO always, the grids, TRIPLETS and SHUFFLE
+	// unless the setting is OFF, the shuffle amounts only while shuffle is on
+	// too (kLaunchLabelsQuantiseSetup plus 0, 1 or 2 for each). In launch
+	// mode and quantise mode, while the setting is ON or AUTO, the chosen
+	// grid, TRIPLETS if triplets are on and the chosen amount if shuffle is
+	// on are white (kLaunchLabelsQuantised plus the quantisation message
+	// less 1, see QuantisationMessage()).
 	public: static const int kEditingColourCount = 5;
-	public: static const int kLaunchLabelsFrameCount = 1 + 2 * kEditingColourCount;
+	public: static const int kLaunchLabelsQuantiseSetup = 1 + 2 * kEditingColourCount;
+	public: static const int kLaunchLabelsQuantised = kLaunchLabelsQuantiseSetup + 3;
+	public: static const int kLaunchLabelsFrameCount = kLaunchLabelsQuantised + 84;
 	public: int GetLaunchLabelsFrame() const;
 
 	// The frame of the film strip of the labels of a CV output's row, lit like
@@ -759,24 +836,30 @@ class CLauncher {
 	// does nothing.
 	public: TLight GetDuplicateLight() const;
 
-	// What the quantise button shows: dim white in launch mode, vibrant
-	// turquoise in quantise mode, unlit in setup mode, clear mode, duplicate
-	// mode and record mode, where it does nothing.
+	// What the quantise button shows: dim white in launch mode and clip
+	// picking, vibrant turquoise in quantise mode, vibrant cyan in quantise
+	// setup, unlit elsewhere, and while no track's output A is in Rec'n'Run
+	// mode, where it does nothing.
 	public: TLight GetQuantiseLight() const;
 
 	// The frame the front panel shows of the clear button, the duplicate
 	// button, the quantise button and their captions, which have a frame for
 	// each: 0 in launch mode, 1 in setup mode and record mode, 2 in clear
-	// mode, 3 in duplicate mode, 4 in quantise mode. One property for all six,
-	// as Recon limits the number of properties (see motherboard_def.lua).
+	// mode, 3 in duplicate mode, 4 in quantise mode, 5 in quantise setup, 6 in
+	// clip picking while a track's output A is in Rec'n'Run mode, 7 in launch
+	// mode while none is. One property for all six, as Recon limits the
+	// number of properties (see motherboard_def.lua).
 	public: enum ESideButtonsFrame {
 		kSideButtonsLaunchMode = 0,
 		kSideButtonsElsewhere = 1,
 		kSideButtonsClearMode = 2,
 		kSideButtonsDuplicateMode = 3,
 		kSideButtonsQuantiseMode = 4,
+		kSideButtonsQuantiseSetup = 5,
+		kSideButtonsClipPicking = 6,
+		kSideButtonsLaunchModeNoQuantise = 7,
 	};
-	public: static const int kSideButtonsFrameCount = 5;
+	public: static const int kSideButtonsFrameCount = 8;
 	public: ESideButtonsFrame GetSideButtonsFrame() const;
 
 	// What the forward button shows: vibrant orange in clip editing, vibrant
@@ -928,6 +1011,7 @@ class CLauncher {
 	private: TLight GetQuantiseModeLight(int iTrack, int iRow) const;
 	private: TLight GetDuplicateModeLight(int iTrack, int iRow) const;
 	private: TLight GetRecordModeLight(int iTrack, int iRow) const;
+	private: TLight GetQuantiseSetupLight(int iTrack, int iRow) const;
 	// Picks, calls off, starts and ends clip recording; part of Advance().
 	private: void AdvanceRecording(const TTransport& iTransport, bool iWasPlaying, bool iJump, bool iSwitchPointInBatch, bool iSwitchPointInPreviousBatch);
 	private: bool SceneHasClips(int iScene) const;
@@ -990,6 +1074,7 @@ class CLauncher {
 	private: TClip fClips[kTrackCount][kRowCount];
 	private: int fSetup;
 	private: int fLength;
+	private: int fQuantisation;
 	private: int fSelections[kTrackCount];
 	private: int fActive[kTrackCount];
 	// 0 for nothing, 1..8 for the pattern each CV output is emitting in

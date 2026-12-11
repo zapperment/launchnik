@@ -25,6 +25,7 @@ void TestModeLineNamesTheWayOfWorking() {
 	CHECK(Same(CBigDisplay::ModeLine(CLauncher::kSetupClearMode), "Clear: PICK CLIP"));
 	CHECK(Same(CBigDisplay::ModeLine(CLauncher::kSetupRecordMode), "Record: PICK CLIP"));
 	CHECK(Same(CBigDisplay::ModeLine(CLauncher::kSetupQuantiseMode), "Quantise: PICK CLIP"));
+	CHECK(Same(CBigDisplay::ModeLine(CLauncher::kSetupQuantiseSetup), "Quantise: SETUP"));
 	CHECK(Same(CBigDisplay::ModeLine(CLauncher::kSetupSourcePicking), "Duplicate: PICK CLIP"));
 	CHECK(Same(CBigDisplay::ModeLine(CLauncher::SetupForClipDestinationPicking(0, 1)), "Duplicate: PICK DEST."));
 	CHECK(Same(CBigDisplay::ModeLine(CLauncher::SetupForSceneDestinationPicking(8)), "Duplicate: PICK DEST."));
@@ -168,8 +169,36 @@ void TestStateSurvivesEncoding() {
 
 } // namespace
 
+void TestQuantiseSetupDescribesTheQuantisation() {
+	char setting[CBigDisplay::kQuantisationLineSize];
+	char grid[CBigDisplay::kQuantisationLineSize];
+	char shuffle[CBigDisplay::kQuantisationLineSize];
+	// A new device has ON, 1/16, shuffle off.
+	CBigDisplay::FormatQuantisation(CLauncher::kDefaultQuantisation, setting, grid, shuffle);
+	CHECK(Same(setting, "Quantisation: ON"));
+	CHECK(Same(grid, "Grid: 1/16"));
+	CHECK(Same(shuffle, "Shuffle: off"));
+	// OFF shows nothing else.
+	CBigDisplay::FormatQuantisation(CLauncher::kDefaultQuantisation - CLauncher::kQuantiseOn, setting, grid, shuffle);
+	CHECK(Same(setting, "Quantisation: OFF"));
+	CHECK(Same(grid, "") && Same(shuffle, ""));
+	CLauncher::TQuantisation q = { CLauncher::kQuantiseAuto, 2, true, false, 1 };
+	CBigDisplay::FormatQuantisation(CLauncher::PackQuantisation(q), setting, grid, shuffle);
+	CHECK(Same(setting, "Quantisation: AUTO"));
+	CHECK(Same(grid, "Grid: 1/8 triplets"));
+	CHECK(Same(shuffle, "Shuffle: off"));
+	q = { CLauncher::kQuantiseOn, 5, false, true, 5 };
+	CBigDisplay::FormatQuantisation(CLauncher::PackQuantisation(q), setting, grid, shuffle);
+	CHECK(Same(grid, "Grid: 1 bar"));
+	CHECK(Same(shuffle, "Shuffle: 75%"));
+	q.fTriplets = true;
+	CBigDisplay::FormatQuantisation(CLauncher::PackQuantisation(q), setting, grid, shuffle);
+	CHECK(Same(shuffle, "Shuffle: 75% (not with triplets)"));
+}
+
 int main() {
 	TestModeLineNamesTheWayOfWorking();
+	TestQuantiseSetupDescribesTheQuantisation();
 	TestDefaultNames();
 	TestDefaultOutputNames();
 	TestHeadings();

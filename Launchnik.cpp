@@ -126,10 +126,10 @@ void CLaunchnik::RenderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UI
 	HandleChanges(iPropertyDiffs, iDiffCount);
 	fLauncher.Advance(ReadTransport());
 	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
-		fLive.SetRecord(track, fLauncher.GetRecordMessage(track), fLauncher.GetRecordBars());
+		fLive.SetRecord(track, fLauncher.GetRecordMessage(track), fLauncher.GetRecordBars(), fLauncher.GetRecordQuantisation());
 		fLive.Duplicate(track, fLauncher.TakeDuplicateMessage(track));
 		fLive.Clear(track, fLauncher.TakeClearMessage(track));
-		fLive.Quantise(track, fLauncher.TakeQuantiseMessage(track));
+		fLive.Quantise(track, fLauncher.TakeQuantiseMessage(track), fLauncher.GetQuantiseQuantisation());
 	}
 	fLive.Advance();
 	WriteOutputs();
@@ -148,6 +148,7 @@ void CLaunchnik::WriteLiveOutputs() {
 void CLaunchnik::LoadEverything() {
 	HandleChange(kCustomPropsTag_Setup, JBox_LoadMOMPropertyByTag(fCustomProps, kCustomPropsTag_Setup));
 	HandleChange(kCustomPropsTag_Length, JBox_LoadMOMPropertyByTag(fCustomProps, kCustomPropsTag_Length));
+	HandleChange(kCustomPropsTag_Quantisation, JBox_LoadMOMPropertyByTag(fCustomProps, kCustomPropsTag_Quantisation));
 	HandleChange(kCustomPropsTag_Function, JBox_LoadMOMPropertyByTag(fCustomProps, kCustomPropsTag_Function));
 	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
 		HandleChange(SelectionTag(track), JBox_LoadMOMPropertyByTag(fCustomProps, SelectionTag(track)));
@@ -250,6 +251,10 @@ void CLaunchnik::HandleChange(TJBox_Tag iTag, const TJBox_Value& iValue) {
 	}
 	if (iTag == kCustomPropsTag_Duplicate) {
 		fLauncher.SetDuplicate(static_cast<int>(JBox_GetNumber(iValue)));
+		return;
+	}
+	if (iTag == kCustomPropsTag_Quantisation) {
+		fLauncher.SetQuantisation(static_cast<int>(JBox_GetNumber(iValue)));
 		return;
 	}
 	if (iTag == kCustomPropsTag_Show) {

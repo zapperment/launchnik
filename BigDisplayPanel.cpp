@@ -17,7 +17,8 @@ const TJBox_UInt32 kParam_FirstOutputName = kParam_State + 1;
 const TJBox_UInt32 kParam_NameField = kParam_FirstOutputName + CLauncher::kTrackCount * CLauncher::kOutputCount;
 const TJBox_UInt32 kParam_NameSelected = kParam_NameField + 1;
 const TJBox_UInt32 kParam_NameEntry = kParam_NameSelected + 1;
-const TJBox_UInt32 kParamCount = kParam_NameEntry + 1;
+const TJBox_UInt32 kParam_Quantisation = kParam_NameEntry + 1;
+const TJBox_UInt32 kParamCount = kParam_Quantisation + 1;
 
 // The layout, in pixels of the panel from the top left corner of the display,
 // as measured in the screen design. The display counts in units of five
@@ -238,9 +239,11 @@ void DrawBigDisplay(const TJBox_DisplayArgs& iArgs) {
 	// 0 for none, otherwise the button index plus one.
 	const int shownButton = static_cast<int>(JBox_GetNumber(iArgs.fParams[kParam_ShownClip])) - 1;
 
+	const bool quantiseSetup = setup == CLauncher::kSetupQuantiseSetup;
+
 	DrawRowText("Track:", kJBox_Font_SmallLCD, kLeft, kTrackRowTop);
 	DrawRowText("Clip:", kJBox_Font_SmallLCD, kLeft, kClipRowTop);
-	if (shownButton >= 0 && shownButton < CLauncher::kButtonCount) {
+	if (!quantiseSetup && shownButton >= 0 && shownButton < CLauncher::kButtonCount) {
 		const int track = shownButton / CLauncher::kRowCount;
 		const int row = shownButton % CLauncher::kRowCount + 1;
 		char name[kMaxNameLength + 1];
@@ -257,6 +260,16 @@ void DrawBigDisplay(const TJBox_DisplayArgs& iArgs) {
 	DrawLine(kUpperLineTop);
 	DrawRowText(CBigDisplay::ModeLine(setup), kJBox_Font_SmallLCD, kLeft, kModeRowTop);
 	DrawLine(kLowerLineTop);
+
+	// Quantise setup shows the setting in words instead of the CV outputs.
+	if (quantiseSetup) {
+		char lines[3][CBigDisplay::kQuantisationLineSize];
+		CBigDisplay::FormatQuantisation(static_cast<int>(JBox_GetNumber(iArgs.fParams[kParam_Quantisation])), lines[0], lines[1], lines[2]);
+		for (int line = 0; line < 3; ++line) {
+			DrawRowText(lines[line], kJBox_Font_SmallLCD, kLeft, kFirstBlockTop + kRowHeight * line);
+		}
+		return;
+	}
 
 	// With no shown clip, the blocks are those of the first track.
 	const int blockTrack = shownButton >= 0 && shownButton < CLauncher::kButtonCount ? shownButton / CLauncher::kRowCount : 0;

@@ -74,15 +74,63 @@ void TestLaunchWordsBelongToTheirButtons() {
 	CHECK(L::LaunchWord(14).fTrack == 6 && L::LaunchWord(14).fScene == 1);
 	CHECK(L::LaunchWord(15).fKind == L::kKind_Overlay);
 	CHECK(L::LaunchWord(15).fTrack == 7 && L::LaunchWord(15).fScene == 1);
-	// Every launch button of scenes 1 and 2 has exactly one word.
+	// Every launch button of scenes 1 and 2 has exactly one word, and one of
+	// quantise setup below it, but the first of scene 2.
 	int words[CLauncher::kTrackCount][2] = {};
+	int quantiseWords[CLauncher::kTrackCount][2] = {};
 	for (int index = 0; index < L::kLaunchWordCount; ++index) {
 		const L::TLaunchWord word = L::LaunchWord(index);
-		++words[word.fTrack][word.fScene];
+		++(word.fKind == L::kKind_Quantise ? quantiseWords : words)[word.fTrack][word.fScene];
 	}
 	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
 		CHECK(words[track][0] == 1 && words[track][1] == 1);
+		CHECK(quantiseWords[track][0] == 1 && quantiseWords[track][1] == (track == 0 ? 0 : 1));
 	}
+	// TRIPLETS, 1/32, OFF/ON/AUTO, 53% and SHUFFLE.
+	CHECK(L::LaunchWord(16).fKind == L::kKind_Quantise && L::LaunchWord(16).fTrack == 0 && L::LaunchWord(16).fScene == 0);
+	CHECK(L::LaunchWord(17).fTrack == 1 && L::LaunchWord(17).fScene == 0);
+	CHECK(L::LaunchWord(23).fTrack == 7 && L::LaunchWord(23).fScene == 0);
+	CHECK(L::LaunchWord(24).fTrack == 1 && L::LaunchWord(24).fScene == 1);
+	CHECK(L::LaunchWord(30).fTrack == 7 && L::LaunchWord(30).fScene == 1);
+}
+
+void TestQuantiseWordsLightAsQuantiseSetupAndTheQuantisationSay() {
+	const int setup = CLauncher::kLaunchLabelsQuantiseSetup;
+	// Quantise setup, OFF: only OFF/ON/AUTO is cyan.
+	for (int index = 0; index < L::kLaunchWordCount; ++index) {
+		const L::ELabelColour colour = L::QuantiseWordColour(setup, index);
+		CHECK(colour == (index == 23 ? L::kLabelCyan : L::kLabelUnlit));
+	}
+	// ON, shuffle off: all but the amounts; shuffle on: all.
+	for (int index = 16; index < L::kLaunchWordCount; ++index) {
+		const bool amount = index >= 24 && index < 30;
+		CHECK(L::QuantiseWordColour(setup + 1, index) == (amount ? L::kLabelUnlit : L::kLabelCyan));
+		CHECK(L::QuantiseWordColour(setup + 2, index) == L::kLabelCyan);
+	}
+	// Launch mode: 1/8 triplets with 65% lights 1/8, TRIPLETS and 65% in
+	// white, never OFF/ON/AUTO or SHUFFLE.
+	CLauncher::TQuantisation q = { CLauncher::kQuantiseOn, 2, true, true, 3 };
+	const int frame = CLauncher::kLaunchLabelsQuantised + CLauncher::QuantisationMessage(q) - 1;
+	for (int index = 16; index < L::kLaunchWordCount; ++index) {
+		const bool lit = index == 16 || index == 19 || index == 27;
+		CHECK(L::QuantiseWordColour(frame, index) == (lit ? L::kLabelWhite : L::kLabelUnlit));
+	}
+	// Without shuffle no amount is lit; the other words never light here.
+	q.fShuffle = false;
+	q.fTriplets = false;
+	const int plain = CLauncher::kLaunchLabelsQuantised + CLauncher::QuantisationMessage(q) - 1;
+	for (int index = 16; index < L::kLaunchWordCount; ++index) {
+		CHECK(L::QuantiseWordColour(plain, index) == (index == 19 ? L::kLabelWhite : L::kLabelUnlit));
+	}
+	for (int index = 0; index < 16; ++index) {
+		CHECK(L::QuantiseWordColour(frame, index) == L::kLabelUnlit);
+	}
+	// The frames of quantise setup and the quantisation light none of the
+	// other words.
+	CHECK(L::LaunchRows(setup).fColour == -1 && !L::LaunchRows(setup).fControl);
+	CHECK(L::LaunchRows(frame).fColour == -1 && !L::LaunchRows(frame).fControl);
+	CHECK(L::QuantiseWordColour(0, 20) == L::kLabelUnlit);
+	CHECK(L::QuantiseWordColour(5, 20) == L::kLabelUnlit);
 }
 
 void TestOutputWordsComeInOrder() {
@@ -117,9 +165,9 @@ void TestTheStripsOfWordsHaveTheirFrames() {
 	CHECK(ImageSize("GUI2D/Labels_Output_Words_27frames.png", width, height));
 	CHECK(L::kOutputWordCount == 27);
 	CHECK(width == 205 && height == 27 * 45);
-	CHECK(ImageSize("GUI2D/Labels_Launch_Words_16frames.png", width, height));
-	CHECK(L::kLaunchWordCount == 16);
-	CHECK(width == 260 && height == 16 * 30);
+	CHECK(ImageSize("GUI2D/Labels_Launch_Words_31frames.png", width, height));
+	CHECK(L::kLaunchWordCount == 31);
+	CHECK(width == 260 && height == 31 * 30);
 	// The middle of a launch word's frame is where tools/make-label-strips.sh
 	// always centred a label: 102 pixels into its button.
 	CHECK(L::kLaunchWordInset + 205 / 2 == 260 / 2);
@@ -241,6 +289,24 @@ void TestCaptionsFollowTheirFrames() {
 	CHECK(colours[L::kSetupWord] == L::kLabelTurquoise);
 	CHECK(colours[L::kFirstFunctionSelectWord + CLauncher::kFunctionStop] == L::kLabelRed);
 	CHECK(colours[L::kFirstFunctionSelectWord + CLauncher::kFunctionSolo] == L::kLabelBlue);
+
+	// Quantise setup: QUANTISE and SETUP cyan; clip picking: QUANTISE white;
+	// launch mode without a track in Rec'n'Run mode: QUANTISE dark grey.
+	state = LaunchModeState();
+	state.fSideButtons = CLauncher::kSideButtonsQuantiseSetup;
+	state.fSetupCaption = 8;
+	L::SetupColours(state, colours);
+	CHECK(colours[L::kQuantiseWord] == L::kLabelCyan);
+	CHECK(colours[L::kClearWord] == L::kLabelUnlit && colours[L::kDuplicateWord] == L::kLabelUnlit);
+	CHECK(colours[L::kSetupWord] == L::kLabelCyan);
+	state.fSideButtons = CLauncher::kSideButtonsClipPicking;
+	L::SetupColours(state, colours);
+	CHECK(colours[L::kQuantiseWord] == L::kLabelWhite);
+	CHECK(colours[L::kClearWord] == L::kLabelUnlit && colours[L::kDuplicateWord] == L::kLabelUnlit);
+	state.fSideButtons = CLauncher::kSideButtonsLaunchModeNoQuantise;
+	L::SetupColours(state, colours);
+	CHECK(colours[L::kQuantiseWord] == L::kLabelUnlit);
+	CHECK(colours[L::kClearWord] == L::kLabelWhite && colours[L::kDuplicateWord] == L::kLabelWhite);
 }
 
 void TestSetupColoursSurviveTheRealtimeString() {
@@ -270,6 +336,7 @@ int main() {
 	TestOutputRowsLightPatternsOrValuesWithATransition();
 	TestLaunchRowsLightSetClearThenEverything();
 	TestLaunchWordsBelongToTheirButtons();
+	TestQuantiseWordsLightAsQuantiseSetupAndTheQuantisationSay();
 	TestOutputWordsComeInOrder();
 	TestTheStripsOfWordsHaveTheirFrames();
 	TestSetupWordsComeInOrder();

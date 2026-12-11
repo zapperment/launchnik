@@ -53,7 +53,10 @@ class CPress {
 		kRecord,
 		// fValue is the duplicate property, which every duplicate writes (see
 		// CLauncher::SetDuplicate).
-		kDuplicate
+		kDuplicate,
+		// fValue is the default quantisation and the quantise setting as one
+		// number (see CLauncher::PackQuantisation).
+		kQuantisation
 	};
 
 	// One property and its new value. A press of a launch button outside
@@ -219,6 +222,11 @@ class CPress {
 	// quantised, iSceneCanQuantise: every such launch button of the scene is
 	// quantised at once.
 	public: static TChanges QuantiseModeSceneButton(int iSetup, int iScene, bool iSceneCanQuantise, int iCurrentDuplicate);
+	// A press of a launch button in quantise setup changes the default
+	// quantisation or the quantise setting, which hold iCurrentQuantisation,
+	// as CLauncher::PressQuantiseSetup() says; a press that changes nothing,
+	// and outside quantise setup any press, changes nothing here.
+	public: static TChange QuantiseSetupLaunchButton(int iSetup, int iTrack, int iRow, int iCurrentQuantisation);
 
 	// Holding down a launch button and letting it go, or a scene button for
 	// each track: in launch mode a press holds the track's relaunch press down
@@ -263,8 +271,11 @@ class CPress {
 	// From launch mode to duplicate mode, and from either step of it back.
 	// Elsewhere it does nothing.
 	public: static TChange DuplicateButton(int iSetup);
-	// From launch mode to quantise mode and back. Elsewhere it does nothing.
-	public: static TChange QuantiseButton(int iSetup);
+	// From launch mode to quantise mode and back, and from clip picking to
+	// quantise setup and back, but only while a track's output A is in
+	// Rec'n'Run mode, iHasRecNRunTrack (quantise mode and quantise setup are
+	// always left). Elsewhere it does nothing.
+	public: static TChange QuantiseButton(int iSetup, bool iHasRecNRunTrack);
 	// What a press of the record button means, which CLauncher's record
 	// state, iRecordState, says: from launch mode to record mode if a track
 	// is live, from record mode back, and while a record clip is armed or
@@ -274,9 +285,9 @@ class CPress {
 	// Goes back one step of setup mode: from outro editing to intro editing,
 	// from intro editing to landing editing, from landing editing to fill-in
 	// editing and from fill-in editing to clip editing of the same launch
-	// button, from clip editing to clip picking, from clip picking, from clear
-	// mode, from duplicate mode and from record mode to launch mode. In launch
-	// mode it does nothing.
+	// button, from clip editing and quantise setup to clip picking, from clip
+	// picking, from clear mode, from duplicate mode, from record mode and from
+	// quantise mode to launch mode. In launch mode it does nothing.
 	public: static TChange BackButton(int iSetup);
 	// Holding the back button, that is letting it go after keeping it down
 	// for kHoldMilliseconds or more: from fill-in editing, landing editing,

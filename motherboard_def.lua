@@ -23,6 +23,7 @@ format_version = "4.0"
 --   record clip picked:                    154
 --   record state:                          155
 --   duplicate:                             156
+--   default quantisation and quantise setting: 157
 --   film strip frame of the function select button of function f (0 = stop,
 --   1 = mute, 2 = solo):                   75 + f
 --   film strip frame of its caption:       80 + f
@@ -103,8 +104,9 @@ end
 -- Launch mode, clip picking, then clip editing, fill-in editing, landing
 -- editing, intro editing and outro editing for each of the launch buttons,
 -- then clear mode, then source picking, and destination picking for each
--- launch button and each scene, then record mode, then quantise mode
-local SETUP_COUNT = 6 + 6 * TRACK_COUNT * ROW_COUNT + ROW_COUNT
+-- launch button and each scene, then record mode, then quantise mode, then
+-- quantise setup
+local SETUP_COUNT = 7 + 6 * TRACK_COUNT * ROW_COUNT + ROW_COUNT
 
 -- Unlit, then dim, vibrant and flashing for each colour
 local LIGHT_COUNT = 1 + 3 * COLOUR_COUNT
@@ -350,7 +352,8 @@ rt_properties.forward_light_frame = jbox.number{
 -- The frame the front panel shows of the clear button, the duplicate button,
 -- the quantise button and their captions, computed by the realtime code: 0 =
 -- launch mode, 1 = setup mode and record mode, where all three are dark, 2 =
--- clear mode, 3 = duplicate mode, 4 = quantise mode (see
+-- clear mode, 3 = duplicate mode, 4 = quantise mode, 5 = quantise setup, 6 =
+-- clip picking with the quantise button lit, 7 = launch mode with it dark (see
 -- CLauncher::GetSideButtonsFrame). Not a Remote item: a codec can tell it
 -- from the setup state.
 --
@@ -362,9 +365,9 @@ rt_properties.forward_light_frame = jbox.number{
 rt_properties.side_buttons_frame = jbox.number{
 	property_tag = 84,
 	default = 0,
-	steps = 5,
+	steps = 8,
 	ui_name = jbox.ui_text("text_side_buttons_frame"),
-	ui_type = plain_number(4),
+	ui_type = plain_number(7),
 }
 
 -- The record clip picked in record mode: 0 = none, which calls off or ends
@@ -408,6 +411,26 @@ document_properties.duplicate = jbox.number{
 	ui_type = plain_number(3 * DUPLICATE_VALUES),
 }
 add_remote_item("duplicate", "Duplicate")
+
+-- The default quantisation and the quantise setting, set in quantise setup,
+-- as one number (docs/adr/0019): the setting (0 = OFF, 1 = ON, 2 = AUTO),
+-- plus 3 times the grid (0..5 = 1/32, 1/16, 1/8, 1/4, 1/2, 1 bar), plus 18
+-- if triplets are on, plus 36 if shuffle is on, plus 72 times the shuffle
+-- amount (0..5 = 53%, 56%, 60%, 65%, 70%, 75%). A new device has ON, 1/16,
+-- no triplets, shuffle off and 56%. Written by the panel and by control
+-- surfaces, read by the realtime code, which sends it to Launchnik
+-- Rec'n'Run with the quantisation message. Saved with the song and in
+-- patches, but not automatable. The quantise button is the widget of its
+-- Remote item.
+local QUANTISATION_COUNT = 3 * 6 * 2 * 2 * 6
+document_properties.quantisation = jbox.number{
+	property_tag = 157,
+	default = 1 + 3 * 1 + 72 * 1,
+	steps = QUANTISATION_COUNT,
+	ui_name = jbox.ui_text("text_quantisation"),
+	ui_type = plain_number(QUANTISATION_COUNT - 1),
+}
+add_remote_item("quantisation", "Quantisation")
 
 -- What the record button stands for, computed by the realtime code, which
 -- tells the panel and control surfaces what a press means: 0 = inactive, 1 =
@@ -457,9 +480,9 @@ rt_properties.logo_frame = jbox.number{
 rt_properties.launch_labels_frame = jbox.number{
 	property_tag = 54,
 	default = 0,
-	steps = 11,
+	steps = 98,
 	ui_name = jbox.ui_text("text_launch_labels"),
-	ui_type = plain_number(10),
+	ui_type = plain_number(97),
 }
 
 -- The back button's frame, computed by the realtime code: dark in launch

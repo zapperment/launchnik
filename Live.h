@@ -42,6 +42,11 @@ class CLive {
 	// The length message for Launchnik Rec'n'Run: the length of the switch
 	// intervals in bars, 1, 2, 4, 8 or 16, sent before each record.
 	public: static const int kLengthNumber = 106;
+	// The quantisation message for Launchnik Rec'n'Run: 0 for off, 1..84 for
+	// a quantisation (see CLauncher::QuantisationMessage), sent before each
+	// record and each quantise message, and not followed by 0 (see
+	// docs/adr/0019).
+	public: static const int kQuantisationNumber = 107;
 	public: static int ControlNumber(int iControl);
 	public: static int SwitchNumber(int iSwitch);
 
@@ -76,9 +81,11 @@ class CLive {
 	// The record message of a track's control output (see CLauncher::
 	// GetRecordMessage). Each change is sent once, before any controller,
 	// also while the track is not live, so that a stop always arrives. A
-	// change to record is sent after the length message, in the batch before
-	// it, which carries iBars (see CLauncher::GetRecordBars).
-	public: void SetRecord(int iTrack, int iValue, int iBars);
+	// change to record is sent after the quantisation message and the length
+	// message, in the batches before it, which carry iQuantisation (see
+	// CLauncher::GetRecordQuantisation) and iBars (see
+	// CLauncher::GetRecordBars).
+	public: void SetRecord(int iTrack, int iValue, int iBars, int iQuantisation);
 	// Sends a duplicate message, 1..64, on a track's control output, then 0
 	// in the next batch, so that the same copy again is a change. It goes
 	// right after the record message, also while the track is not live, and
@@ -88,8 +95,9 @@ class CLive {
 	// duplicate messages.
 	public: void Clear(int iTrack, int iMessage);
 	// Sends a quantise message, 1..8, in the same way, in turn with the
-	// duplicate and clear messages.
-	public: void Quantise(int iTrack, int iMessage);
+	// duplicate and clear messages, right after a quantisation message that
+	// carries iQuantisation (see CLauncher::GetQuantiseQuantisation).
+	public: void Quantise(int iTrack, int iMessage, int iQuantisation);
 	public: bool IsLive(int iTrack) const;
 
 	// Moves on by one batch: works out what the live outputs emit.
@@ -116,7 +124,7 @@ class CLive {
 		kControllerCount = kFirstSwitch + kSwitchCount
 	};
 	private: static int ControllerNumber(int iController);
-	private: void QueueMessage(int iTrack, int iNumber, int iValue);
+	private: void QueueMessage(int iTrack, int iNumber, int iValue, bool iFollowedByZero = true);
 	private: static bool GoesOffWhenNotLive(int iController);
 	private: void SetController(int iController, int iValue);
 
@@ -130,6 +138,7 @@ class CLive {
 	private: struct TMessage {
 		int fNumber;
 		int fValue;
+		bool fFollowedByZero;
 	};
 	private: struct TNoteEvent {
 		unsigned char fNote;
@@ -148,6 +157,8 @@ class CLive {
 		bool fRecordDirty;
 		int fRecordBars;
 		bool fLengthDirty;
+		int fRecordQuantisation;
+		bool fQuantisationDirty;
 		// Duplicate, clear and quantise messages waiting to be sent, and the
 		// number of the last one sent while it still needs its 0, otherwise
 		// 0.

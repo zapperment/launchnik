@@ -190,6 +190,13 @@ void TestTheEditingStepsShowTheNamesOfTheEditedButton() {
 	}
 }
 
+// Quantise setup hides every name on the front panel.
+void TestQuantiseSetupHidesTheFrontNames() {
+	for (int i = 0; i < kFrontNameAreaCount; ++i) {
+		CHECK(!N::IsShown(kFrontNameAreas[i], CLauncher::kSetupQuantiseSetup));
+	}
+}
+
 void TestTheBackPanelShowsEveryName() {
 	for (int setup = 0; setup < CLauncher::kSetupCount; ++setup) {
 		for (int i = 0; i < kBackNameAreaCount; ++i) {
@@ -388,6 +395,7 @@ int main(int argc, char* argv[]) {
 	TestClearModeAndDuplicateModeShowWhatLaunchModeShows();
 	TestTheEditingStepsShowTheNamesOfTheEditedButton();
 	TestTheBackPanelShowsEveryName();
+	TestQuantiseSetupHidesTheFrontNames();
 	TestShownAreasNeverOverlap();
 	TestDefaultNamesAreThoseOfTheTexts();
 	TestOnlyTrackNamesAreLarge();

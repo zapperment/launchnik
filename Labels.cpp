@@ -21,7 +21,9 @@ CLabels::TOutputRow CLabels::OutputRow(int iFrame) {
 
 CLabels::TLaunchRows CLabels::LaunchRows(int iFrame) {
 	TLaunchRows rows = { -1, false, false, false };
-	if (iFrame <= 0 || iFrame >= CLauncher::kLaunchLabelsFrameCount) {
+	// The frames of quantise setup and of the quantisation light none of
+	// these (see QuantiseWordColour()).
+	if (iFrame <= 0 || iFrame >= CLauncher::kLaunchLabelsQuantiseSetup) {
 		return rows;
 	}
 	rows.fColour = (iFrame - 1) / 2;
@@ -37,11 +39,56 @@ CLabels::TLaunchWord CLabels::LaunchWord(int iWord) {
 	if (iWord <= 0) {
 		return { kKind_Control, lastTrack, 0 };
 	}
-	if (iWord >= kLaunchWordCount - 1) {
+	if (iWord >= kFirstQuantiseWord) {
+		const int quantise = iWord - kFirstQuantiseWord;
+		// TRIPLETS, the grids and OFF/ON/AUTO in the first scene, the
+		// amounts and SHUFFLE from the second track of the second.
+		if (quantise < 1 + CLauncher::kGridCount + 1) {
+			return { kKind_Quantise, quantise, 0 };
+		}
+		return { kKind_Quantise, quantise - (1 + CLauncher::kGridCount + 1) + CLauncher::kQuantiseFirstAmountTrack, 1 };
+	}
+	if (iWord == kFirstQuantiseWord - 1) {
 		return { kKind_Overlay, lastTrack, 1 };
 	}
 	const int setting = iWord - 1;
 	return { kKind_Setting, setting % lastTrack, setting / lastTrack };
+}
+
+CLabels::ELabelColour CLabels::QuantiseWordColour(int iFrame, int iWord) {
+	const TLaunchWord word = LaunchWord(iWord);
+	if (word.fKind != kKind_Quantise) {
+		return kLabelUnlit;
+	}
+	const bool settingWord = word.fScene == 0 && word.fTrack == CLauncher::kQuantiseSettingTrack;
+	const bool shuffleWord = word.fScene == 1 && word.fTrack == CLauncher::kQuantiseShuffleTrack;
+	const bool amountWord = word.fScene == 1 && !shuffleWord;
+	// Quantise setup: cyan where a press does something.
+	if (iFrame >= CLauncher::kLaunchLabelsQuantiseSetup && iFrame < CLauncher::kLaunchLabelsQuantised) {
+		const int lit = iFrame - CLauncher::kLaunchLabelsQuantiseSetup;
+		const bool cyan = settingWord || (lit >= 1 && !amountWord) || lit == 2;
+		return cyan ? kLabelCyan : kLabelUnlit;
+	}
+	// Launch mode and quantise mode: what the quantisation message carries,
+	// in white.
+	if (iFrame >= CLauncher::kLaunchLabelsQuantised && iFrame < CLauncher::kLaunchLabelsFrameCount) {
+		if (settingWord || shuffleWord) {
+			return kLabelUnlit;
+		}
+		const int value = iFrame - CLauncher::kLaunchLabelsQuantised;
+		const int grid = value % 6;
+		const bool triplets = (value / 6) % 2 == 1;
+		const int shuffle = value / 12;
+		bool lit = false;
+		if (word.fScene == 0) {
+			lit = word.fTrack == CLauncher::kQuantiseTripletsTrack ? triplets : word.fTrack - CLauncher::kQuantiseFirstGridTrack == grid;
+		}
+		else {
+			lit = shuffle > 0 && word.fTrack - CLauncher::kQuantiseFirstAmountTrack == shuffle - 1;
+		}
+		return lit ? kLabelWhite : kLabelUnlit;
+	}
+	return kLabelUnlit;
 }
 
 CLabels::ELabelColour CLabels::EditingColour(int iColour) {
@@ -95,13 +142,13 @@ void CLabels::SetupColours(const TSetupState& iState, int oColours[kSetupWordCou
 	// The side buttons' captions are white in launch mode; elsewhere each is
 	// lit in its own mode only.
 	static const ELabelColour kClear[CLauncher::kSideButtonsFrameCount] = {
-		kLabelWhite, kLabelUnlit, kLabelRed, kLabelUnlit, kLabelUnlit,
+		kLabelWhite, kLabelUnlit, kLabelRed, kLabelUnlit, kLabelUnlit, kLabelUnlit, kLabelUnlit, kLabelWhite,
 	};
 	static const ELabelColour kDuplicate[CLauncher::kSideButtonsFrameCount] = {
-		kLabelWhite, kLabelUnlit, kLabelUnlit, kLabelFuchsia, kLabelUnlit,
+		kLabelWhite, kLabelUnlit, kLabelUnlit, kLabelFuchsia, kLabelUnlit, kLabelUnlit, kLabelUnlit, kLabelWhite,
 	};
 	static const ELabelColour kQuantise[CLauncher::kSideButtonsFrameCount] = {
-		kLabelWhite, kLabelUnlit, kLabelUnlit, kLabelUnlit, kLabelTurquoise,
+		kLabelWhite, kLabelUnlit, kLabelUnlit, kLabelUnlit, kLabelTurquoise, kLabelCyan, kLabelWhite, kLabelUnlit,
 	};
 	oColours[kClearWord] = Pick(kClear, CLauncher::kSideButtonsFrameCount, iState.fSideButtons);
 	oColours[kDuplicateWord] = Pick(kDuplicate, CLauncher::kSideButtonsFrameCount, iState.fSideButtons);
@@ -124,7 +171,7 @@ void CLabels::SetupColours(const TSetupState& iState, int oColours[kSetupWordCou
 	}
 
 	static const ELabelColour kSetup[CLauncher::kSetupCaptionFrameCount] = {
-		kLabelWhite, kLabelUnlit, kLabelStepGreen, kLabelYellow, kLabelOrange, kLabelBlue, kLabelPink, kLabelTurquoise,
+		kLabelWhite, kLabelUnlit, kLabelStepGreen, kLabelYellow, kLabelOrange, kLabelBlue, kLabelPink, kLabelTurquoise, kLabelCyan,
 	};
 	oColours[kSetupWord] = Pick(kSetup, CLauncher::kSetupCaptionFrameCount, iState.fSetupCaption);
 }

@@ -16,7 +16,7 @@ const TJBox_Float32 kTrackPitch = 283.0f;
 const TJBox_Float32 kRowPitch = 250.0f;
 
 const char* const kOutputWords = "Labels_Output_Words_27frames";
-const char* const kLaunchWords = "Labels_Launch_Words_16frames";
+const char* const kLaunchWords = "Labels_Launch_Words_31frames";
 const char* const kSetupWords = "Labels_Setup_Words_27frames";
 
 // The colours of the labels, in the order of CLabels::ELabelColour, as
@@ -33,6 +33,7 @@ const TJBox_Color kLabelColours[CLabels::kLabelColourCount] = {
 	JBOX_COLOR_O(242, 37, 254),  // fuchsia
 	JBOX_COLOR_O(253, 58, 169),  // pink
 	JBOX_COLOR_O(33, 255, 194),  // turquoise
+	JBOX_COLOR_O(30, 255, 255),  // cyan
 };
 
 TJBox_Color LabelColour(int iColour) {
@@ -88,11 +89,16 @@ void DrawLaunchLabels(const TJBox_DisplayArgs& iArgs) {
 	if (words == nullptr) {
 		return;
 	}
+	const int frame = Frame(iArgs);
 	for (int index = 0; index < CLabels::kLaunchWordCount; ++index) {
 		const CLabels::TLaunchWord word = CLabels::LaunchWord(index);
+		const TJBox_Float32 left = kMargin + kTrackPitch * word.fTrack - CLabels::kLaunchWordInset;
+		if (word.fKind == CLabels::kKind_Quantise) {
+			DrawWord(words, index, left, kRowPitch * word.fScene + CLabels::kPatternTop, LabelColour(CLabels::QuantiseWordColour(frame, index)));
+			continue;
+		}
 		const bool lit = word.fKind == CLabels::kKind_Control ? rows.fControl
 			: word.fKind == CLabels::kKind_Setting ? rows.fSettings : rows.fOverlay;
-		const TJBox_Float32 left = kMargin + kTrackPitch * word.fTrack - CLabels::kLaunchWordInset;
 		DrawWord(words, index, left, kRowPitch * word.fScene, Colour(rows.fColour, lit));
 	}
 }

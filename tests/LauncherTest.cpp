@@ -1393,7 +1393,9 @@ void TestLogoShowsTheModeColour() {
 void TestLaunchLabelsAreLitOnlyInClipEditing() {
 	CLauncher launcher;
 	launcher.SetClipPresent(2, 4, true);
-	CHECK(launcher.GetLaunchLabelsFrame() == 0);
+	// In launch mode they show the default quantisation, which a new device
+	// has ON with the 1/16 grid.
+	CHECK(launcher.GetLaunchLabelsFrame() == CLauncher::kLaunchLabelsQuantised + 1);
 	launcher.SetSetup(CLauncher::kSetupClipPicking);
 	CHECK(launcher.GetLaunchLabelsFrame() == 0);
 
@@ -2062,6 +2064,9 @@ void TestClearedClipComesBackAtTheSwitchPoint() {
 void TestClearButtonLights() {
 	CLauncher launcher;
 	CHECK(IsLight(launcher.GetClearLight(), CLauncher::kDim, CLauncher::kColourWhite));
+	// Without a track in Rec'n'Run mode, the quantise button is dark.
+	CHECK(launcher.GetSideButtonsFrame() == CLauncher::kSideButtonsLaunchModeNoQuantise);
+	launcher.SetCVMode(4, 0, CLauncher::kCVModeRecNRun);
 	CHECK(launcher.GetSideButtonsFrame() == CLauncher::kSideButtonsLaunchMode);
 
 	// In clear mode it is red, the mode colour, like its caption.
@@ -2078,7 +2083,11 @@ void TestClearButtonLights() {
 	for (int step : steps) {
 		launcher.SetSetup(step);
 		CHECK(IsUnlit(launcher.GetClearLight()));
-		CHECK(launcher.GetSideButtonsFrame() == (CLauncher::IsDuplicateMode(step) ? CLauncher::kSideButtonsDuplicateMode : CLauncher::kSideButtonsElsewhere));
+		// In clip picking the quantise button is lit, with track 5 in
+		// Rec'n'Run mode.
+		const CLauncher::ESideButtonsFrame expected = CLauncher::IsDuplicateMode(step) ? CLauncher::kSideButtonsDuplicateMode
+			: step == CLauncher::kSetupClipPicking ? CLauncher::kSideButtonsClipPicking : CLauncher::kSideButtonsElsewhere;
+		CHECK(launcher.GetSideButtonsFrame() == expected);
 	}
 }
 
@@ -3516,7 +3525,8 @@ void TestDuplicateModeStates() {
 	CHECK(CLauncher::kSetupSourcePicking == CLauncher::kSetupClearMode + 1);
 	CHECK(CLauncher::kSetupRecordMode == 396);
 	CHECK(CLauncher::kSetupQuantiseMode == 397);
-	CHECK(CLauncher::kSetupCount == 398);
+	CHECK(CLauncher::kSetupQuantiseSetup == 398);
+	CHECK(CLauncher::kSetupCount == 399);
 	CHECK(CLauncher::SetupForClipDestinationPicking(0, 1) == 324);
 	CHECK(CLauncher::SetupForClipDestinationPicking(7, 8) == 387);
 	CHECK(CLauncher::SetupForSceneDestinationPicking(1) == 388);
@@ -3671,7 +3681,7 @@ void TestDuplicateModeWearsFuchsia() {
 void TestDuplicateButtonLights() {
 	CLauncher launcher;
 	CHECK(IsLight(launcher.GetDuplicateLight(), CLauncher::kDim, CLauncher::kColourWhite));
-	CHECK(launcher.GetSideButtonsFrame() == CLauncher::kSideButtonsLaunchMode);
+	CHECK(launcher.GetSideButtonsFrame() == CLauncher::kSideButtonsLaunchModeNoQuantise);
 
 	// In setup mode and clear mode it does nothing, so it is dark, with its
 	// caption dark grey.
@@ -5129,6 +5139,14 @@ void TestQuantiseModeLights() {
 
 void TestQuantiseButtonLights() {
 	CLauncher launcher;
+	// Dark until a track's output A is in Rec'n'Run mode.
+	CHECK(IsUnlit(launcher.GetQuantiseLight()));
+	launcher.SetSetup(CLauncher::kSetupClipPicking);
+	CHECK(IsUnlit(launcher.GetQuantiseLight()));
+	CHECK(launcher.GetSideButtonsFrame() == CLauncher::kSideButtonsElsewhere);
+	launcher.SetSetup(CLauncher::kSetupLaunchMode);
+	launcher.SetCVMode(6, 0, CLauncher::kCVModeRecNRun);
+	CHECK(launcher.HasRecNRunTrack());
 	CHECK(IsLight(launcher.GetQuantiseLight(), CLauncher::kDim, CLauncher::kColourWhite));
 
 	// In quantise mode it is turquoise, the mode colour, like its caption; the
@@ -5145,10 +5163,15 @@ void TestQuantiseButtonLights() {
 	CHECK(launcher.GetBackLabelFrame() == 1);
 	CHECK(launcher.GetRecordState() == CLauncher::kRecordInactive);
 
-	// In setup mode, clear mode, duplicate mode and record mode it does
-	// nothing, so it is dark.
+	// In clip picking it is dim white, as it opens quantise setup.
+	launcher.SetSetup(CLauncher::kSetupClipPicking);
+	CHECK(IsLight(launcher.GetQuantiseLight(), CLauncher::kDim, CLauncher::kColourWhite));
+	CHECK(launcher.GetSideButtonsFrame() == CLauncher::kSideButtonsClipPicking);
+
+	// In the editing steps, clear mode, duplicate mode and record mode it
+	// does nothing, so it is dark.
 	const int steps[] = {
-		CLauncher::kSetupClipPicking, CLauncher::SetupForClipEditing(2, 4), CLauncher::SetupForOutroEditing(2, 4), CLauncher::kSetupClearMode,
+		CLauncher::SetupForClipEditing(2, 4), CLauncher::SetupForOutroEditing(2, 4), CLauncher::kSetupClearMode,
 		CLauncher::kSetupSourcePicking, CLauncher::SetupForClipDestinationPicking(2, 4), CLauncher::SetupForSceneDestinationPicking(4), CLauncher::kSetupRecordMode,
 	};
 	for (int step : steps) {
@@ -5161,6 +5184,210 @@ void TestQuantiseButtonLights() {
 	CHECK(!CLauncher::IsDuplicateMode(CLauncher::kSetupQuantiseMode));
 	CHECK(CLauncher::PickedButton(CLauncher::kSetupQuantiseMode) == -1);
 	CHECK(CLauncher::SourceScene(CLauncher::kSetupQuantiseMode) == 0);
+}
+
+void TestQuantiseSetupIsAStepOfSetupMode() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.SetCVMode(2, 0, CLauncher::kCVModeRecNRun);
+	launcher.SetSetup(CLauncher::kSetupQuantiseSetup);
+	CHECK(CLauncher::IsSetupMode(CLauncher::kSetupQuantiseSetup));
+	CHECK(!CLauncher::IsDuplicateMode(CLauncher::kSetupQuantiseSetup));
+	CHECK(CLauncher::PickedButton(CLauncher::kSetupQuantiseSetup) == -1);
+	// Cyan is its mode colour: the logo, the setup button and its caption, and
+	// the quantise button and its caption.
+	CHECK(launcher.GetModeColour() == CLauncher::kModeCyan);
+	CHECK(launcher.GetLogoFrame() == CLauncher::kColourCyan);
+	CHECK(IsLight(launcher.GetSetupLight(), CLauncher::kVibrant, CLauncher::kColourCyan));
+	CHECK(launcher.GetSetupCaptionFrame() == 8);
+	CHECK(IsLight(launcher.GetQuantiseLight(), CLauncher::kVibrant, CLauncher::kColourCyan));
+	CHECK(launcher.GetSideButtonsFrame() == CLauncher::kSideButtonsQuantiseSetup);
+	// The back button goes back to clip picking, in green; the forward
+	// button, the clear, duplicate and record buttons and the scene buttons
+	// are dark.
+	CHECK(IsLight(launcher.GetBackButtonLight(), CLauncher::kVibrant, CLauncher::kColourGreen));
+	CHECK(launcher.GetBackLabelFrame() == 2);
+	CHECK(IsUnlit(launcher.GetForwardLight()));
+	CHECK(IsUnlit(launcher.GetClearLight()));
+	CHECK(IsUnlit(launcher.GetDuplicateLight()));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordInactive);
+	for (int scene = 1; scene <= CLauncher::kRowCount; ++scene) {
+		CHECK(IsUnlit(launcher.GetSceneLight(scene)));
+	}
+	for (int output = 0; output < CLauncher::kOutputCount; ++output) {
+		CHECK(launcher.GetOutputLabelsFrame(output) == 0);
+	}
+	CHECK(launcher.GetTransitionDiagramsFrame() == 0);
+}
+
+void TestQuantiseSetupLights() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.SetSetup(CLauncher::kSetupQuantiseSetup);
+	// OFF: dim red, and nothing else lit.
+	CLauncher::TQuantisation off = CLauncher::UnpackQuantisation(CLauncher::kDefaultQuantisation);
+	off.fSetting = CLauncher::kQuantiseOff;
+	launcher.SetQuantisation(CLauncher::PackQuantisation(off));
+	CHECK(IsLight(launcher.GetLight(7, 1), CLauncher::kDim, CLauncher::kColourRed));
+	for (int row = 1; row <= CLauncher::kRowCount; ++row) {
+		for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+			if (track != 7 || row != 1) {
+				CHECK(IsUnlit(launcher.GetLight(track, row)));
+			}
+		}
+	}
+	CHECK(launcher.GetLaunchLabelsFrame() == CLauncher::kLaunchLabelsQuantiseSetup);
+
+	// ON: vibrant green; the grids dim cyan, 1/16 vibrant; TRIPLETS and
+	// SHUFFLE dim red; the amounts unlit.
+	CLauncher::TQuantisation quantisation = CLauncher::UnpackQuantisation(CLauncher::kDefaultQuantisation);
+	quantisation.fSetting = CLauncher::kQuantiseOn;
+	launcher.SetQuantisation(CLauncher::PackQuantisation(quantisation));
+	CHECK(IsLight(launcher.GetLight(7, 1), CLauncher::kVibrant, CLauncher::kColourGreen));
+	CHECK(IsLight(launcher.GetLight(0, 1), CLauncher::kDim, CLauncher::kColourRed));
+	CHECK(IsLight(launcher.GetLight(1, 1), CLauncher::kDim, CLauncher::kColourCyan));
+	CHECK(IsLight(launcher.GetLight(2, 1), CLauncher::kVibrant, CLauncher::kColourCyan));
+	CHECK(IsLight(launcher.GetLight(6, 1), CLauncher::kDim, CLauncher::kColourCyan));
+	CHECK(IsLight(launcher.GetLight(7, 2), CLauncher::kDim, CLauncher::kColourRed));
+	for (int track = 0; track < 7; ++track) {
+		CHECK(IsUnlit(launcher.GetLight(track, 2)));
+	}
+	CHECK(launcher.GetLaunchLabelsFrame() == CLauncher::kLaunchLabelsQuantiseSetup + 1);
+
+	// AUTO, triplets and shuffle on, 70%.
+	quantisation.fSetting = CLauncher::kQuantiseAuto;
+	quantisation.fTriplets = true;
+	quantisation.fShuffle = true;
+	quantisation.fShuffleAmount = 4;
+	launcher.SetQuantisation(CLauncher::PackQuantisation(quantisation));
+	CHECK(IsLight(launcher.GetLight(7, 1), CLauncher::kVibrant, CLauncher::kColourOrange));
+	CHECK(IsLight(launcher.GetLight(0, 1), CLauncher::kVibrant, CLauncher::kColourGreen));
+	CHECK(IsLight(launcher.GetLight(7, 2), CLauncher::kVibrant, CLauncher::kColourGreen));
+	CHECK(IsUnlit(launcher.GetLight(0, 2)));
+	CHECK(IsLight(launcher.GetLight(1, 2), CLauncher::kDim, CLauncher::kColourPink));
+	CHECK(IsLight(launcher.GetLight(5, 2), CLauncher::kVibrant, CLauncher::kColourPink));
+	CHECK(launcher.GetLaunchLabelsFrame() == CLauncher::kLaunchLabelsQuantiseSetup + 2);
+	CHECK(IsUnlit(launcher.GetLight(3, 3)));
+}
+
+void TestTheDefaultQuantisation() {
+	typedef CLauncher::TQuantisation Q;
+	const Q fresh = CLauncher::UnpackQuantisation(CLauncher::kDefaultQuantisation);
+	// A new device has ON, 1/16, no triplets, shuffle off and 56%.
+	CHECK(fresh.fSetting == CLauncher::kQuantiseOn && fresh.fGrid == 1 && !fresh.fTriplets && !fresh.fShuffle && fresh.fShuffleAmount == 1);
+	CHECK(CLauncher::kQuantisationCount == 432);
+	// Every value packs back to itself.
+	for (int packed = 0; packed < CLauncher::kQuantisationCount; ++packed) {
+		CHECK(CLauncher::PackQuantisation(CLauncher::UnpackQuantisation(packed)) == packed);
+	}
+	// OFF: neither the quantise message nor a record carries it, and the
+	// launch labels show none of it.
+	CLauncher launcher;
+	Q q = fresh;
+	q.fSetting = CLauncher::kQuantiseOff;
+	launcher.SetQuantisation(CLauncher::PackQuantisation(q));
+	CHECK(launcher.GetQuantiseQuantisation() == 0);
+	CHECK(launcher.GetRecordQuantisation() == 0);
+	CHECK(launcher.GetLaunchLabelsFrame() == 0);
+	// ON, as on a new device: the quantise message carries it, a record does
+	// not.
+	launcher.SetQuantisation(CLauncher::kDefaultQuantisation);
+	CHECK(launcher.GetQuantiseQuantisation() == 2);
+	CHECK(CLauncher().GetQuantiseQuantisation() == 2);
+	q.fSetting = CLauncher::kQuantiseOn;
+	CHECK(launcher.GetRecordQuantisation() == 0);
+	// Launch mode lights 1/16 in white.
+	CHECK(launcher.GetLaunchLabelsFrame() == CLauncher::kLaunchLabelsQuantised + 1);
+	launcher.SetSetup(CLauncher::kSetupQuantiseMode);
+	CHECK(launcher.GetLaunchLabelsFrame() == CLauncher::kLaunchLabelsQuantised + 1);
+	launcher.SetSetup(CLauncher::kSetupClipPicking);
+	CHECK(launcher.GetLaunchLabelsFrame() == 0);
+	// AUTO: both carry it, as Rec'n'Run reads it: 1 + grid + 6 if triplets
+	// + 12 times (amount + 1) with shuffle.
+	q.fSetting = CLauncher::kQuantiseAuto;
+	q.fGrid = 5;
+	q.fTriplets = true;
+	q.fShuffle = true;
+	q.fShuffleAmount = 5;
+	launcher.SetQuantisation(CLauncher::PackQuantisation(q));
+	CHECK(launcher.GetQuantiseQuantisation() == 1 + 5 + 6 + 12 * 6);
+	CHECK(launcher.GetRecordQuantisation() == 84);
+	CHECK(CLauncher::kLaunchLabelsQuantised + 83 == CLauncher::kLaunchLabelsFrameCount - 1);
+	// Nonsense is ignored.
+	launcher.SetQuantisation(432);
+	launcher.SetQuantisation(-1);
+	CHECK(launcher.GetRecordQuantisation() == 84);
+}
+
+// With AUTO, changing the default quantisation quantises the pattern that
+// every live Rec'n'Run track is playing.
+void TestAutoQuantisesThePatternsOfLiveTracks() {
+	typedef CLauncher::TQuantisation Q;
+	CLauncher launcher;
+	FillGrid(launcher);
+	for (int track = 1; track <= 3; ++track) {
+		launcher.SetCVMode(track, 0, CLauncher::kCVModeRecNRun);
+	}
+	launcher.SetLive(1, true);
+	launcher.SetLive(3, true);
+	launcher.SetLive(4, true);
+	launcher.Advance(Stopped());
+	// Track 1 is live and plays row 5, track 2 plays row 4 but is not live,
+	// track 3 is live but stopped, track 4 is live but not in Rec'n'Run mode.
+	launcher.SetSelection(1, 5);
+	launcher.SetSelection(2, 4);
+	launcher.SetSelection(4, 6);
+	launcher.Advance(Stopped());
+	Q q = CLauncher::UnpackQuantisation(CLauncher::kDefaultQuantisation);
+	// Switching to AUTO quantises nothing.
+	q.fSetting = CLauncher::kQuantiseAuto;
+	launcher.SetQuantisation(CLauncher::PackQuantisation(q));
+	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+		CHECK(launcher.TakeQuantiseMessage(track) == 0);
+	}
+	// A new grid quantises the pattern of track 1 alone, with the new grid.
+	q.fGrid = 2;
+	launcher.SetQuantisation(CLauncher::PackQuantisation(q));
+	CHECK(launcher.TakeQuantiseMessage(1) == 5);
+	CHECK(launcher.GetQuantiseQuantisation() == 1 + 2);
+	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+		CHECK(launcher.TakeQuantiseMessage(track) == 0);
+	}
+	// The same again is no change.
+	launcher.SetQuantisation(CLauncher::PackQuantisation(q));
+	CHECK(launcher.TakeQuantiseMessage(1) == 0);
+	// Triplets and shuffle each quantise it again.
+	q.fTriplets = true;
+	launcher.SetQuantisation(CLauncher::PackQuantisation(q));
+	CHECK(launcher.TakeQuantiseMessage(1) == 5);
+	q.fTriplets = false;
+	q.fShuffle = true;
+	launcher.SetQuantisation(CLauncher::PackQuantisation(q));
+	CHECK(launcher.TakeQuantiseMessage(1) == 5);
+	q.fShuffleAmount = 4;
+	launcher.SetQuantisation(CLauncher::PackQuantisation(q));
+	CHECK(launcher.TakeQuantiseMessage(1) == 5);
+	// The amount while shuffle is off changes nothing that is heard.
+	q.fShuffle = false;
+	launcher.SetQuantisation(CLauncher::PackQuantisation(q));
+	CHECK(launcher.TakeQuantiseMessage(1) == 5);
+	q.fShuffleAmount = 2;
+	launcher.SetQuantisation(CLauncher::PackQuantisation(q));
+	CHECK(launcher.TakeQuantiseMessage(1) == 0);
+	// A clip that track 1 launches next is quantised in its stead.
+	launcher.SetSelection(1, 7);
+	launcher.Advance(Stopped());
+	q.fGrid = 3;
+	launcher.SetQuantisation(CLauncher::PackQuantisation(q));
+	CHECK(launcher.TakeQuantiseMessage(1) == 7);
+	// With ON or OFF, changes quantise nothing, nor does leaving AUTO.
+	q.fSetting = CLauncher::kQuantiseOff;
+	launcher.SetQuantisation(CLauncher::PackQuantisation(q));
+	q.fSetting = CLauncher::kQuantiseOn;
+	launcher.SetQuantisation(CLauncher::PackQuantisation(q));
+	q.fGrid = 4;
+	launcher.SetQuantisation(CLauncher::PackQuantisation(q));
+	CHECK(launcher.TakeQuantiseMessage(1) == 0);
 }
 
 void TestQuantiseMessages() {
@@ -5226,6 +5453,10 @@ int main() {
 	TestQuantiseModeLights();
 	TestQuantiseButtonLights();
 	TestQuantiseMessages();
+	TestAutoQuantisesThePatternsOfLiveTracks();
+	TestQuantiseSetupIsAStepOfSetupMode();
+	TestQuantiseSetupLights();
+	TestTheDefaultQuantisation();
 	TestInitialState();
 	TestRecordState();
 	TestRecordModeLights();
