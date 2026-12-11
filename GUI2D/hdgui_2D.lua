@@ -3,7 +3,7 @@ format_version = "2.0"
 -- The words of the labels below the launch buttons, and of the setup labels
 -- and captions, drawn by LabelsPanel.cpp.
 custom_display_images = {
-	jbox.image{ path = "Labels_Launch_Words_16frames" },
+	jbox.image{ path = "Labels_Launch_Words_31frames" },
 	jbox.image{ path = "Labels_Output_Words_27frames" },
 	jbox.image{ path = "Labels_Setup_Words_27frames" },
 }
@@ -127,7 +127,7 @@ local function labels_display(node, display_id, height, value)
 		show_automation_rect = false,
 	}
 end
-table.insert(front_widgets, labels_display("labels_launch", 20, 280, "/custom_properties/launch_labels_frame"))
+table.insert(front_widgets, labels_display("labels_launch", 20, 315, "/custom_properties/launch_labels_frame"))
 for _, letter in ipairs(OUTPUT_LETTERS) do
 	table.insert(front_widgets, labels_display("labels_output_" .. letter, 19, 80,
 		"/custom_properties/output_" .. letter .. "_labels_frame"))
@@ -222,6 +222,8 @@ end
 table.insert(big_display_values, "/custom_properties/name_field")
 table.insert(big_display_values, "/custom_properties/name_selected")
 table.insert(big_display_values, "/custom_properties/name_entry")
+-- The default quantisation, which quantise setup shows in words.
+table.insert(big_display_values, "/custom_properties/quantisation")
 table.insert(front_widgets, jbox.custom_display{
 	graphics = { node = "big_display_area" },
 	background = "transparent",
@@ -306,7 +308,7 @@ table.insert(front_widgets, jbox.custom_display{
 	display_width_pixels = 130,
 	display_height_pixels = 135,
 	display_id = 22,
-	values = { "/custom_properties/setup" },
+	values = { "/custom_properties/setup", "/custom_properties/quantisation" },
 })
 table.insert(front_widgets, jbox.custom_display{
 	graphics = { node = "click_forward" },

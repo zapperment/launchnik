@@ -419,50 +419,56 @@ void TestTheRecordMessageGoesFirst() {
 	live.SetLive(0, true);
 	Run(live, listener, 30);
 	live.SetSustain(1.0);
-	live.SetRecord(0, 64, 4);
+	live.SetRecord(0, 64, 4, 0);
 	Run(live, listener, 1);
 	CHECK(listener.GetController(CLive::kRecordNumber) == 64);
 	CHECK(listener.GetController(64) != 127);
 	Run(live, listener, 1);
 	CHECK(listener.GetController(64) == 127);
-	live.SetRecord(0, 127, 4);
-	// After the length message.
-	Run(live, listener, 2);
+	live.SetRecord(0, 127, 4, 0);
+	// After the quantisation message and the length message.
+	Run(live, listener, 3);
 	CHECK(listener.GetController(CLive::kRecordNumber) == 127);
 	// The same value again is no new message.
-	live.SetRecord(0, 127, 4);
+	live.SetRecord(0, 127, 4, 0);
 	live.SetModWheel(1.0);
 	Run(live, listener, 1);
 	CHECK(listener.GetController(CLive::kModWheelNumber) == 127);
 	live.SetLive(0, false);
-	live.SetRecord(0, 0, 4);
+	live.SetRecord(0, 0, 4, 0);
 	Run(live, listener, 1);
 	CHECK(listener.GetController(CLive::kRecordNumber) == 0);
 }
 
-// Each record that starts recording follows the length message, in the batch
-// before it; armed and stop do not.
+// Each record that starts recording follows the quantisation message and the
+// length message, in the batches before it; armed and stop do not.
 void TestTheLengthMessageGoesBeforeRecord() {
 	CLive live;
 	CListener listener(0);
 	Connect(live, listener);
 	Run(live, listener, 30);
-	live.SetRecord(0, 64, 2);
+	live.SetRecord(0, 64, 2, 17);
 	Run(live, listener, 1);
 	CHECK(listener.GetController(CLive::kRecordNumber) == 64);
 	CHECK(listener.GetController(CLive::kLengthNumber) == -1);
-	live.SetRecord(0, 127, 2);
+	CHECK(listener.GetController(CLive::kQuantisationNumber) == -1);
+	live.SetRecord(0, 127, 2, 17);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kQuantisationNumber) == 17);
+	CHECK(listener.GetController(CLive::kLengthNumber) == -1);
 	Run(live, listener, 1);
 	CHECK(listener.GetController(CLive::kLengthNumber) == 2);
 	CHECK(listener.GetController(CLive::kRecordNumber) == 64);
 	Run(live, listener, 1);
 	CHECK(listener.GetController(CLive::kRecordNumber) == 127);
-	live.SetRecord(0, 0, 16);
+	live.SetRecord(0, 0, 16, 5);
 	Run(live, listener, 1);
 	CHECK(listener.GetController(CLive::kRecordNumber) == 0);
 	CHECK(listener.GetController(CLive::kLengthNumber) == 2);
-	live.SetRecord(0, 127, 16);
-	Run(live, listener, 2);
+	CHECK(listener.GetController(CLive::kQuantisationNumber) == 17);
+	live.SetRecord(0, 127, 16, 0);
+	Run(live, listener, 3);
+	CHECK(listener.GetController(CLive::kQuantisationNumber) == 0);
 	CHECK(listener.GetController(CLive::kLengthNumber) == 16);
 	CHECK(listener.GetController(CLive::kRecordNumber) == 127);
 }
@@ -475,7 +481,7 @@ void TestDuplicateMessages() {
 	CListener listener(0);
 	Connect(live, listener);
 	Run(live, listener, 30);
-	live.SetRecord(0, 64, 4);
+	live.SetRecord(0, 64, 4, 0);
 	live.Duplicate(0, 42);
 	live.Duplicate(0, 42);
 	live.Duplicate(0, 0);
@@ -528,24 +534,38 @@ void TestQuantiseMessages() {
 	CListener listener(0);
 	Connect(live, listener);
 	Run(live, listener, 30);
-	// Quantise messages wait their turn with clear messages, in order.
+	// Quantise messages wait their turn with clear messages, in order, each
+	// after a quantisation message, which no 0 follows.
 	live.Clear(0, 3);
-	live.Quantise(0, 5);
-	live.Quantise(0, 0);
-	live.Quantise(0, 9);
+	live.Quantise(0, 5, 84);
+	live.Quantise(0, 0, 1);
+	live.Quantise(0, 9, 1);
+	live.Quantise(0, 2, 0);
 	Run(live, listener, 1);
 	CHECK(listener.GetController(CLive::kClearNumber) == 3);
 	CHECK(listener.GetController(CLive::kQuantiseNumber) != 5);
 	Run(live, listener, 1);
 	CHECK(listener.GetController(CLive::kClearNumber) == 0);
 	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kQuantisationNumber) == 84);
+	CHECK(listener.GetController(CLive::kQuantiseNumber) != 5);
+	Run(live, listener, 1);
 	CHECK(listener.GetController(CLive::kQuantiseNumber) == 5);
+	CHECK(listener.GetController(CLive::kQuantisationNumber) == 84);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kQuantiseNumber) == 0);
+	// Turning quantisation off is a quantisation of 0.
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kQuantisationNumber) == 0);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kQuantiseNumber) == 2);
 	Run(live, listener, 1);
 	CHECK(listener.GetController(CLive::kQuantiseNumber) == 0);
 	// Nonsense was ignored.
 	live.SetLive(0, true);
 	Run(live, listener, 40);
 	CHECK(listener.GetController(CLive::kQuantiseNumber) == 0);
+	CHECK(listener.GetController(CLive::kQuantisationNumber) == 0);
 }
 
 } // namespace

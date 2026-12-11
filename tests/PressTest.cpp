@@ -389,18 +389,79 @@ void TestSceneButtonInClearModeEmptiesItsSceneAndReturns() {
 
 const int kQuantiseMode = CLauncher::kSetupQuantiseMode;
 
+const int kQuantiseSetup = CLauncher::kSetupQuantiseSetup;
+
+void TestQuantiseButtonSwitchesBetweenClipPickingAndQuantiseSetup() {
+	CHECK(IsChange(CPress::QuantiseButton(kClipPicking, true), CPress::kSetup, 0, kQuantiseSetup));
+	CHECK(IsNoChange(CPress::QuantiseButton(kClipPicking, false)));
+	CHECK(IsChange(CPress::QuantiseButton(kQuantiseSetup, true), CPress::kSetup, 0, kClipPicking));
+	CHECK(IsChange(CPress::QuantiseButton(kQuantiseSetup, false), CPress::kSetup, 0, kClipPicking));
+	// The back button returns to clip picking, the setup button leaves setup
+	// mode; clear, duplicate and record do nothing.
+	CHECK(IsChange(CPress::BackButton(kQuantiseSetup), CPress::kSetup, 0, kClipPicking));
+	CHECK(IsChange(CPress::HeldBackButton(kQuantiseSetup), CPress::kSetup, 0, kClipPicking));
+	CHECK(IsChange(CPress::SetupButton(kQuantiseSetup), CPress::kSetup, 0, kLaunchMode));
+	CHECK(IsNoChange(CPress::ClearButton(kQuantiseSetup)));
+	CHECK(IsNoChange(CPress::DuplicateButton(kQuantiseSetup)));
+	CHECK(IsNoChange(CPress::ForwardButton(kQuantiseSetup, true)));
+}
+
+void TestQuantiseSetupLaunchButtonsChangeTheQuantisation() {
+	typedef CLauncher::TQuantisation Q;
+	// A new device has ON; here it starts from OFF.
+	const int off = CLauncher::kDefaultQuantisation - CLauncher::kQuantiseOn;
+	// OFF/ON/AUTO steps through the setting, keeping the rest.
+	const CPress::TChange on = CPress::QuantiseSetupLaunchButton(kQuantiseSetup, 7, 1, off);
+	CHECK(on.fProperty == CPress::kQuantisation);
+	Q q = CLauncher::UnpackQuantisation(on.fValue);
+	CHECK(q.fSetting == CLauncher::kQuantiseOn && q.fGrid == 1 && !q.fTriplets && !q.fShuffle && q.fShuffleAmount == 1);
+	q = CLauncher::UnpackQuantisation(CPress::QuantiseSetupLaunchButton(kQuantiseSetup, 7, 1, on.fValue).fValue);
+	CHECK(q.fSetting == CLauncher::kQuantiseAuto);
+	CHECK(CLauncher::UnpackQuantisation(CPress::QuantiseSetupLaunchButton(kQuantiseSetup, 7, 1, CLauncher::PackQuantisation(q)).fValue).fSetting == CLauncher::kQuantiseOff);
+	// While OFF, nothing else does anything.
+	CHECK(IsNoChange(CPress::QuantiseSetupLaunchButton(kQuantiseSetup, 3, 1, off)));
+	CHECK(IsNoChange(CPress::QuantiseSetupLaunchButton(kQuantiseSetup, 0, 1, off)));
+	CHECK(IsNoChange(CPress::QuantiseSetupLaunchButton(kQuantiseSetup, 7, 2, off)));
+	// A grid chooses itself; TRIPLETS and SHUFFLE switch.
+	q = CLauncher::UnpackQuantisation(CPress::QuantiseSetupLaunchButton(kQuantiseSetup, 3, 1, on.fValue).fValue);
+	CHECK(q.fGrid == 2 && q.fSetting == CLauncher::kQuantiseOn);
+	q = CLauncher::UnpackQuantisation(CPress::QuantiseSetupLaunchButton(kQuantiseSetup, 0, 1, CLauncher::PackQuantisation(q)).fValue);
+	CHECK(q.fTriplets && q.fGrid == 2);
+	// The amounts do nothing while shuffle is off.
+	CHECK(IsNoChange(CPress::QuantiseSetupLaunchButton(kQuantiseSetup, 4, 2, CLauncher::PackQuantisation(q))));
+	q = CLauncher::UnpackQuantisation(CPress::QuantiseSetupLaunchButton(kQuantiseSetup, 7, 2, CLauncher::PackQuantisation(q)).fValue);
+	CHECK(q.fShuffle && q.fShuffleAmount == 1);
+	q = CLauncher::UnpackQuantisation(CPress::QuantiseSetupLaunchButton(kQuantiseSetup, 6, 2, CLauncher::PackQuantisation(q)).fValue);
+	CHECK(q.fShuffleAmount == 5);
+	// The first track of scene 2 and the scenes below do nothing; the same
+	// grid again changes nothing.
+	CHECK(IsNoChange(CPress::QuantiseSetupLaunchButton(kQuantiseSetup, 0, 2, CLauncher::PackQuantisation(q))));
+	CHECK(IsNoChange(CPress::QuantiseSetupLaunchButton(kQuantiseSetup, 3, 3, CLauncher::PackQuantisation(q))));
+	CHECK(IsNoChange(CPress::QuantiseSetupLaunchButton(kQuantiseSetup, 3, 1, CLauncher::PackQuantisation(q))));
+	// Outside quantise setup it does nothing, and in quantise setup an
+	// ordinary launch press does nothing.
+	CHECK(IsNoChange(CPress::QuantiseSetupLaunchButton(kClipPicking, 7, 1, off)));
+	CHECK(IsNoChange(CPress::LaunchButton(kQuantiseSetup, 7, 1, true, CPress::Edited(true))));
+	bool holds[CLauncher::kTrackCount] = {};
+	int colours[CLauncher::kTrackCount] = {};
+	CHECK(CPress::SceneButton(kQuantiseSetup, 1, holds, colours, 0).fCount == 0);
+}
+
 void TestQuantiseButtonSwitchesBetweenLaunchModeAndQuantiseMode() {
-	CHECK(IsChange(CPress::QuantiseButton(kLaunchMode), CPress::kSetup, 0, kQuantiseMode));
-	CHECK(IsChange(CPress::QuantiseButton(kQuantiseMode), CPress::kSetup, 0, kLaunchMode));
-	// In setup mode, clear mode, duplicate mode and record mode it does
-	// nothing, and the other mode buttons do nothing in quantise mode, except
-	// the back button, which returns to launch mode.
-	CHECK(IsNoChange(CPress::QuantiseButton(kClipPicking)));
-	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::SetupForOutroEditing(3, 6))));
-	CHECK(IsNoChange(CPress::QuantiseButton(kClearMode)));
-	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::kSetupSourcePicking)));
-	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::SetupForSceneDestinationPicking(3))));
-	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::kSetupRecordMode)));
+	CHECK(IsChange(CPress::QuantiseButton(kLaunchMode, true), CPress::kSetup, 0, kQuantiseMode));
+	CHECK(IsChange(CPress::QuantiseButton(kQuantiseMode, true), CPress::kSetup, 0, kLaunchMode));
+	// Without a track in Rec'n'Run mode it does nothing, but quantise mode
+	// is always left.
+	CHECK(IsNoChange(CPress::QuantiseButton(kLaunchMode, false)));
+	CHECK(IsChange(CPress::QuantiseButton(kQuantiseMode, false), CPress::kSetup, 0, kLaunchMode));
+	// In the editing steps, clear mode, duplicate mode and record mode it
+	// does nothing, and the other mode buttons do nothing in quantise mode,
+	// except the back button, which returns to launch mode.
+	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::SetupForOutroEditing(3, 6), true)));
+	CHECK(IsNoChange(CPress::QuantiseButton(kClearMode, true)));
+	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::kSetupSourcePicking, true)));
+	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::SetupForSceneDestinationPicking(3), true)));
+	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::kSetupRecordMode, true)));
 	CHECK(IsNoChange(CPress::SetupButton(kQuantiseMode)));
 	CHECK(IsNoChange(CPress::ClearButton(kQuantiseMode)));
 	CHECK(IsNoChange(CPress::DuplicateButton(kQuantiseMode)));
@@ -1177,6 +1238,8 @@ int main() {
 	TestClearModeLaunchButtonDoesNothingElsewhere();
 	TestSceneButtonInClearModeEmptiesItsSceneAndReturns();
 	TestQuantiseButtonSwitchesBetweenLaunchModeAndQuantiseMode();
+	TestQuantiseButtonSwitchesBetweenClipPickingAndQuantiseSetup();
+	TestQuantiseSetupLaunchButtonsChangeTheQuantisation();
 	TestQuantiseModeQuantisesThePressedLaunchButtonAndReturns();
 	TestSceneButtonInQuantiseModeQuantisesItsSceneAndReturns();
 	TestDuplicateButtonSwitchesBetweenLaunchModeAndDuplicateMode();

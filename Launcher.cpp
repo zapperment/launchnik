@@ -73,6 +73,7 @@ CLauncher::CLauncher()
 	:
 	fSetup(kSetupLaunchMode),
 	fLength(kDefaultLength),
+	fQuantisation(kDefaultQuantisation),
 	fFlashLit(false),
 	fStoppedTime(0.0),
 	fSwitchPointInPreviousBatch(false),
@@ -281,7 +282,7 @@ int CLauncher::PickedButton(int iSetup) {
 }
 
 bool CLauncher::IsSetupMode(int iSetup) {
-	return iSetup >= kSetupClipPicking && iSetup < kSetupClearMode;
+	return (iSetup >= kSetupClipPicking && iSetup < kSetupClearMode) || iSetup == kSetupQuantiseSetup;
 }
 
 bool CLauncher::IsDuplicateMode(int iSetup) {
@@ -911,6 +912,98 @@ void CLauncher::AdvanceRecording(const TTransport& iTransport, bool iWasPlaying,
 		}
 	}
 	fRecordSwitchedInPreviousBatch = switched;
+}
+
+int CLauncher::PackQuantisation(const TQuantisation& iQuantisation) {
+	return iQuantisation.fSetting + 3 * iQuantisation.fGrid + (iQuantisation.fTriplets ? 18 : 0) + (iQuantisation.fShuffle ? 36 : 0) + 72 * iQuantisation.fShuffleAmount;
+}
+
+CLauncher::TQuantisation CLauncher::UnpackQuantisation(int iPacked) {
+	const int packed = iPacked >= 0 && iPacked < kQuantisationCount ? iPacked : kDefaultQuantisation;
+	TQuantisation quantisation;
+	quantisation.fSetting = packed % 3;
+	quantisation.fGrid = (packed / 3) % kGridCount;
+	quantisation.fTriplets = (packed / 18) % 2 == 1;
+	quantisation.fShuffle = (packed / 36) % 2 == 1;
+	quantisation.fShuffleAmount = packed / 72;
+	return quantisation;
+}
+
+void CLauncher::SetQuantisation(int iPacked) {
+	if (iPacked < 0 || iPacked >= kQuantisationCount) {
+		return;
+	}
+	const TQuantisation before = GetQuantisation();
+	fQuantisation = iPacked;
+	const TQuantisation after = GetQuantisation();
+	// With AUTO, what is heard on live tracks follows the default
+	// quantisation: a new one quantises the pattern each of them plays.
+	if (before.fSetting != kQuantiseAuto || after.fSetting != kQuantiseAuto || QuantisationMessage(before) == QuantisationMessage(after)) {
+		return;
+	}
+	for (int track = 0; track < kTrackCount; ++track) {
+		const int pattern = fEmitted[track][0];
+		if (fLive[track] && fCVModes[track][0] == kCVModeRecNRun && pattern != 0) {
+			fQuantiseMessages[track] = pattern;
+		}
+	}
+}
+
+CLauncher::TQuantisation CLauncher::GetQuantisation() const {
+	return UnpackQuantisation(fQuantisation);
+}
+
+CLauncher::TQuantisation CLauncher::PressQuantiseSetup(const TQuantisation& iQuantisation, int iTrack, int iRow) {
+	TQuantisation quantisation = iQuantisation;
+	if (iRow == kQuantiseGridRow && iTrack == kQuantiseSettingTrack) {
+		quantisation.fSetting = (quantisation.fSetting + 1) % kQuantiseSettingCount;
+		return quantisation;
+	}
+	if (quantisation.fSetting == kQuantiseOff) {
+		return quantisation;
+	}
+	if (iRow == kQuantiseGridRow) {
+		if (iTrack == kQuantiseTripletsTrack) {
+			quantisation.fTriplets = !quantisation.fTriplets;
+		}
+		else if (iTrack >= kQuantiseFirstGridTrack && iTrack < kQuantiseFirstGridTrack + kGridCount) {
+			quantisation.fGrid = iTrack - kQuantiseFirstGridTrack;
+		}
+	}
+	else if (iRow == kQuantiseShuffleRow) {
+		if (iTrack == kQuantiseShuffleTrack) {
+			quantisation.fShuffle = !quantisation.fShuffle;
+		}
+		else if (quantisation.fShuffle && iTrack >= kQuantiseFirstAmountTrack && iTrack < kQuantiseFirstAmountTrack + kShuffleAmountCount) {
+			quantisation.fShuffleAmount = iTrack - kQuantiseFirstAmountTrack;
+		}
+	}
+	return quantisation;
+}
+
+int CLauncher::QuantisationMessage(const TQuantisation& iQuantisation) {
+	if (iQuantisation.fSetting == kQuantiseOff) {
+		return 0;
+	}
+	return 1 + iQuantisation.fGrid + (iQuantisation.fTriplets ? 6 : 0) + 12 * (iQuantisation.fShuffle ? iQuantisation.fShuffleAmount + 1 : 0);
+}
+
+int CLauncher::GetQuantiseQuantisation() const {
+	return QuantisationMessage(GetQuantisation());
+}
+
+int CLauncher::GetRecordQuantisation() const {
+	const TQuantisation quantisation = GetQuantisation();
+	return quantisation.fSetting == kQuantiseAuto ? QuantisationMessage(quantisation) : 0;
+}
+
+bool CLauncher::HasRecNRunTrack() const {
+	for (int track = 0; track < kTrackCount; ++track) {
+		if (fCVModes[track][0] == kCVModeRecNRun) {
+			return true;
+		}
+	}
+	return false;
 }
 
 void CLauncher::SetLength(int iLength) {
@@ -1967,6 +2060,9 @@ CLauncher::TLight CLauncher::GetLight(int iTrack, int iRow) const {
 	if (fSetup == kSetupQuantiseMode) {
 		return GetQuantiseModeLight(iTrack, iRow);
 	}
+	if (fSetup == kSetupQuantiseSetup) {
+		return GetQuantiseSetupLight(iTrack, iRow);
+	}
 	// Clip editing, fill-in editing, landing editing, intro editing and outro
 	// editing are laid out and lit the same: only the labels tell them apart.
 	return GetEditingLight(iTrack, iRow, EditedSettings());
@@ -2030,6 +2126,44 @@ CLauncher::TLight CLauncher::GetClearModeLight(int iTrack, int iRow) const {
 CLauncher::TLight CLauncher::GetQuantiseModeLight(int iTrack, int iRow) const {
 	const TClip& clip = Clip(iTrack, iRow);
 	return CanQuantise(clip.fPresent, fCVModes[iTrack][0]) ? MakeLight(kFlashing, clip.fColour) : kUnlitLight;
+}
+
+// OFF/ON/AUTO is dim red, vibrant green or vibrant orange. While it is ON or
+// AUTO, the grids are dim cyan and the chosen one vibrant, TRIPLETS and
+// SHUFFLE dim red while off and vibrant green while on, and while shuffle is
+// on the amounts are dim pink and the chosen one vibrant. Everything else is
+// unlit.
+CLauncher::TLight CLauncher::GetQuantiseSetupLight(int iTrack, int iRow) const {
+	const TQuantisation quantisation = GetQuantisation();
+	if (iRow == kQuantiseGridRow && iTrack == kQuantiseSettingTrack) {
+		switch (quantisation.fSetting) {
+			case kQuantiseOn: return MakeLight(kVibrant, kColourGreen);
+			case kQuantiseAuto: return MakeLight(kVibrant, kColourOrange);
+			default: return MakeLight(kDim, kColourRed);
+		}
+	}
+	if (quantisation.fSetting == kQuantiseOff) {
+		return kUnlitLight;
+	}
+	if (iRow == kQuantiseGridRow) {
+		if (iTrack == kQuantiseTripletsTrack) {
+			return quantisation.fTriplets ? MakeLight(kVibrant, kColourGreen) : MakeLight(kDim, kColourRed);
+		}
+		const int grid = iTrack - kQuantiseFirstGridTrack;
+		if (grid >= 0 && grid < kGridCount) {
+			return MakeLight(grid == quantisation.fGrid ? kVibrant : kDim, kColourCyan);
+		}
+	}
+	if (iRow == kQuantiseShuffleRow) {
+		if (iTrack == kQuantiseShuffleTrack) {
+			return quantisation.fShuffle ? MakeLight(kVibrant, kColourGreen) : MakeLight(kDim, kColourRed);
+		}
+		const int amount = iTrack - kQuantiseFirstAmountTrack;
+		if (quantisation.fShuffle && amount >= 0 && amount < kShuffleAmountCount) {
+			return MakeLight(amount == quantisation.fShuffleAmount ? kVibrant : kDim, kColourPink);
+		}
+	}
+	return kUnlitLight;
 }
 
 // In source picking what there is to copy flashes; in destination picking for
@@ -2180,7 +2314,7 @@ CLauncher::TLight CLauncher::GetSceneLight(int iScene) const {
 		const bool copyable = iScene >= 1 && iScene <= kRowCount && SceneHasClips(iScene);
 		return copyable ? MakeLight(kFlashing, kColourFuchsia) : kUnlitLight;
 	}
-	if (fSetup == kSetupRecordMode) {
+	if (fSetup == kSetupRecordMode || fSetup == kSetupQuantiseSetup) {
 		return kUnlitLight;
 	}
 	if (fSetup == kSetupQuantiseMode) {
@@ -2232,6 +2366,9 @@ CLauncher::EModeColour CLauncher::GetModeColour() const {
 	if (fSetup == kSetupQuantiseMode) {
 		return kModeTurquoise;
 	}
+	if (fSetup == kSetupQuantiseSetup) {
+		return kModeCyan;
+	}
 	if (IsFillInEditing(fSetup)) {
 		return kModeOrange;
 	}
@@ -2254,6 +2391,7 @@ int CLauncher::GetLogoFrame() const {
 		case kModeFuchsia: return kColourFuchsia;
 		case kModePink: return kColourPink;
 		case kModeTurquoise: return kColourTurquoise;
+		case kModeCyan: return kColourCyan;
 		default: return kColourWhite;
 	}
 }
@@ -2293,6 +2431,9 @@ CLauncher::TLight CLauncher::GetSetupLight() const {
 	if (fSetup == kSetupClipPicking) {
 		return MakeLight(kVibrant, kColourGreen);
 	}
+	if (fSetup == kSetupQuantiseSetup) {
+		return MakeLight(kVibrant, kColourCyan);
+	}
 	if (IsFillInEditing(fSetup)) {
 		return MakeLight(kVibrant, kColourOrange);
 	}
@@ -2323,6 +2464,7 @@ int CLauncher::GetSetupCaptionFrame() const {
 		case kColourOrange: return 4;
 		case kColourBlue: return 5;
 		case kColourPink: return 6;
+		case kColourCyan: return 8;
 		default: return 7;
 	}
 }
@@ -2349,6 +2491,16 @@ int CLauncher::GetBackLabelFrame() const {
 }
 
 int CLauncher::GetLaunchLabelsFrame() const {
+	const TQuantisation quantisation = GetQuantisation();
+	if (fSetup == kSetupQuantiseSetup) {
+		if (quantisation.fSetting == kQuantiseOff) {
+			return kLaunchLabelsQuantiseSetup;
+		}
+		return kLaunchLabelsQuantiseSetup + (quantisation.fShuffle ? 2 : 1);
+	}
+	if ((fSetup == kSetupLaunchMode || fSetup == kSetupQuantiseMode) && quantisation.fSetting != kQuantiseOff) {
+		return kLaunchLabelsQuantised + QuantisationMessage(quantisation) - 1;
+	}
 	if (PickedButton(fSetup) < 0) {
 		return 0;
 	}
@@ -2410,15 +2562,27 @@ CLauncher::TLight CLauncher::GetDuplicateLight() const {
 }
 
 CLauncher::TLight CLauncher::GetQuantiseLight() const {
-	if (fSetup == kSetupLaunchMode) {
+	if (fSetup == kSetupQuantiseMode) {
+		return MakeLight(kVibrant, kColourTurquoise);
+	}
+	if (fSetup == kSetupQuantiseSetup) {
+		return MakeLight(kVibrant, kColourCyan);
+	}
+	if ((fSetup == kSetupLaunchMode || fSetup == kSetupClipPicking) && HasRecNRunTrack()) {
 		return MakeLight(kDim, kColourWhite);
 	}
-	return fSetup == kSetupQuantiseMode ? MakeLight(kVibrant, kColourTurquoise) : kUnlitLight;
+	return kUnlitLight;
 }
 
 CLauncher::ESideButtonsFrame CLauncher::GetSideButtonsFrame() const {
 	if (fSetup == kSetupLaunchMode) {
-		return kSideButtonsLaunchMode;
+		return HasRecNRunTrack() ? kSideButtonsLaunchMode : kSideButtonsLaunchModeNoQuantise;
+	}
+	if (fSetup == kSetupClipPicking && HasRecNRunTrack()) {
+		return kSideButtonsClipPicking;
+	}
+	if (fSetup == kSetupQuantiseSetup) {
+		return kSideButtonsQuantiseSetup;
 	}
 	if (fSetup == kSetupClearMode) {
 		return kSideButtonsClearMode;

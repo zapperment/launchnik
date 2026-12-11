@@ -2,7 +2,7 @@
 
 Launchnik is a utility Rack Extension for Reason that launches Player patterns the way clips are launched in the session view of Ableton Live. It sends pattern-selecting CV to Combinators that wrap Player devices, and changes patterns only at regular points in the song, every four bars unless set otherwise, so that everything stays in time. Each track has six CV outputs: one or more of them select patterns, the others send unipolar or bipolar values that can glide from clip to clip, for filter sweeps or risers. What each launch button sends, and in which colour it shows, is set up on the panel itself.
 
-Version 1.0.0d49, a development build. Requires Reason 14 or later.
+Version 1.0.0d50, a development build. Requires Reason 14 or later.
 
 ## The panel
 
@@ -111,7 +111,7 @@ If you would rather see nothing much than "Track 3" or "Clip 5", double-click th
 
 About twelve characters fit; a longer name is kept in full, but shown cut off at both ends. Names are not in capitals, unlike the labels.
 
-Track names and clip names are shown in launch mode, clear mode, duplicate mode, quantise mode and clip picking. In clip editing, fill-in editing, landing editing, intro editing and outro editing, where the launch buttons stand for a clip's settings, only the name of the clip being set up and of its track stay visible, so you can see which one it is. Scene names are shown in launch mode, clear mode, duplicate mode and quantise mode only, since in clip picking the scene buttons stand for the lengths of the switch interval. On the back panel the track names and CV output names are always shown.
+Track names and clip names are shown in launch mode, clear mode, duplicate mode, quantise mode and clip picking. In clip editing, fill-in editing, landing editing, intro editing and outro editing, where the launch buttons stand for a clip's settings, only the name of the clip being set up and of its track stay visible, so you can see which one it is. Scene names are shown in launch mode, clear mode, duplicate mode and quantise mode only, since in clip picking the scene buttons stand for the lengths of the switch interval. Quantise setup hides every name on the front panel. On the back panel the track names and CV output names are always shown.
 
 A launch button keeps its clip name while it is empty, like the rest of its clip, so the name comes back with the clip. Fill-ins, landings, intros and outros have no names of their own.
 
@@ -224,14 +224,31 @@ With Launchnik Rec'n'Run, you can tighten the timing of what you recorded into a
 
 Click the **quantise button** to the left of scene 5 to enter **quantise mode**. The quantise button and its caption turn turquoise, like the logo. Every launch button that holds a clip on a track whose output A is in Rec'n'Run mode flashes in its own colour, and the scene button of every scene that holds one flashes turquoise; everything else is dark and does nothing. Tracks go on playing, and the fill-in button, function buttons and function select buttons go on working.
 
-- Click a launch button to quantise its pattern: Launchnik tells Rec'n'Run, through the track's control output, to move the start of every note in the pattern of the launch button's row to the nearest semiquaver, and so the presses of the sustain pedal. Notes and presses keep their length; other controllers stay as they are.
-- Click a scene button to quantise the pattern of every such launch button of its scene at once.
+- Click a launch button to quantise its pattern: Launchnik tells Rec'n'Run, through the track's control output, to give the pattern of the launch button's row the default quantisation you chose in quantise setup (see below), or to turn its quantisation off if the quantise setting is OFF.
+- Click a scene button to do the same for every such launch button of its scene at once.
 
-Rec'n'Run quantises at once, whether it is running, off or bypassed, and only once: what you record into the pattern afterwards is not quantised until you quantise it again. Its KEEP button flashes if anything moved: click a button on Rec'n'Run before you save the song. Launchnik's own clips do not change. Undoing the quantise in Reason does not bring the old timing back; undoing Rec'n'Run's next keep does.
+Rec'n'Run keeps the notes as you played them and quantises them as it plays them back, notes you record afterwards included, so you can change the quantisation or turn it off again at any time. Its KEEP button flashes if the quantisation changed: click a button on Rec'n'Run before you save the song. Launchnik's own clips do not change. Undoing the quantise in Reason does not bring the old quantisation back; undoing Rec'n'Run's next keep does.
 
 Launchnik then returns to launch mode, and quantising is one step in the undo history. The quantise button and the back button, which is vibrant white with LAUNCH lit beside it, return to launch mode without quantising anything; the setup button, the clear button and the duplicate button are dark and do nothing.
 
-The quantise button is dim white in launch mode. In setup mode, clear mode, duplicate mode and record mode it does nothing, so it is dark and its caption dark grey. It cannot be automated.
+The quantise button is dim white in launch mode and clip picking. In the other steps of setup mode, clear mode, duplicate mode and record mode, and while no track's output A is in Rec'n'Run mode, it does nothing, so it is dark and its caption dark grey. It cannot be automated.
+
+### Quantise setup
+
+In step 1 of setup mode, click the quantise button instead of a launch button to enter **quantise setup**, where you choose the default quantisation. The logo, the setup button, the quantise button and its caption turn cyan, every name on the front panel is hidden, and the big display reads "Quantise: SETUP" with the setting in words. The launch buttons of scenes 1 and 2 stand for the settings, with their labels below the colours:
+
+| | Track 1 | Tracks 2–7 | Track 8 |
+|---|---|---|---|
+| Scene 1 | TRIPLETS | the grid: 1/32, 1/16, 1/8, 1/4, 1/2, 1 BAR | OFF/ON/AUTO |
+| Scene 2 | | the shuffle: 53%, 56%, 60%, 65%, 70%, 75% | SHUFFLE |
+
+- **OFF/ON/AUTO** steps through the quantise setting: OFF (dim red), ON (vibrant green) and AUTO (vibrant orange). With OFF, quantise mode turns a pattern's quantisation off. With ON, quantise mode gives it the default quantisation; a pattern you record plays as you played it until you quantise it. With AUTO, a pattern you record into an empty pattern slot is quantised as soon as recording starts as well, and whenever you change the grid, triplets or shuffle, the pattern that each live track in Rec'n'Run mode is playing is quantised with the new setting at once. A new device has ON, with a 1/16 grid, triplets off and shuffle off.
+- While it is ON or AUTO, the grids are dim cyan, the one chosen vibrant (1/16 to begin with); TRIPLETS and SHUFFLE are dim red while off and vibrant green while on. While shuffle is on, the amounts are dim pink, the one chosen vibrant (56% to begin with). Shuffle plays every second step of the grid later; triplets play without it. Rec'n'Run cannot follow Reason's global shuffle, which rack extensions cannot read.
+- While the setting is OFF, or shuffle is off, the buttons that depend on it are dark and do nothing, but keep what you chose.
+
+The labels of the buttons that do something are cyan. In launch mode and quantise mode, while the setting is ON or AUTO, the labels of the grid, TRIPLETS if it is on and the shuffle chosen are white, so you can see what quantise mode will give a pattern.
+
+The back button and the quantise button return to step 1; the setup button leaves setup mode. The scene buttons, the clear button, the duplicate button and the record button are dark and do nothing. The default quantisation is saved with the song and in patches, and every change is a step in the undo history.
 
 ## Recording clips
 
@@ -379,10 +396,11 @@ For control surfaces, Launchnik provides these Remote items (N is the track, M t
 | `Fill-In Light` | Output only | As for a launch button: 1 = dim white, 8 = vibrant orange |
 | `Forward Light` | Output only | As for a launch button: 0 = unlit, 8 = vibrant orange, 29 = vibrant blue, 41 = vibrant pink, 20 = vibrant turquoise |
 | `Switch Interval` | Input and output | 0 = immediate, 1 = one beat, 2 = half a bar, 3–7 = 1, 2, 4, 8 and 16 bars |
-| `Setup` | Input and output | 0 = launch mode, 1 = clip picking, 2–65 = clip editing, 66–129 = fill-in editing, 130–193 = landing editing, 194–257 = intro editing and 258–321 = outro editing for launch button 1–64, counted down track 1 first, 322 = clear mode, 323 = source picking, 324–387 = destination picking for launch button 1–64 as the source, 388–395 = destination picking for scene 1–8 as the source, 396 = record mode, 397 = quantise mode |
+| `Setup` | Input and output | 0 = launch mode, 1 = clip picking, 2–65 = clip editing, 66–129 = fill-in editing, 130–193 = landing editing, 194–257 = intro editing and 258–321 = outro editing for launch button 1–64, counted down track 1 first, 322 = clear mode, 323 = source picking, 324–387 = destination picking for launch button 1–64 as the source, 388–395 = destination picking for scene 1–8 as the source, 396 = record mode, 397 = quantise mode, 398 = quantise setup |
 | `Record` | Input and output | The record clip: 0 = none, which calls off or ends recording; 1–64 for launch button 1–64, counted down track 1 first, or 65–128 for the same; a pick in record mode flips between the two halves, so that picking the same launch button again is a change |
 | `Record State` | Output only | What a press of the record button means and what it shows: 0 = nothing (dark), 1 = nothing, no track is live (dim white), 2 = enter record mode (dim white), 3 = record mode, return to launch mode (red), 4 = armed, 5 = recording, call off or end it (red) |
 | `Duplicate` | Input and output | Written with every duplicate, every clear in clear mode and every quantise in quantise mode, so that Launchnik can tell Rec'n'Run to copy, erase or quantise patterns: 0 = none, otherwise 1 + 648 × a count (0–2) that each duplicate moves on by one, from 0 after none, + 64 × the track of the launch button copied (0–7), or 8 for a scene, + 8 × the source's row (0–7) + the destination's row (0–7). A clear has the row of the launch button or scene cleared as both the source's and the destination's. A quantise is 1 + 648 × the count + 576 + 8 × the track of the launch button quantised (0–7), or 8 for a scene, + its row (0–7). Undo takes the count back, which Launchnik ignores |
+| `Quantisation` | Input and output | The default quantisation and the quantise setting: the setting (0 = OFF, 1 = ON, 2 = AUTO) + 3 × the grid (0–5 = 1/32, 1/16, 1/8, 1/4, 1/2, 1 bar) + 18 if triplets are on + 36 if shuffle is on + 72 × the shuffle amount (0–5 = 53%, 56%, 60%, 65%, 70%, 75%) |
 
 A light is what the launch button shows on the panel, in launch mode and in setup mode alike, so a surface that shows the lights mirrors the panel. "Flashing" is one steady value; the surface flashes by itself.
 

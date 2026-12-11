@@ -70,6 +70,8 @@ CLive::CLive() {
 		track.fRecordDirty = false;
 		track.fRecordBars = 4;
 		track.fLengthDirty = false;
+		track.fRecordQuantisation = 0;
+		track.fQuantisationDirty = false;
 		track.fMessageCount = 0;
 		track.fMessageSent = 0;
 		track.fGateValue = 0.0f;
@@ -177,7 +179,7 @@ void CLive::SetLive(int iTrack, bool iLive) {
 	}
 }
 
-void CLive::SetRecord(int iTrack, int iValue, int iBars) {
+void CLive::SetRecord(int iTrack, int iValue, int iBars, int iQuantisation) {
 	if (iTrack < 0 || iTrack >= kTrackCount) {
 		return;
 	}
@@ -189,6 +191,8 @@ void CLive::SetRecord(int iTrack, int iValue, int iBars) {
 		if (value >= 96) {
 			fTracks[iTrack].fRecordBars = Clamp(iBars, 1, 16);
 			fTracks[iTrack].fLengthDirty = true;
+			fTracks[iTrack].fRecordQuantisation = Clamp(iQuantisation, 0, 84);
+			fTracks[iTrack].fQuantisationDirty = true;
 		}
 	}
 }
@@ -205,13 +209,14 @@ void CLive::Clear(int iTrack, int iMessage) {
 	}
 }
 
-void CLive::Quantise(int iTrack, int iMessage) {
+void CLive::Quantise(int iTrack, int iMessage, int iQuantisation) {
 	if (iMessage >= 1 && iMessage <= 8) {
+		QueueMessage(iTrack, kQuantisationNumber, Clamp(iQuantisation, 0, 84), false);
 		QueueMessage(iTrack, kQuantiseNumber, iMessage);
 	}
 }
 
-void CLive::QueueMessage(int iTrack, int iNumber, int iValue) {
+void CLive::QueueMessage(int iTrack, int iNumber, int iValue, bool iFollowedByZero) {
 	if (iTrack < 0 || iTrack >= kTrackCount) {
 		return;
 	}
@@ -220,6 +225,7 @@ void CLive::QueueMessage(int iTrack, int iNumber, int iValue) {
 		TMessage& message = track.fMessages[track.fMessageCount++];
 		message.fNumber = iNumber;
 		message.fValue = iValue;
+		message.fFollowedByZero = iFollowedByZero;
 	}
 }
 
@@ -255,8 +261,15 @@ void CLive::AdvanceTrack(TTrack& ioTrack) {
 	// value as the two events, taking turns so that a pitch bend that keeps
 	// moving does not hold up the others. Only sustain goes first, since
 	// Rec'n'Run holds notes with it. The record message goes before all of
-	// them, since it starts recording at a switch point, and the length
-	// message before a record.
+	// them, since it starts recording at a switch point, and the quantisation
+	// message and the length message before a record.
+	if (ioTrack.fQuantisationDirty) {
+		ioTrack.fQuantisationDirty = false;
+		ioTrack.fControlSender.push_note_event(kNumberChannel, static_cast<TJBox_UInt8>(kQuantisationNumber));
+		ioTrack.fControlSender.push_note_event(kValueChannel, static_cast<TJBox_UInt8>(ioTrack.fRecordQuantisation));
+		ioTrack.fControlValue = ioTrack.fControlSender.pop_polynote_value();
+		return;
+	}
 	if (ioTrack.fLengthDirty) {
 		ioTrack.fLengthDirty = false;
 		ioTrack.fControlSender.push_note_event(kNumberChannel, static_cast<TJBox_UInt8>(kLengthNumber));
@@ -271,7 +284,8 @@ void CLive::AdvanceTrack(TTrack& ioTrack) {
 		ioTrack.fControlValue = ioTrack.fControlSender.pop_polynote_value();
 		return;
 	}
-	// The duplicate and clear messages follow, each followed by its 0.
+	// The duplicate, clear, quantisation and quantise messages follow, each
+	// but the quantisation message followed by its 0.
 	if (ioTrack.fMessageSent != 0 || ioTrack.fMessageCount > 0) {
 		int number = ioTrack.fMessageSent;
 		int value = 0;
@@ -281,11 +295,12 @@ void CLive::AdvanceTrack(TTrack& ioTrack) {
 		else {
 			number = ioTrack.fMessages[0].fNumber;
 			value = ioTrack.fMessages[0].fValue;
+			const bool followedByZero = ioTrack.fMessages[0].fFollowedByZero;
 			for (int i = 1; i < ioTrack.fMessageCount; ++i) {
 				ioTrack.fMessages[i - 1] = ioTrack.fMessages[i];
 			}
 			--ioTrack.fMessageCount;
-			ioTrack.fMessageSent = number;
+			ioTrack.fMessageSent = followedByZero ? number : 0;
 		}
 		ioTrack.fControlSender.push_note_event(kNumberChannel, static_cast<TJBox_UInt8>(number));
 		ioTrack.fControlSender.push_note_event(kValueChannel, static_cast<TJBox_UInt8>(value));

@@ -47,16 +47,20 @@ class CLabels {
 	};
 	public: static TLaunchRows LaunchRows(int iFrame);
 
-	// GUI2D/Labels_Launch_Words_16frames.png: SET/CLEAR, the colours of
-	// scene 1, those of scene 2, then 1 BAR PATT. Each word belongs to the
-	// launch button of a track and a scene, both counted from 0.
-	public: enum TWordKind { kKind_Control, kKind_Setting, kKind_Overlay };
+	// GUI2D/Labels_Launch_Words_31frames.png: SET/CLEAR, the colours of
+	// scene 1, those of scene 2, 1 BAR PATT, then the words of quantise setup:
+	// TRIPLETS, 1/32 to 1 BAR and OFF/ON/AUTO, then 53% to 75% and SHUFFLE.
+	// Each word belongs to the launch button of a track and a scene, both
+	// counted from 0; the words of quantise setup stand kPatternTop pixels
+	// below the others.
+	public: enum TWordKind { kKind_Control, kKind_Setting, kKind_Overlay, kKind_Quantise };
 	public: struct TLaunchWord {
 		TWordKind fKind;
 		int fTrack;
 		int fScene;
 	};
-	public: static const int kLaunchWordCount = 16;
+	public: static const int kFirstQuantiseWord = 16;
+	public: static const int kLaunchWordCount = kFirstQuantiseWord + 15;
 	public: static TLaunchWord LaunchWord(int iWord);
 	// A frame of this strip is 260 pixels wide, room enough for TURQUOISE,
 	// and starts kLaunchWordInset pixels left of its button, so that its
@@ -79,11 +83,18 @@ class CLabels {
 		kLabelFuchsia,
 		kLabelPink,
 		kLabelTurquoise,
+		kLabelCyan,
 		kLabelColourCount
 	};
 	// The colour of each editing colour (0 yellow, 1 orange, 2 blue, 3 pink,
 	// 4 turquoise).
 	public: static ELabelColour EditingColour(int iColour);
+	// The colour of a word of quantise setup for a frame of the launch
+	// labels (CLauncher::GetLaunchLabelsFrame): cyan in quantise setup where
+	// a press does something, white in launch mode and quantise mode for
+	// what is chosen while the quantise setting is ON or AUTO, otherwise
+	// unlit. Other words are unlit here.
+	public: static ELabelColour QuantiseWordColour(int iFrame, int iWord);
 
 	// GUI2D/Labels_Setup_Words_27frames.png: the words of the setup labels
 	// and captions, each in a frame of kSetupWordWidth by kSetupWordHeight

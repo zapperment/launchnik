@@ -252,7 +252,7 @@ What the **control output** of a track whose output A is in **Rec'n'Run mode** s
 _Avoid_: Erase message, delete message
 
 **Quantise message**:
-What the **control output** of a track whose output A is in **Rec'n'Run mode** sends to Launchnik Rec'n'Run at the moment **quantise mode** quantises a launch button of the track that holds a **clip**, alone or with its **scene**: the pattern of its row, so that Rec'n'Run quantises it. Like the **clear message**, it is sent also while the track is not **live**, and never sent again. Undoing the quantise in Reason does not take back what Rec'n'Run quantised.
+What the **control output** of a track whose output A is in **Rec'n'Run mode** sends to Launchnik Rec'n'Run at the moment **quantise mode** quantises a launch button of the track that holds a **clip**, alone or with its **scene**: the pattern of its row, with the **quantisation** that Rec'n'Run is to give it. Like the **clear message**, it is sent also while the track is not **live**, and never sent again. Undoing the quantise in Reason does not take back what Rec'n'Run quantised.
 _Avoid_: Quantise command, quantisation message
 
 **Duplicate mode**:
@@ -264,12 +264,36 @@ The button to the left of **scene** 4, below the **clear button**, that switches
 _Avoid_: Copy button, clone button
 
 **Quantise mode**:
-The way of working in which the user picks a **clip** whose Launchnik Rec'n'Run pattern is to be quantised: a **launch button**, or with a **scene button** every such launch button of a **scene** at once. Only a launch button that holds a clip, on a track whose output A is in **Rec'n'Run mode**, can be picked; it flashes in its clip's **colour**, and the scene buttons of scenes that hold one flash turquoise. Every other launch button and scene button is **unlit** and does nothing; with nothing to pick, nothing flashes. Picking one sends the **quantise message** for it, or for each one of the scene, and returns to **launch mode**; Launchnik's own clips do not change. It is entered only from launch mode, with the **quantise button**; the quantise button and the **back button** each return to launch mode without quantising anything, while the **setup button**, **clear button** and **duplicate button** are dark and do nothing. Tracks go on playing, and the **fill-in button**, **function buttons** and **function select buttons** go on working. It is not part of **setup mode**. Its **mode colour** is turquoise, as outro editing's.
+The way of working in which the user picks a **clip** whose Launchnik Rec'n'Run pattern is to be quantised: a **launch button**, or with a **scene button** every such launch button of a **scene** at once. Only a launch button that holds a clip, on a track whose output A is in **Rec'n'Run mode**, can be picked; it flashes in its clip's **colour**, and the scene buttons of scenes that hold one flash turquoise. Every other launch button and scene button is **unlit** and does nothing; with nothing to pick, nothing flashes. Picking one sends the **quantise message** for it, or for each one of the scene, and returns to **launch mode**; Launchnik's own clips do not change. The pattern then gets the **default quantisation**, or its quantisation is turned off if the **quantise setting** is OFF. It is entered only from launch mode, with the **quantise button**; the quantise button and the **back button** each return to launch mode without quantising anything, while the **setup button**, **clear button** and **duplicate button** are dark and do nothing. Tracks go on playing, and the **fill-in button**, **function buttons** and **function select buttons** go on working. It is not part of **setup mode**. Its **mode colour** is turquoise, as outro editing's.
 _Avoid_: Quantisation mode, launch quantise (the **length** decides when a clip is launched)
 
 **Quantise button**:
-The button to the left of **scene** 5, between the **duplicate button** and the **fill-in button**, that switches from **launch mode** to **quantise mode** and back. Its **light** is dim white in launch mode, vibrant turquoise in quantise mode, and dark in **setup mode**, **clear mode**, **duplicate mode** and **record mode**, where a click does nothing. Its caption QUANTISE is white, turquoise in quantise mode, and dark grey where the light is dark. It cannot be automated; a control surface can press it.
+The button to the left of **scene** 5, between the **duplicate button** and the **fill-in button**, that switches from **launch mode** to **quantise mode** and back, and from **clip picking** to **quantise setup** and back. While no track's output A is in **Rec'n'Run mode**, it is dark and does nothing. Its **light** is dim white in launch mode, vibrant turquoise in quantise mode, and dark in **setup mode**, **clear mode**, **duplicate mode** and **record mode**, where a click does nothing. Its caption QUANTISE is white, turquoise in quantise mode, and dark grey where the light is dark. It cannot be automated; a control surface can press it.
 _Avoid_: Quantize button, snap button
+
+**Quantisation**:
+How a Launchnik Rec'n'Run pattern is played back in time: off, so that every note sounds as it was played, or a **grid** with a **shuffle**. It belongs to the pattern, is kept in Rec'n'Run, not in Launchnik, and never changes the notes as they were recorded, so it can be changed or turned off again at any time.
+_Avoid_: Quantisation mode (that is the **quantise setting**), quantise (that is the action of **quantise mode**)
+
+**Grid**:
+The note value that **quantisation** moves the start of each note to: 1/32, 1/16, 1/8, 1/4, 1/2 or 1 bar, either straight or as triplets.
+_Avoid_: Resolution, quantise value
+
+**Shuffle**:
+Part of **quantisation**: off, or an amount by which every second step of the **grid** is played later: 53%, 56%, 60%, 65%, 70% or 75%, where 50% would be straight. A **triplet** grid is played without shuffle, whatever is set. Reason's global shuffle cannot be followed, as a rack extension cannot read it.
+_Avoid_: Swing, groove
+
+**Default quantisation**:
+The **quantisation** that **quantise mode** gives a pattern, and that the **quantise setting** AUTO gives a newly recorded one. It is set in **quantise setup**. A new device has 1/16 straight, shuffle off.
+_Avoid_: Quantise preset, global quantisation
+
+**Quantise setting**:
+Whether and when the **default quantisation** is used: OFF, ON or AUTO. With OFF, **quantise mode** turns a pattern's quantisation off. With ON, quantise mode gives it the default quantisation, and a newly recorded pattern plays as it was played until the user quantises it. With AUTO, a newly recorded pattern also gets the default quantisation as soon as it is recorded, and changing the default quantisation gives it at once to the pattern that every **live** track in Rec'n'Run mode is playing. A new device has ON. It is set in **quantise setup**.
+_Avoid_: Quantisation mode, quantise mode (that is a way of working)
+
+**Quantise setup**:
+The step of **setup mode** that the **quantise button** opens from **clip picking**, in which the **launch buttons** of **scenes** 1 and 2 set the **quantise setting** and the **default quantisation**: in scene 1, TRIPLETS, the six grids and OFF/ON/AUTO; in scene 2, the six shuffle amounts and SHUFFLE, which switches shuffle on and off (56% when first switched on). OFF/ON/AUTO steps through the quantise setting and is dim red, vibrant green or vibrant orange. While it is OFF, every other button is unlit and does nothing, and while SHUFFLE is off, so are the shuffle amounts; what was chosen is kept for when they are switched on again. Only reachable while at least one track's output A is in **Rec'n'Run mode**. **Clip names** and **track names** are hidden. The **back button** and the quantise button return to clip picking; the **setup button** leaves setup mode. Its **mode colour** is cyan.
+_Avoid_: Quantisation setup, quantise mode (that is not part of setup mode)
 
 **Source**, **destination**:
 In **duplicate mode**, the **launch button** or **scene** that is copied, and the one it is copied onto. A source holds a **clip**, or for a scene at least one; a destination may be anything but the source itself.
@@ -350,7 +374,7 @@ The **lights** of the eight **scene buttons** read together, showing how far the
 _Avoid_: Progress bar, position meter, countdown
 
 **Big display**:
-The display on the left of the front panel, below the patch name, that tells in text what one **clip** holds and in **output graphs** what its **track** emits. It is not on the folded front panel. From the top it shows the **track name** and **clip name** of the **shown clip**, the way of working (LAUNCH MODE; Setup step 1: PICK CLIP to Setup step 6: SET OUTRO; Clear: PICK CLIP; Duplicate: PICK CLIP and Duplicate: PICK DEST. for **source picking** and **destination picking**; Quantise: PICK CLIP; Record: PICK CLIP), and one block for each **CV output** of the shown clip's track: the **CV output name** with the **CV mode** in parentheses (pattern, unipolar, bipolar or rec'n'run), a **value table** and an output graph. Everything on it is cyan, the colour of the patch name, whatever the **mode colour**. A name changed on the panel changes on it at once. A name too long for its row is cut off at the right, a CV output name so that the CV mode stays in view. It is only for reading: a click on it does nothing, and names are changed where they are shown elsewhere.
+The display on the left of the front panel, below the patch name, that tells in text what one **clip** holds and in **output graphs** what its **track** emits. It is not on the folded front panel. From the top it shows the **track name** and **clip name** of the **shown clip**, the way of working (LAUNCH MODE; Setup step 1: PICK CLIP to Setup step 6: SET OUTRO; Clear: PICK CLIP; Duplicate: PICK CLIP and Duplicate: PICK DEST. for **source picking** and **destination picking**; Quantise: PICK CLIP; Quantise: SETUP; Record: PICK CLIP), and one block for each **CV output** of the shown clip's track: the **CV output name** with the **CV mode** in parentheses (pattern, unipolar, bipolar or rec'n'run), a **value table** and an output graph. Everything on it is cyan, the colour of the patch name, whatever the **mode colour**. A name changed on the panel changes on it at once. A name too long for its row is cut off at the right, a CV output name so that the CV mode stays in view. It is only for reading: a click on it does nothing, and names are changed where they are shown elsewhere.
 _Avoid_: LCD, screen, info display, clip display
 
 **Shown clip**:

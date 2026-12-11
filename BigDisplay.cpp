@@ -93,7 +93,43 @@ const char* CBigDisplay::ModeLine(int iSetup) {
 	if (iSetup == CLauncher::kSetupQuantiseMode) {
 		return "Quantise: PICK CLIP";
 	}
+	if (iSetup == CLauncher::kSetupQuantiseSetup) {
+		return "Quantise: SETUP";
+	}
 	return "LAUNCH MODE";
+}
+
+void CBigDisplay::FormatQuantisation(int iPacked, char oSetting[], char oGrid[], char oShuffle[]) {
+	static const char* const kSettings[CLauncher::kQuantiseSettingCount] = { "OFF", "ON", "AUTO" };
+	static const char* const kGrids[CLauncher::kGridCount] = { "1/32", "1/16", "1/8", "1/4", "1/2", "1 bar" };
+	static const char* const kAmounts[CLauncher::kShuffleAmountCount] = { "53%", "56%", "60%", "65%", "70%", "75%" };
+	const CLauncher::TQuantisation quantisation = CLauncher::UnpackQuantisation(iPacked);
+	int length = 0;
+	oSetting[0] = '\0';
+	Append("Quantisation: ", oSetting, length, kQuantisationLineSize);
+	Append(kSettings[quantisation.fSetting], oSetting, length, kQuantisationLineSize);
+	length = 0;
+	oGrid[0] = '\0';
+	oShuffle[0] = '\0';
+	if (quantisation.fSetting == CLauncher::kQuantiseOff) {
+		return;
+	}
+	Append("Grid: ", oGrid, length, kQuantisationLineSize);
+	Append(kGrids[quantisation.fGrid], oGrid, length, kQuantisationLineSize);
+	if (quantisation.fTriplets) {
+		Append(" triplets", oGrid, length, kQuantisationLineSize);
+	}
+	length = 0;
+	Append("Shuffle: ", oShuffle, length, kQuantisationLineSize);
+	if (!quantisation.fShuffle) {
+		Append("off", oShuffle, length, kQuantisationLineSize);
+	}
+	else {
+		Append(kAmounts[quantisation.fShuffleAmount], oShuffle, length, kQuantisationLineSize);
+		if (quantisation.fTriplets) {
+			Append(" (not with triplets)", oShuffle, length, kQuantisationLineSize);
+		}
+	}
 }
 
 void CBigDisplay::DefaultTrackName(int iTrack, char oName[]) {

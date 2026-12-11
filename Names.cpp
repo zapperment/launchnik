@@ -83,6 +83,10 @@ bool CNames::IsShown(const TArea& iArea, int iSetup) {
 	if (iArea.fPlace == kPlace_Back) {
 		return true;
 	}
+	// Quantise setup hides every name on the front panel.
+	if (iSetup == CLauncher::kSetupQuantiseSetup) {
+		return false;
+	}
 	// The launch button being edited, or -1 outside the editing steps.
 	const int edited = CLauncher::PickedButton(iSetup);
 	const bool editedTrack = edited >= 0 && edited / CLauncher::kRowCount == iArea.fTrack;

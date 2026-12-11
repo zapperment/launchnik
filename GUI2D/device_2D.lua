@@ -166,9 +166,10 @@ end
 local function place_centred_word(name, left, top, width)
 	place_setup_word(name, left - (SETUP_WORD_WIDTH - width) / 2, top)
 end
+-- Scenes 1 and 2, each with a second line for quantise setup.
 front.labels_launch = {
 	offset = { LAUNCH_LEFT - 25, LAUNCH_TOP + BUTTON_HEIGHT + LABEL_GAP },
-	{ size = { 2240, 280 } },
+	{ size = { 2240, 315 } },
 }
 local OUTPUT_LETTERS = { "a", "b", "c", "d", "e", "f" }
 for output, letter in ipairs(OUTPUT_LETTERS) do
@@ -374,7 +375,7 @@ place_centred_word("fill_in", FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, 
 local CLEAR_TOP = LAUNCH_TOP + ROW_PITCH * 2
 front.lamp_clear = {
 	offset = { FILL_IN_LEFT, CLEAR_TOP },
-	{ path = "Side_Button_Clear_5frames", frames = 5 },
+	{ path = "Side_Button_Clear_8frames", frames = 8 },
 }
 front.click_clear = {
 	offset = { FILL_IN_LEFT, CLEAR_TOP },
@@ -388,7 +389,7 @@ place_centred_word("clear", FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, CL
 local DUPLICATE_TOP = LAUNCH_TOP + ROW_PITCH * 3
 front.lamp_duplicate = {
 	offset = { FILL_IN_LEFT, DUPLICATE_TOP },
-	{ path = "Side_Button_Duplicate_5frames", frames = 5 },
+	{ path = "Side_Button_Duplicate_8frames", frames = 8 },
 }
 front.click_duplicate = {
 	offset = { FILL_IN_LEFT, DUPLICATE_TOP },
@@ -402,7 +403,7 @@ place_centred_word("duplicate", FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2
 local QUANTISE_TOP = LAUNCH_TOP + ROW_PITCH * 4
 front.lamp_quantise = {
 	offset = { FILL_IN_LEFT, QUANTISE_TOP },
-	{ path = "Side_Button_Quantise_5frames", frames = 5 },
+	{ path = "Side_Button_Quantise_8frames", frames = 8 },
 }
 front.click_quantise = {
 	offset = { FILL_IN_LEFT, QUANTISE_TOP },
