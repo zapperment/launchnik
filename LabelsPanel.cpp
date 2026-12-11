@@ -2,6 +2,7 @@
 
 #include "Labels.h"
 #include "Launcher.h"
+#include "SetupWordPlaces.h"
 
 namespace {
 
@@ -16,23 +17,34 @@ const TJBox_Float32 kRowPitch = 250.0f;
 
 const char* const kOutputWords = "Labels_Output_Words_27frames";
 const char* const kLaunchWords = "Labels_Launch_Words_16frames";
+const char* const kSetupWords = "Labels_Setup_Words_27frames";
 
-// The grey of an unlit label, and the editing colours: yellow, orange, blue,
-// pink and turquoise.
-const TJBox_Color kUnlit = JBOX_COLOR_O(77, 77, 77);
-const TJBox_Color kEditingColours[CLauncher::kEditingColourCount] = {
-	JBOX_COLOR_O(250, 254, 7),
-	JBOX_COLOR_O(254, 136, 28),
-	JBOX_COLOR_O(5, 152, 254),
-	JBOX_COLOR_O(253, 58, 169),
-	JBOX_COLOR_O(33, 255, 194),
+// The colours of the labels, in the order of CLabels::ELabelColour, as
+// tools/make-label-strips.sh and tools/make-cv-labels.py have them.
+const TJBox_Color kLabelColours[CLabels::kLabelColourCount] = {
+	JBOX_COLOR_O(77, 77, 77),    // unlit
+	JBOX_COLOR_O(208, 208, 208), // white
+	JBOX_COLOR_O(26, 172, 8),    // green
+	JBOX_COLOR_O(75, 253, 88),   // step green
+	JBOX_COLOR_O(250, 254, 7),   // yellow
+	JBOX_COLOR_O(255, 94, 94),   // red
+	JBOX_COLOR_O(254, 136, 28),  // orange
+	JBOX_COLOR_O(5, 152, 254),   // blue
+	JBOX_COLOR_O(242, 37, 254),  // fuchsia
+	JBOX_COLOR_O(253, 58, 169),  // pink
+	JBOX_COLOR_O(33, 255, 194),  // turquoise
 };
 
-TJBox_Color Colour(int iColour, bool iLit) {
-	if (!iLit || iColour < 0 || iColour >= CLauncher::kEditingColourCount) {
-		return kUnlit;
+TJBox_Color LabelColour(int iColour) {
+	if (iColour < 0 || iColour >= CLabels::kLabelColourCount) {
+		return kLabelColours[CLabels::kLabelUnlit];
 	}
-	return kEditingColours[iColour];
+	return kLabelColours[iColour];
+}
+
+// An editing colour (0 yellow to 4 turquoise) if lit, otherwise grey.
+TJBox_Color Colour(int iColour, bool iLit) {
+	return LabelColour(iLit ? CLabels::EditingColour(iColour) : CLabels::kLabelUnlit);
 }
 
 void DrawWord(const TJBox_Image* iWords, int iWord, TJBox_Float32 iLeft, TJBox_Float32 iTop, TJBox_Color iColour) {
@@ -82,5 +94,28 @@ void DrawLaunchLabels(const TJBox_DisplayArgs& iArgs) {
 			: word.fKind == CLabels::kKind_Setting ? rows.fSettings : rows.fOverlay;
 		const TJBox_Float32 left = kMargin + kTrackPitch * word.fTrack - CLabels::kLaunchWordInset;
 		DrawWord(words, index, left, kRowPitch * word.fScene, Colour(rows.fColour, lit));
+	}
+}
+
+void DrawSetupLabels(const TJBox_DisplayArgs& iArgs) {
+	static_assert(kSetupWordPlaceCount == CLabels::kSetupWordCount, "SetupWordPlaces.h is out of date");
+	// One more for the zero JBox_GetSubstring adds.
+	char bytes[CLabels::kSetupWordCount + 1];
+	int length = 0;
+	if (iArgs.fDisplayInfo.fParamCount >= 1) {
+		const TJBox_UInt32 stored = JBox_GetStringLength(iArgs.fParams[0]);
+		if (stored == static_cast<TJBox_UInt32>(CLabels::kSetupWordCount)) {
+			JBox_GetSubstring(iArgs.fParams[0], 0, stored, bytes);
+			length = CLabels::kSetupWordCount;
+		}
+	}
+	int colours[CLabels::kSetupWordCount];
+	CLabels::DecodeSetup(bytes, length, colours);
+	const TJBox_Image* words = JBox_LoadImage(kSetupWords, CLabels::kSetupWordCount, nullptr);
+	if (words == nullptr) {
+		return;
+	}
+	for (int word = 0; word < CLabels::kSetupWordCount; ++word) {
+		DrawWord(words, word, kSetupWordPlaces[word].fLeft, kSetupWordPlaces[word].fTop, LabelColour(colours[word]));
 	}
 }

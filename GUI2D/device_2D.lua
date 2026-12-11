@@ -143,10 +143,29 @@ front.click_scenes = {
 -- the launch buttons are drawn word by word by displays that start 25 pixels
 -- left of the grid (see LabelsPanel.cpp and docs/adr/0016): one for scenes 1
 -- and 2, and one for each of scenes 3 to 8, which stand for the CV outputs A
--- to F, with two lines below every launch button. Each scene button has a
--- lamp of its own, 250 pixels wide and unlit, white or green.
+-- to F, with two lines below every launch button. Each scene button's label
+-- is 250 pixels wide and unlit, white or green.
 local LABEL_GAP = -8
 local SCENE_LABEL_WIDTH = 250
+
+-- The labels of the scene buttons, the lines beside the back button and the
+-- forward button and the captions of the side buttons, the function select
+-- buttons and the setup button are drawn word by word as well, by one display
+-- that covers them all (see LabelsPanel.cpp and docs/adr/0016). Each word
+-- stands in a frame of 300 by 30 pixels of GUI2D/Labels_Setup_Words_27frames.png,
+-- placed in it as tools/make-label-strips.sh places it: centred, or aligned
+-- on the right or the left. These are the frames' top-left corners, by name;
+-- setup_label_words below puts them in the order of the strip.
+local SETUP_WORD_WIDTH = 300
+local SETUP_WORD_HEIGHT = 30
+local setup_word_places = {}
+local function place_setup_word(name, left, top)
+	setup_word_places[name] = { left, top }
+end
+-- A word centred in an area width pixels wide, from left.
+local function place_centred_word(name, left, top, width)
+	place_setup_word(name, left - (SETUP_WORD_WIDTH - width) / 2, top)
+end
 front.labels_launch = {
 	offset = { LAUNCH_LEFT - 25, LAUNCH_TOP + BUTTON_HEIGHT + LABEL_GAP },
 	{ size = { 2240, 280 } },
@@ -168,13 +187,10 @@ front.transition_diagrams = {
 	{ path = "Transition_Diagrams_6frames", frames = 6 },
 }
 for scene = 1, ROW_COUNT do
-	front["label_scene" .. scene] = {
-		offset = {
-			SCENE_LEFT + (SCENE_WIDTH - SCENE_LABEL_WIDTH) / 2,
-			LAUNCH_TOP + ROW_PITCH * (scene - 1) + BUTTON_HEIGHT + LABEL_GAP,
-		},
-		{ path = "Label_Scene" .. scene .. "_3frames", frames = 3 },
-	}
+	place_centred_word("scene" .. scene,
+		SCENE_LEFT + (SCENE_WIDTH - SCENE_LABEL_WIDTH) / 2,
+		LAUNCH_TOP + ROW_PITCH * (scene - 1) + BUTTON_HEIGHT + LABEL_GAP,
+		SCENE_LABEL_WIDTH)
 end
 
 -- The names the user types (see "Track name", "Clip name" and "Scene name" in
@@ -305,16 +321,20 @@ front.click_back = {
 }
 
 -- Its labels, one line for each step it goes back to, stand to its left,
--- aligned on the right 10 pixels from the button and centred on it, in a
--- strip 20 pixels higher than the button at the top and the bottom; one line
--- is lit at a time (see tools/make-label-strips.sh).
+-- aligned on the right 10 pixels from the button and centred on it, a line
+-- every 29 pixels, their capitals 20 pixels high; one line is lit at a time.
 local STEP_LABEL_WIDTH = 300
 local STEP_LABEL_GAP = 10
-local STEP_LABEL_TOP = BACK_TOP - 20
-front.label_back = {
-	offset = { BACK_LEFT - STEP_LABEL_GAP - STEP_LABEL_WIDTH, STEP_LABEL_TOP },
-	{ path = "Label_Back_7frames", frames = 7 },
-}
+local STEP_PITCH = 29
+local STEP_CAP_HEIGHT = 20
+local function place_step_words(names, left)
+	local top = BACK_TOP + math.floor((BUTTON_HEIGHT - (#names - 1) * STEP_PITCH - STEP_CAP_HEIGHT) / 2)
+	for line, name in ipairs(names) do
+		place_setup_word(name, left, top + (line - 1) * STEP_PITCH)
+	end
+end
+place_step_words({ "back_launch", "back_pick_clip", "back_edit_clip", "back_fill_in", "back_landing", "back_intro" },
+	BACK_LEFT - STEP_LABEL_GAP - STEP_LABEL_WIDTH)
 
 -- The forward button stands beside it, above the second track, and looks
 -- like a scene button, which is the other way round; its labels stand to its
@@ -328,10 +348,8 @@ front.click_forward = {
 	offset = { FORWARD_LEFT, BACK_TOP },
 	{ size = { 130, 135 } },
 }
-front.label_forward = {
-	offset = { FORWARD_LEFT + 130 + STEP_LABEL_GAP, STEP_LABEL_TOP },
-	{ path = "Label_Forward_5frames", frames = 5 },
-}
+place_step_words({ "forward_fill_in", "forward_landing", "forward_intro", "forward_outro" },
+	FORWARD_LEFT + 130 + STEP_LABEL_GAP)
 
 -- The fill-in button stands to the left of scene 6, as far from the grid as
 -- the scene buttons are on the right. It is a side button: like a scene button
@@ -348,10 +366,7 @@ front.click_fill_in = {
 	offset = { FILL_IN_LEFT, FILL_IN_TOP },
 	{ size = { 130, 135 } },
 }
-front.caption_fill_in = {
-	offset = { FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, FILL_IN_TOP + BUTTON_HEIGHT + LABEL_GAP },
-	{ path = "Caption_Fill_In_2frames", frames = 2 },
-}
+place_centred_word("fill_in", FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, FILL_IN_TOP + BUTTON_HEIGHT + LABEL_GAP, CAPTION_WIDTH)
 
 -- The clear button is a side button like the fill-in button, above it, to
 -- the left of scene 3. Its caption is white, dark grey in setup mode,
@@ -365,10 +380,7 @@ front.click_clear = {
 	offset = { FILL_IN_LEFT, CLEAR_TOP },
 	{ size = { 130, 135 } },
 }
-front.caption_clear = {
-	offset = { FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, CLEAR_TOP + BUTTON_HEIGHT + LABEL_GAP },
-	{ path = "Caption_Clear_5frames", frames = 5 },
-}
+place_centred_word("clear", FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, CLEAR_TOP + BUTTON_HEIGHT + LABEL_GAP, CAPTION_WIDTH)
 
 -- The duplicate button is a side button like the clear button, below it, to
 -- the left of scene 4. Its caption is white, dark grey in setup mode, clear
@@ -382,10 +394,7 @@ front.click_duplicate = {
 	offset = { FILL_IN_LEFT, DUPLICATE_TOP },
 	{ size = { 130, 135 } },
 }
-front.caption_duplicate = {
-	offset = { FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, DUPLICATE_TOP + BUTTON_HEIGHT + LABEL_GAP },
-	{ path = "Caption_Duplicate_5frames", frames = 5 },
-}
+place_centred_word("duplicate", FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, DUPLICATE_TOP + BUTTON_HEIGHT + LABEL_GAP, CAPTION_WIDTH)
 
 -- The quantise button is a side button like the duplicate button, below it,
 -- to the left of scene 5. Its caption is white, dark grey in setup mode, clear
@@ -399,10 +408,7 @@ front.click_quantise = {
 	offset = { FILL_IN_LEFT, QUANTISE_TOP },
 	{ size = { 130, 135 } },
 }
-front.caption_quantise = {
-	offset = { FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, QUANTISE_TOP + BUTTON_HEIGHT + LABEL_GAP },
-	{ path = "Caption_Quantise_5frames", frames = 5 },
-}
+place_centred_word("quantise", FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, QUANTISE_TOP + BUTTON_HEIGHT + LABEL_GAP, CAPTION_WIDTH)
 
 -- The record button is a side button like the clear button, to the left of
 -- scene 8. Its caption is white, dark grey where a press does nothing, or red
@@ -416,10 +422,7 @@ front.click_record = {
 	offset = { FILL_IN_LEFT, RECORD_TOP },
 	{ size = { 130, 135 } },
 }
-front.caption_record = {
-	offset = { FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, RECORD_TOP + BUTTON_HEIGHT + LABEL_GAP },
-	{ path = "Caption_Record_6frames", frames = 6 },
-}
+place_centred_word("record", FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, RECORD_TOP + BUTTON_HEIGHT + LABEL_GAP, CAPTION_WIDTH)
 
 -- The function select buttons are side buttons in a row below the function
 -- buttons: MUTE below track 2, SOLO below track 3, STOP below track 8, each
@@ -428,7 +431,6 @@ front.caption_record = {
 -- white or in the colour of its function.
 local FUNCTION_SELECT_TOP = FUNCTION_TOP + FUNCTION_HEIGHT + 35
 local FUNCTION_SELECT_TRACKS = { stop = 8, mute = 2, solo = 3 }
-local FUNCTION_SELECT_CAPTIONS = { stop = "Caption_Stop_2frames", mute = "Caption_Mute_2frames", solo = "Caption_Solo_2frames" }
 for name, track in pairs(FUNCTION_SELECT_TRACKS) do
 	local left = LAUNCH_LEFT + TRACK_PITCH * (track - 1) + 38
 	front["lamp_function_select_" .. name] = {
@@ -439,10 +441,7 @@ for name, track in pairs(FUNCTION_SELECT_TRACKS) do
 		offset = { left, FUNCTION_SELECT_TOP },
 		{ size = { SCENE_WIDTH, BUTTON_HEIGHT } },
 	}
-	front["caption_function_select_" .. name] = {
-		offset = { left + (SCENE_WIDTH - CAPTION_WIDTH) / 2, FUNCTION_SELECT_TOP + BUTTON_HEIGHT + LABEL_GAP },
-		{ path = FUNCTION_SELECT_CAPTIONS[name], frames = 2 },
-	}
+	place_centred_word(name, left + (SCENE_WIDTH - CAPTION_WIDTH) / 2, FUNCTION_SELECT_TOP + BUTTON_HEIGHT + LABEL_GAP, CAPTION_WIDTH)
 end
 -- An invisible strip along the foot of the front panel, standing for every
 -- track's live state and the keyboard's controls, switches and foot
@@ -458,8 +457,6 @@ front.keyboard = {
 -- to its left, 8 pixels from it and 2 pixels above its vertical centre, in
 -- white, dark grey, green, yellow, orange, blue, pink or turquoise.
 local SETUP_LEFT = FILL_IN_LEFT + (SCENE_WIDTH - 70) / 2
-local SETUP_CAPTION_WIDTH = 125
-local SETUP_CAPTION_HEIGHT = 30
 front.lamp_setup = {
 	offset = { SETUP_LEFT, FUNCTION_TOP },
 	{ path = "Function_Button_29frames", frames = 29 },
@@ -468,10 +465,39 @@ front.click_setup = {
 	offset = { SETUP_LEFT, FUNCTION_TOP },
 	{ size = { 70, 75 } },
 }
-front.caption_setup = {
-	offset = { SETUP_LEFT - 8 - SETUP_CAPTION_WIDTH, FUNCTION_TOP + math.floor((75 - SETUP_CAPTION_HEIGHT) / 2) - 2 },
-	{ path = "Caption_Setup_8frames", frames = 8 },
+place_setup_word("setup", SETUP_LEFT - 8 - SETUP_WORD_WIDTH, FUNCTION_TOP + math.floor((75 - SETUP_WORD_HEIGHT) / 2) - 2)
+
+-- The words of the setup labels and captions in the order of the strip and of
+-- CLabels::kSetupWord*, { left, top } in pixels of the panel, and the display
+-- that draws them, covering all of them in multiples of five pixels, since
+-- one unit of its coordinate system is five pixels (see
+-- display_width_pixels in hdgui_2D.lua). tools/make-name-areas.lua writes
+-- them to SetupWordPlaces.h.
+setup_label_words = {}
+local SETUP_WORD_ORDER = {
+	"back_launch", "back_pick_clip", "back_edit_clip", "back_fill_in", "back_landing", "back_intro",
+	"forward_fill_in", "forward_landing", "forward_intro", "forward_outro",
+	"scene1", "scene2", "scene3", "scene4", "scene5", "scene6", "scene7", "scene8",
+	"fill_in", "clear", "duplicate", "quantise", "record", "stop", "mute", "solo", "setup",
 }
+local setup_bounds = nil
+for _, name in ipairs(SETUP_WORD_ORDER) do
+	local place = assert(setup_word_places[name], name)
+	table.insert(setup_label_words, { name = name, place[1], place[2] })
+	local right, bottom = place[1] + SETUP_WORD_WIDTH, place[2] + SETUP_WORD_HEIGHT
+	setup_bounds = setup_bounds or { place[1], place[2], right, bottom }
+	setup_bounds[1] = math.min(setup_bounds[1], place[1])
+	setup_bounds[2] = math.min(setup_bounds[2], place[2])
+	setup_bounds[3] = math.max(setup_bounds[3], right)
+	setup_bounds[4] = math.max(setup_bounds[4], bottom)
+end
+do
+	local left = math.floor(setup_bounds[1] / 5) * 5
+	local top = math.floor(setup_bounds[2] / 5) * 5
+	local right = math.ceil(setup_bounds[3] / 5) * 5
+	local bottom = math.ceil(setup_bounds[4] / 5) * 5
+	front.setup_labels = { offset = { left, top }, { size = { right - left, bottom - top } } }
+end
 
 -- The back panel is one picture, GUI2D/Launchnik_Back_Panel_1frame.png, with
 -- every caption, line and decoration drawn in; the widgets sit on it where its

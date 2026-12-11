@@ -44,12 +44,10 @@ texts = {
 	["text_setup"] = "Setup",
 	["text_setup_short"] = "Setup",
 	["text_setup_shortest"] = "Set",
-	["text_setup_caption"] = "Setup Caption",
 
 	["text_logo"] = "Logo",
 	["text_launch_labels"] = "Launch Button Labels",
 	["text_back_button"] = "Back Button",
-	["text_back_label"] = "Back Button Label",
 	["text_back_pressed_at"] = "Back Button Pressed At",
 
 	["text_fill_in"] = "Fill-In",
@@ -60,7 +58,6 @@ texts = {
 	["text_fill_in_light"] = "Fill-In Light",
 	["text_fill_in_light_short"] = "Fill Lgt",
 	["text_fill_in_light_shortest"] = "FlLg",
-	["text_fill_in_label"] = "Fill-In Caption",
 	["text_side_buttons_frame"] = "Side Buttons Frame",
 	["text_record"] = "Record",
 	["text_duplicate"] = "Duplicate",
@@ -74,7 +71,6 @@ texts = {
 	["text_forward_light"] = "Forward Light",
 	["text_forward_light_short"] = "Fwd Lgt",
 	["text_forward_light_shortest"] = "FwLg",
-	["text_forward_label"] = "Forward Button Label",
 
 	["text_selected_function"] = "Function",
 	["text_selected_function_short"] = "Function",
@@ -270,7 +266,6 @@ for scene = 1, 8 do
 	texts[light] = "Scene " .. scene .. " Light"
 	texts[light .. "_short"] = "Sc" .. scene .. " Lgt"
 	texts[light .. "_shortest"] = "SL" .. scene
-	texts["text_scene" .. scene .. "_label"] = "Scene " .. scene .. " Label"
 	texts["text_scene" .. scene .. "_name"] = "Scene " .. scene .. " Name"
 end
 

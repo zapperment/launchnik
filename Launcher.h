@@ -792,8 +792,8 @@ class CLauncher {
 	public: static const int kForwardLabelFrameCount = 5;
 	public: int GetForwardLabelFrame() const;
 
-	// The frame of the scene labels' film strip to show: 0 unlit, 1 white, 2
-	// green. Every label is green in clip picking; otherwise only the label of
+	// How a scene label is lit: 0 unlit, 1 white, 2 green (CLabels::SetupColours
+	// turns this and the frames of the other labels and captions into colours). Every label is green in clip picking; otherwise only the label of
 	// the current length is lit, in white.
 	public: static const int kSceneLabelFrameCount = 3;
 	public: int GetSceneLabelFrame(int iScene) const;

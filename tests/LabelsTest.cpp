@@ -4,6 +4,7 @@
 
 #include "../Labels.h"
 #include "../Launcher.h"
+#include "../SetupWordPlaces.h"
 
 #include "Check.h"
 
@@ -122,6 +123,144 @@ void TestTheStripsOfWordsHaveTheirFrames() {
 	// The middle of a launch word's frame is where tools/make-label-strips.sh
 	// always centred a label: 102 pixels into its button.
 	CHECK(L::kLaunchWordInset + 205 / 2 == 260 / 2);
+	CHECK(ImageSize("GUI2D/Labels_Setup_Words_27frames.png", width, height));
+	CHECK(L::kSetupWordCount == 27);
+	CHECK(width == L::kSetupWordWidth && height == L::kSetupWordCount * L::kSetupWordHeight);
+}
+
+void TestSetupWordsComeInOrder() {
+	CHECK(L::kFirstForwardWord == L::kFirstBackWord + L::kBackWordCount);
+	CHECK(L::kFirstSceneWord == L::kFirstForwardWord + L::kForwardWordCount);
+	CHECK(L::kFillInWord == L::kFirstSceneWord + CLauncher::kRowCount);
+	CHECK(L::kClearWord == L::kFillInWord + 1);
+	CHECK(L::kDuplicateWord == L::kClearWord + 1);
+	CHECK(L::kQuantiseWord == L::kDuplicateWord + 1);
+	CHECK(L::kRecordWord == L::kQuantiseWord + 1);
+	CHECK(L::kFirstFunctionSelectWord == L::kRecordWord + 1);
+	CHECK(L::kSetupWord == L::kFirstFunctionSelectWord + CLauncher::kFunctionSelectCount);
+	CHECK(L::kSetupWordCount == L::kSetupWord + 1);
+	CHECK(kSetupWordPlaceCount == L::kSetupWordCount);
+	// The lines beside the back button stand 29 pixels apart, aligned with
+	// those beside the forward button.
+	for (int line = 1; line < L::kBackWordCount; ++line) {
+		CHECK(kSetupWordPlaces[L::kFirstBackWord + line].fTop - kSetupWordPlaces[L::kFirstBackWord + line - 1].fTop == 29);
+	}
+	CHECK(kSetupWordPlaces[L::kFirstForwardWord].fTop == kSetupWordPlaces[L::kFirstBackWord + 1].fTop);
+}
+
+// The frames the lamps used to show, with every other part of the state in
+// launch mode.
+L::TSetupState LaunchModeState() {
+	L::TSetupState state = {};
+	state.fRecordState = CLauncher::kRecordReady;
+	return state;
+}
+
+void TestLaunchModeShowsWhiteCaptions() {
+	int colours[L::kSetupWordCount];
+	L::SetupColours(LaunchModeState(), colours);
+	for (int word = L::kFirstBackWord; word < L::kFirstSceneWord; ++word) {
+		CHECK(colours[word] == L::kLabelUnlit);
+	}
+	for (int scene = 0; scene < CLauncher::kRowCount; ++scene) {
+		CHECK(colours[L::kFirstSceneWord + scene] == L::kLabelUnlit);
+	}
+	for (int word = L::kFillInWord; word < L::kSetupWordCount; ++word) {
+		CHECK(colours[word] == L::kLabelWhite);
+	}
+}
+
+void TestOneStepLineIsLitAtATime() {
+	const int back[] = { L::kLabelWhite, L::kLabelStepGreen, L::kLabelYellow, L::kLabelOrange, L::kLabelBlue, L::kLabelPink };
+	for (int frame = 0; frame <= L::kBackWordCount; ++frame) {
+		L::TSetupState state = LaunchModeState();
+		state.fBackLabel = frame;
+		int colours[L::kSetupWordCount];
+		L::SetupColours(state, colours);
+		for (int line = 0; line < L::kBackWordCount; ++line) {
+			CHECK(colours[L::kFirstBackWord + line] == (line == frame - 1 ? back[line] : L::kLabelUnlit));
+		}
+	}
+	const int forward[] = { L::kLabelOrange, L::kLabelBlue, L::kLabelPink, L::kLabelTurquoise };
+	for (int frame = 0; frame <= L::kForwardWordCount; ++frame) {
+		L::TSetupState state = LaunchModeState();
+		state.fForwardLabel = frame;
+		int colours[L::kSetupWordCount];
+		L::SetupColours(state, colours);
+		for (int line = 0; line < L::kForwardWordCount; ++line) {
+			CHECK(colours[L::kFirstForwardWord + line] == (line == frame - 1 ? forward[line] : L::kLabelUnlit));
+		}
+	}
+}
+
+void TestCaptionsFollowTheirFrames() {
+	L::TSetupState state = LaunchModeState();
+	int colours[L::kSetupWordCount];
+
+	state.fSceneLabels[2] = 1;
+	state.fFillInLabel = 1;
+	state.fFunctionSelectCaptions[CLauncher::kFunctionMute] = 1;
+	L::SetupColours(state, colours);
+	CHECK(colours[L::kFirstSceneWord + 2] == L::kLabelWhite);
+	CHECK(colours[L::kFirstSceneWord + 3] == L::kLabelUnlit);
+	CHECK(colours[L::kFillInWord] == L::kLabelOrange);
+	CHECK(colours[L::kFirstFunctionSelectWord + CLauncher::kFunctionStop] == L::kLabelWhite);
+	CHECK(colours[L::kFirstFunctionSelectWord + CLauncher::kFunctionMute] == L::kLabelYellow);
+
+	state = LaunchModeState();
+	state.fSceneLabels[0] = 2;
+	state.fSideButtons = CLauncher::kSideButtonsElsewhere;
+	state.fRecordState = CLauncher::kRecordInactive;
+	state.fSetupCaption = 2;
+	L::SetupColours(state, colours);
+	CHECK(colours[L::kFirstSceneWord] == L::kLabelGreen);
+	CHECK(colours[L::kClearWord] == L::kLabelUnlit);
+	CHECK(colours[L::kDuplicateWord] == L::kLabelUnlit);
+	CHECK(colours[L::kQuantiseWord] == L::kLabelUnlit);
+	CHECK(colours[L::kRecordWord] == L::kLabelUnlit);
+	CHECK(colours[L::kSetupWord] == L::kLabelStepGreen);
+
+	const int modes[] = { CLauncher::kSideButtonsClearMode, CLauncher::kSideButtonsDuplicateMode, CLauncher::kSideButtonsQuantiseMode };
+	const int lit[] = { L::kLabelRed, L::kLabelFuchsia, L::kLabelTurquoise };
+	for (int mode = 0; mode < 3; ++mode) {
+		state = LaunchModeState();
+		state.fSideButtons = modes[mode];
+		L::SetupColours(state, colours);
+		for (int other = 0; other < 3; ++other) {
+			CHECK(colours[L::kClearWord + other] == (other == mode ? lit[mode] : L::kLabelUnlit));
+		}
+	}
+
+	state = LaunchModeState();
+	state.fRecordState = CLauncher::kRecordArmed;
+	state.fSetupCaption = 7;
+	state.fFunctionSelectCaptions[CLauncher::kFunctionStop] = 1;
+	state.fFunctionSelectCaptions[CLauncher::kFunctionSolo] = 1;
+	L::SetupColours(state, colours);
+	CHECK(colours[L::kRecordWord] == L::kLabelRed);
+	CHECK(colours[L::kSetupWord] == L::kLabelTurquoise);
+	CHECK(colours[L::kFirstFunctionSelectWord + CLauncher::kFunctionStop] == L::kLabelRed);
+	CHECK(colours[L::kFirstFunctionSelectWord + CLauncher::kFunctionSolo] == L::kLabelBlue);
+}
+
+void TestSetupColoursSurviveTheRealtimeString() {
+	int colours[L::kSetupWordCount];
+	for (int word = 0; word < L::kSetupWordCount; ++word) {
+		colours[word] = word % L::kLabelColourCount;
+	}
+	char bytes[L::kSetupWordCount];
+	L::EncodeSetup(colours, bytes);
+	int decoded[L::kSetupWordCount];
+	L::DecodeSetup(bytes, L::kSetupWordCount, decoded);
+	for (int word = 0; word < L::kSetupWordCount; ++word) {
+		CHECK(bytes[word] >= 'A' && bytes[word] < 'A' + L::kLabelColourCount);
+		CHECK(decoded[word] == colours[word]);
+	}
+	// Until the realtime code has written the string, everything is unlit.
+	L::DecodeSetup(bytes, 0, decoded);
+	for (int word = 0; word < L::kSetupWordCount; ++word) {
+		CHECK(decoded[word] == L::kLabelUnlit);
+	}
 }
 
 } // namespace
@@ -133,6 +272,11 @@ int main() {
 	TestLaunchWordsBelongToTheirButtons();
 	TestOutputWordsComeInOrder();
 	TestTheStripsOfWordsHaveTheirFrames();
+	TestSetupWordsComeInOrder();
+	TestLaunchModeShowsWhiteCaptions();
+	TestOneStepLineIsLitAtATime();
+	TestCaptionsFollowTheirFrames();
+	TestSetupColoursSurviveTheRealtimeString();
 
 	return ReportChecks("Labels");
 }

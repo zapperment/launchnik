@@ -62,4 +62,76 @@ class CLabels {
 	// and starts kLaunchWordInset pixels left of its button, so that its
 	// middle is the button's.
 	public: static const int kLaunchWordInset = 28;
+
+	// The colours a label is drawn in: the grey of an unlit label, white, the
+	// green of the scene labels in clip picking, the brighter green of clip
+	// picking, the editing colours and the colours of the side buttons and
+	// the function select buttons.
+	public: enum ELabelColour {
+		kLabelUnlit,
+		kLabelWhite,
+		kLabelGreen,
+		kLabelStepGreen,
+		kLabelYellow,
+		kLabelRed,
+		kLabelOrange,
+		kLabelBlue,
+		kLabelFuchsia,
+		kLabelPink,
+		kLabelTurquoise,
+		kLabelColourCount
+	};
+	// The colour of each editing colour (0 yellow, 1 orange, 2 blue, 3 pink,
+	// 4 turquoise).
+	public: static ELabelColour EditingColour(int iColour);
+
+	// GUI2D/Labels_Setup_Words_27frames.png: the words of the setup labels
+	// and captions, each in a frame of kSetupWordWidth by kSetupWordHeight
+	// pixels, placed in it as on the panel. In this order: the lines beside
+	// the back button, LAUNCH to SET INTRO; those beside the forward button,
+	// SET FILL-IN to SET OUTRO; the labels of the scene buttons, 16 BARS to
+	// IMMEDIATE; the captions FILL-IN, CLEAR, DUPLICATE, QUANTISE, RECORD,
+	// STOP, MUTE, SOLO and SETUP. SetupWordPlaces.h says where each stands.
+	public: static const int kSetupWordCount = 27;
+	public: static const int kFirstBackWord = 0;
+	public: static const int kBackWordCount = 6;
+	public: static const int kFirstForwardWord = 6;
+	public: static const int kForwardWordCount = 4;
+	public: static const int kFirstSceneWord = 10;
+	public: static const int kFillInWord = 18;
+	public: static const int kClearWord = 19;
+	public: static const int kDuplicateWord = 20;
+	public: static const int kQuantiseWord = 21;
+	public: static const int kRecordWord = 22;
+	// STOP, MUTE and SOLO, in the order of CLauncher::kFunctionStop and on.
+	public: static const int kFirstFunctionSelectWord = 23;
+	public: static const int kSetupWord = 26;
+	public: static const int kSetupWordWidth = 300;
+	public: static const int kSetupWordHeight = 30;
+
+	// Where a word's frame stands, in pixels of the panel.
+	public: struct TPlace {
+		float fLeft;
+		float fTop;
+	};
+
+	// What the realtime code knows about the setup labels and captions: the
+	// frames CLauncher gives for them, as the lamps that showed them used to
+	// show them.
+	public: struct TSetupState {
+		int fSetupCaption;
+		int fBackLabel;
+		int fForwardLabel;
+		int fFillInLabel;
+		int fSideButtons;
+		int fRecordState;
+		int fFunctionSelectCaptions[3];
+		int fSceneLabels[8];
+	};
+	// The colour of each word, an ELabelColour.
+	public: static void SetupColours(const TSetupState& iState, int oColours[kSetupWordCount]);
+	// The colours as the realtime string setup_labels holds them, one letter
+	// each from 'A', and back; a missing or unknown letter is unlit.
+	public: static void EncodeSetup(const int iColours[kSetupWordCount], char oBytes[kSetupWordCount]);
+	public: static void DecodeSetup(const char* iBytes, int iLength, int oColours[kSetupWordCount]);
 };

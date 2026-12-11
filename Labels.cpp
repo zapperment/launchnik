@@ -43,3 +43,102 @@ CLabels::TLaunchWord CLabels::LaunchWord(int iWord) {
 	const int setting = iWord - 1;
 	return { kKind_Setting, setting % lastTrack, setting / lastTrack };
 }
+
+CLabels::ELabelColour CLabels::EditingColour(int iColour) {
+	static const ELabelColour kEditing[CLauncher::kEditingColourCount] = {
+		kLabelYellow, kLabelOrange, kLabelBlue, kLabelPink, kLabelTurquoise,
+	};
+	if (iColour < 0 || iColour >= CLauncher::kEditingColourCount) {
+		return kLabelUnlit;
+	}
+	return kEditing[iColour];
+}
+
+namespace {
+
+// The colour of entry iFrame of iColours, or unlit beyond it.
+CLabels::ELabelColour Pick(const CLabels::ELabelColour* iColours, int iCount, int iFrame) {
+	return iFrame >= 0 && iFrame < iCount ? iColours[iFrame] : CLabels::kLabelUnlit;
+}
+
+} // namespace
+
+void CLabels::SetupColours(const TSetupState& iState, int oColours[kSetupWordCount]) {
+	for (int word = 0; word < kSetupWordCount; ++word) {
+		oColours[word] = kLabelUnlit;
+	}
+
+	// One line beside the back button is lit at a time, the line of the step
+	// it goes back to, in that step's colour; likewise beside the forward
+	// button. Frame 0 lights none.
+	static const ELabelColour kBack[kBackWordCount] = {
+		kLabelWhite, kLabelStepGreen, kLabelYellow, kLabelOrange, kLabelBlue, kLabelPink,
+	};
+	if (iState.fBackLabel >= 1 && iState.fBackLabel <= kBackWordCount) {
+		oColours[kFirstBackWord + iState.fBackLabel - 1] = kBack[iState.fBackLabel - 1];
+	}
+	static const ELabelColour kForward[kForwardWordCount] = {
+		kLabelOrange, kLabelBlue, kLabelPink, kLabelTurquoise,
+	};
+	if (iState.fForwardLabel >= 1 && iState.fForwardLabel <= kForwardWordCount) {
+		oColours[kFirstForwardWord + iState.fForwardLabel - 1] = kForward[iState.fForwardLabel - 1];
+	}
+
+	static const ELabelColour kScene[] = { kLabelUnlit, kLabelWhite, kLabelGreen };
+	for (int scene = 0; scene < CLauncher::kRowCount; ++scene) {
+		oColours[kFirstSceneWord + scene] = Pick(kScene, 3, iState.fSceneLabels[scene]);
+	}
+
+	static const ELabelColour kFillIn[] = { kLabelWhite, kLabelOrange };
+	oColours[kFillInWord] = Pick(kFillIn, 2, iState.fFillInLabel);
+
+	// The side buttons' captions are white in launch mode; elsewhere each is
+	// lit in its own mode only.
+	static const ELabelColour kClear[CLauncher::kSideButtonsFrameCount] = {
+		kLabelWhite, kLabelUnlit, kLabelRed, kLabelUnlit, kLabelUnlit,
+	};
+	static const ELabelColour kDuplicate[CLauncher::kSideButtonsFrameCount] = {
+		kLabelWhite, kLabelUnlit, kLabelUnlit, kLabelFuchsia, kLabelUnlit,
+	};
+	static const ELabelColour kQuantise[CLauncher::kSideButtonsFrameCount] = {
+		kLabelWhite, kLabelUnlit, kLabelUnlit, kLabelUnlit, kLabelTurquoise,
+	};
+	oColours[kClearWord] = Pick(kClear, CLauncher::kSideButtonsFrameCount, iState.fSideButtons);
+	oColours[kDuplicateWord] = Pick(kDuplicate, CLauncher::kSideButtonsFrameCount, iState.fSideButtons);
+	oColours[kQuantiseWord] = Pick(kQuantise, CLauncher::kSideButtonsFrameCount, iState.fSideButtons);
+
+	// Dark grey while a press does nothing, white while it would start
+	// something, red in record mode, while armed and while recording.
+	static const ELabelColour kRecord[CLauncher::kRecordStateCount] = {
+		kLabelUnlit, kLabelWhite, kLabelWhite, kLabelRed, kLabelRed, kLabelRed,
+	};
+	oColours[kRecordWord] = Pick(kRecord, CLauncher::kRecordStateCount, iState.fRecordState);
+
+	// White, or lit in the colour of the function while it is selected.
+	static const ELabelColour kFunction[CLauncher::kFunctionSelectCount] = {
+		kLabelRed, kLabelYellow, kLabelBlue,
+	};
+	for (int function = 0; function < CLauncher::kFunctionSelectCount; ++function) {
+		oColours[kFirstFunctionSelectWord + function] =
+			iState.fFunctionSelectCaptions[function] == 1 ? kFunction[function] : kLabelWhite;
+	}
+
+	static const ELabelColour kSetup[CLauncher::kSetupCaptionFrameCount] = {
+		kLabelWhite, kLabelUnlit, kLabelStepGreen, kLabelYellow, kLabelOrange, kLabelBlue, kLabelPink, kLabelTurquoise,
+	};
+	oColours[kSetupWord] = Pick(kSetup, CLauncher::kSetupCaptionFrameCount, iState.fSetupCaption);
+}
+
+void CLabels::EncodeSetup(const int iColours[kSetupWordCount], char oBytes[kSetupWordCount]) {
+	for (int word = 0; word < kSetupWordCount; ++word) {
+		const int colour = iColours[word] >= 0 && iColours[word] < kLabelColourCount ? iColours[word] : kLabelUnlit;
+		oBytes[word] = static_cast<char>('A' + colour);
+	}
+}
+
+void CLabels::DecodeSetup(const char* iBytes, int iLength, int oColours[kSetupWordCount]) {
+	for (int word = 0; word < kSetupWordCount; ++word) {
+		const int colour = word < iLength ? iBytes[word] - 'A' : kLabelUnlit;
+		oColours[word] = colour >= 0 && colour < kLabelColourCount ? colour : kLabelUnlit;
+	}
+}

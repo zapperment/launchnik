@@ -45,13 +45,17 @@ void JBox_Export_Draw(const TJBox_DisplayArgs* iArgs) {
 	else if (iArgs->fDisplayInfo.fID == kDisplayID_LaunchLabels) {
 		DrawLaunchLabels(*iArgs);
 	}
+	else if (iArgs->fDisplayInfo.fID == kDisplayID_SetupLabels) {
+		DrawSetupLabels(*iArgs);
+	}
 }
 
 void JBox_Export_Gesture(TJBox_GestureArgs* iArgs) {
 	// These are only for reading.
 	if (iArgs->fDisplayInfo.fID == kDisplayID_BigDisplay
 		|| iArgs->fDisplayInfo.fID == kDisplayID_OutputLabels
-		|| iArgs->fDisplayInfo.fID == kDisplayID_LaunchLabels) {
+		|| iArgs->fDisplayInfo.fID == kDisplayID_LaunchLabels
+		|| iArgs->fDisplayInfo.fID == kDisplayID_SetupLabels) {
 		return;
 	}
 	if (iArgs->fDisplayInfo.fID == kDisplayID_FrontNames) {
