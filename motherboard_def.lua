@@ -250,9 +250,8 @@ document_properties.selected_function = jbox.number{
 }
 add_remote_item("selected_function", "Function")
 
--- The frames the front panel shows of the function select buttons and of
--- their captions: 0 = white, 1 = in the
--- colour of the function while it is chosen. Computed by the realtime code.
+-- The frames the front panel shows of the function select buttons, computed
+-- by the realtime code. Their captions are in setup_labels.
 for index, name in ipairs(FUNCTIONS) do
 	rt_properties["function_select_" .. name .. "_light_frame"] = jbox.number{
 		property_tag = 75 + index - 1,
@@ -260,13 +259,6 @@ for index, name in ipairs(FUNCTIONS) do
 		steps = LIGHT_FRAME_COUNT,
 		ui_name = jbox.ui_text("text_function_select_" .. name),
 		ui_type = plain_number(LIGHT_FRAME_COUNT - 1),
-	}
-	rt_properties["function_select_" .. name .. "_caption_frame"] = jbox.number{
-		property_tag = 80 + index - 1,
-		default = 0,
-		steps = 2,
-		ui_name = jbox.ui_text("text_function_select_" .. name),
-		ui_type = plain_number(1),
 	}
 end
 
@@ -336,24 +328,14 @@ rt_properties.forward_light = jbox.number{
 }
 add_remote_item("forward_light", "Forward Light")
 
--- The frames the front panel shows of the two buttons, and of their
--- captions: FILL-IN is 0 = white, 1 =
--- orange; the forward button's labels 0 = unlit, 1 = SET FILL-IN in orange, 2
--- = SET LANDING in blue, 3 = SET INTRO in pink, 4 = SET OUTRO in turquoise.
+-- The frames the front panel shows of the two buttons. Their labels are in
+-- setup_labels.
 rt_properties.fill_in_light_frame = jbox.number{
 	property_tag = 70,
 	default = 0,
 	steps = LIGHT_FRAME_COUNT,
 	ui_name = jbox.ui_text("text_fill_in_light"),
 	ui_type = plain_number(LIGHT_FRAME_COUNT - 1),
-}
-
-rt_properties.fill_in_label_frame = jbox.number{
-	property_tag = 71,
-	default = 0,
-	steps = 2,
-	ui_name = jbox.ui_text("text_fill_in_label"),
-	ui_type = plain_number(1),
 }
 
 rt_properties.forward_light_frame = jbox.number{
@@ -364,13 +346,6 @@ rt_properties.forward_light_frame = jbox.number{
 	ui_type = plain_number(LIGHT_FRAME_COUNT - 1),
 }
 
-rt_properties.forward_label_frame = jbox.number{
-	property_tag = 73,
-	default = 0,
-	steps = 5,
-	ui_name = jbox.ui_text("text_forward_label"),
-	ui_type = plain_number(4),
-}
 
 -- The frame the front panel shows of the clear button, the duplicate button,
 -- the quantise button and their captions, computed by the realtime code: 0 =
@@ -448,26 +423,17 @@ rt_properties.record_state = jbox.number{
 }
 add_remote_item("record_state", "Record State")
 
--- The frames the front panel shows of the setup button and of its caption,
--- computed by the realtime code. The button is dim green in launch mode, dark
--- in clear mode and duplicate mode, and in setup mode vibrant in the mode
--- colour of the step; its caption is 0 = white (launch mode), 1 = dark grey,
--- then 2 = green, 3 = yellow, 4 = orange, 5 = blue, 6 = pink, 7 = turquoise.
--- Not Remote items: a codec can tell them from the setup state.
+-- The frame the front panel shows of the setup button, computed by the
+-- realtime code. The button is dim green in launch mode, dark in clear mode
+-- and duplicate mode, and in setup mode vibrant in the mode colour of the
+-- step; its caption is in setup_labels. Not a Remote item: a codec can tell
+-- it from the setup state.
 rt_properties.setup_light_frame = jbox.number{
 	property_tag = 51,
 	default = 0,
 	steps = LIGHT_FRAME_COUNT,
 	ui_name = jbox.ui_text("text_setup"),
 	ui_type = plain_number(LIGHT_FRAME_COUNT - 1),
-}
-
-rt_properties.setup_caption_frame = jbox.number{
-	property_tag = 88,
-	default = 0,
-	steps = 8,
-	ui_name = jbox.ui_text("text_setup_caption"),
-	ui_type = plain_number(7),
 }
 
 -- The labels and the logo, computed by the realtime code. The logo shows the
@@ -547,18 +513,6 @@ gui_properties.back_pressed_at = jbox.number{
 	ui_type = plain_number(4194303),
 }
 
--- Its labels, one line for each step it goes back to, lit in the colour of
--- the button: 0 = all unlit, 1 = LAUNCH in white, 2 = PICK CLIP in green, 3 =
--- EDIT CLIP in yellow, 4 = SET FILL-IN in orange, 5 = SET LANDING in blue, 6 =
--- SET INTRO in pink.
-rt_properties.back_label_frame = jbox.number{
-	property_tag = 56,
-	default = 0,
-	steps = 7,
-	ui_name = jbox.ui_text("text_back_label"),
-	ui_type = plain_number(6),
-}
-
 -- The labels of the rows of the CV outputs, lit only in clip editing,
 -- fill-in editing, landing editing, intro editing and outro editing of what
 -- there is to edit: 0 = unlit, then in yellow, orange, blue, pink and
@@ -635,15 +589,16 @@ rt_properties.name_changes = jbox.number{
 	ui_type = plain_number(255),
 }
 
-for scene = 1, ROW_COUNT do
-	rt_properties["scene" .. scene .. "_label_frame"] = jbox.number{
-		property_tag = 60 + scene,
-		default = 0,
-		steps = 3,
-		ui_name = jbox.ui_text("text_scene" .. scene .. "_label"),
-		ui_type = plain_number(2),
-	}
-end
+-- The colour of each word of the setup labels and captions: the labels of
+-- the scene buttons, the lines beside the back button and the forward button,
+-- and the captions of the side buttons, the function select buttons and the
+-- setup button, as the letters CLabels::EncodeSetup makes, one for each word
+-- (see docs/adr/0016). One string instead of a number for each label, so
+-- that the display drawing them, which covers most of the panel, lists only
+-- one value. A realtime string has no tag.
+rt_properties.setup_labels = jbox.string{
+	max_size = 27,
+}
 
 for track = 1, TRACK_COUNT do
 	-- What the user last chose on the track. Saved with the song, automatable,

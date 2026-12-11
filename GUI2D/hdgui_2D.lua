@@ -1,9 +1,11 @@
 format_version = "2.0"
 
--- The words of the labels below the launch buttons, drawn by LabelsPanel.cpp.
+-- The words of the labels below the launch buttons, and of the setup labels
+-- and captions, drawn by LabelsPanel.cpp.
 custom_display_images = {
 	jbox.image{ path = "Labels_Launch_Words_16frames" },
 	jbox.image{ path = "Labels_Output_Words_27frames" },
+	jbox.image{ path = "Labels_Setup_Words_27frames" },
 }
 
 local TRACK_COUNT = 8
@@ -52,10 +54,6 @@ table.insert(front_widgets, jbox.sequence_meter{
 	graphics = { node = "lamp_setup" },
 	value = "/custom_properties/setup_light_frame",
 })
-table.insert(front_widgets, jbox.sequence_meter{
-	graphics = { node = "caption_setup" },
-	value = "/custom_properties/setup_caption_frame",
-})
 for track = 1, TRACK_COUNT do
 	table.insert(front_widgets, jbox.sequence_meter{
 		graphics = { node = "lamp_track" .. track .. "_function" },
@@ -81,31 +79,15 @@ table.insert(front_widgets, jbox.sequence_meter{
 	value = "/custom_properties/back_button_frame",
 })
 table.insert(front_widgets, jbox.sequence_meter{
-	graphics = { node = "label_back" },
-	value = "/custom_properties/back_label_frame",
-})
-table.insert(front_widgets, jbox.sequence_meter{
 	graphics = { node = "lamp_forward" },
 	value = "/custom_properties/forward_light_frame",
-})
-table.insert(front_widgets, jbox.sequence_meter{
-	graphics = { node = "label_forward" },
-	value = "/custom_properties/forward_label_frame",
 })
 table.insert(front_widgets, jbox.sequence_meter{
 	graphics = { node = "lamp_fill_in" },
 	value = "/custom_properties/fill_in_light_frame",
 })
 table.insert(front_widgets, jbox.sequence_meter{
-	graphics = { node = "caption_fill_in" },
-	value = "/custom_properties/fill_in_label_frame",
-})
-table.insert(front_widgets, jbox.sequence_meter{
 	graphics = { node = "lamp_clear" },
-	value = "/custom_properties/side_buttons_frame",
-})
-table.insert(front_widgets, jbox.sequence_meter{
-	graphics = { node = "caption_clear" },
 	value = "/custom_properties/side_buttons_frame",
 })
 table.insert(front_widgets, jbox.sequence_meter{
@@ -113,23 +95,11 @@ table.insert(front_widgets, jbox.sequence_meter{
 	value = "/custom_properties/record_state",
 })
 table.insert(front_widgets, jbox.sequence_meter{
-	graphics = { node = "caption_record" },
-	value = "/custom_properties/record_state",
-})
-table.insert(front_widgets, jbox.sequence_meter{
 	graphics = { node = "lamp_duplicate" },
 	value = "/custom_properties/side_buttons_frame",
 })
 table.insert(front_widgets, jbox.sequence_meter{
-	graphics = { node = "caption_duplicate" },
-	value = "/custom_properties/side_buttons_frame",
-})
-table.insert(front_widgets, jbox.sequence_meter{
 	graphics = { node = "lamp_quantise" },
-	value = "/custom_properties/side_buttons_frame",
-})
-table.insert(front_widgets, jbox.sequence_meter{
-	graphics = { node = "caption_quantise" },
 	value = "/custom_properties/side_buttons_frame",
 })
 
@@ -139,10 +109,6 @@ for _, name in ipairs(FUNCTIONS) do
 	table.insert(front_widgets, jbox.sequence_meter{
 		graphics = { node = "lamp_function_select_" .. name },
 		value = "/custom_properties/function_select_" .. name .. "_light_frame",
-	})
-	table.insert(front_widgets, jbox.sequence_meter{
-		graphics = { node = "caption_function_select_" .. name },
-		value = "/custom_properties/function_select_" .. name .. "_caption_frame",
 	})
 end
 
@@ -170,12 +136,22 @@ table.insert(front_widgets, jbox.sequence_meter{
 	graphics = { node = "transition_diagrams" },
 	value = "/custom_properties/transition_diagrams_frame",
 })
-for scene = 1, ROW_COUNT do
-	table.insert(front_widgets, jbox.sequence_meter{
-		graphics = { node = "label_scene" .. scene },
-		value = "/custom_properties/scene" .. scene .. "_label_frame",
-	})
-end
+-- The labels of the scene buttons, the lines beside the back button and the
+-- forward button, and the captions of the side buttons, the function select
+-- buttons and the setup button, drawn by LabelsPanel.cpp from the colour of
+-- each word, which the realtime code writes (see CLabels::EncodeSetup). It
+-- covers most of the panel, so it lists only that one value, and lies below
+-- every display that takes clicks.
+table.insert(front_widgets, jbox.custom_display{
+	graphics = { node = "setup_labels" },
+	background = "transparent",
+	display_width_pixels = 3015 / 5,
+	display_height_pixels = 2545 / 5,
+	display_id = 23,
+	values = { "/custom_properties/setup_labels" },
+	show_remote_box = false,
+	show_automation_rect = false,
+})
 
 -- Clicks on the launch buttons, the scene buttons, the setup button, the
 -- clear button, the duplicate button, the quantise button, the back button and

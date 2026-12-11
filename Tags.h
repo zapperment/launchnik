@@ -11,17 +11,13 @@ const TJBox_Tag kCustomPropsTag_Length = 52;
 const TJBox_Tag kCustomPropsTag_LogoFrame = 53;
 const TJBox_Tag kCustomPropsTag_LaunchLabelsFrame = 54;
 const TJBox_Tag kCustomPropsTag_BackButtonFrame = 55;
-const TJBox_Tag kCustomPropsTag_BackLabelFrame = 56;
 const TJBox_Tag kCustomPropsTag_FillIn = 57;
 const TJBox_Tag kCustomPropsTag_FillInLight = 58;
 const TJBox_Tag kCustomPropsTag_ForwardLight = 59;
 const TJBox_Tag kCustomPropsTag_FillInLightFrame = 70;
-const TJBox_Tag kCustomPropsTag_FillInLabelFrame = 71;
 const TJBox_Tag kCustomPropsTag_ForwardLightFrame = 72;
-const TJBox_Tag kCustomPropsTag_ForwardLabelFrame = 73;
 const TJBox_Tag kCustomPropsTag_Function = 74;
 const TJBox_Tag kCustomPropsTag_SideButtonsFrame = 84;
-const TJBox_Tag kCustomPropsTag_SetupCaptionFrame = 88;
 const TJBox_Tag kCustomPropsTag_BackPressedAt = 89;
 const TJBox_Tag kCustomPropsTag_TransitionDiagramsFrame = 150;
 const TJBox_Tag kCustomPropsTag_ShownClip = 151;
@@ -53,15 +49,6 @@ inline TJBox_Tag KeyboardSwitchTag(int iSwitch) {
 // Functions are numbered as in Launcher.h.
 inline TJBox_Tag FunctionSelectLightFrameTag(int iFunction) {
 	return 75 + iFunction;
-}
-
-inline TJBox_Tag FunctionSelectCaptionFrameTag(int iFunction) {
-	return 80 + iFunction;
-}
-
-// Scenes are numbered from 1, like rows.
-inline TJBox_Tag SceneLabelFrameTag(int iScene) {
-	return 60 + iScene;
 }
 
 // CV outputs are numbered from 0 here, as in Launcher.h, and from 1 in the

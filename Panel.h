@@ -43,6 +43,11 @@ const TJBox_DisplayID kDisplayID_LaunchLabels = 20;
 const TJBox_DisplayID kDisplayID_RecordButton = 21;
 // The quantise button.
 const TJBox_DisplayID kDisplayID_QuantiseButton = 22;
+// The labels of the scene buttons, the lines beside the back button and the
+// forward button, and the captions of the side buttons, the function select
+// buttons and the setup button (see LabelsPanel.h). It lies below every
+// display that takes clicks and takes none itself.
+const TJBox_DisplayID kDisplayID_SetupLabels = 23;
 
 void HandlePanelGesture(TJBox_GestureArgs& iArgs);
 

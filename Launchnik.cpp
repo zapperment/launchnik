@@ -66,24 +66,23 @@ CLaunchnik::CLaunchnik(TJBox_Float32 iSampleRate)
 	fSampleRate(iSampleRate),
 	fIsFirstBatch(true),
 	fWrittenSetupLightFrame(kNothingWritten),
-	fWrittenSetupCaptionFrame(kNothingWritten),
 	fWrittenLogoFrame(kNothingWritten),
 	fWrittenLaunchLabelsFrame(kNothingWritten),
 	fWrittenBackButtonFrame(kNothingWritten),
-	fWrittenBackLabelFrame(kNothingWritten),
 	fWrittenFillInLight(kNothingWritten),
 	fWrittenFillInLightFrame(kNothingWritten),
-	fWrittenFillInLabelFrame(kNothingWritten),
 	fWrittenSideButtonsFrame(kNothingWritten),
 	fWrittenRecordState(kNothingWritten),
 	fWrittenForwardLight(kNothingWritten),
 	fWrittenForwardLightFrame(kNothingWritten),
-	fWrittenForwardLabelFrame(kNothingWritten),
 	fWrittenTransitionDiagramsFrame(kNothingWritten),
 	fWrittenShownClip(kNothingWritten),
 	fBigDisplay(JBox_MakePropertyRef(fCustomProps, "big_display")),
 	fHasWrittenBigDisplay(false),
 	fBatchesSinceBigDisplay(0),
+	fSetupLabels(JBox_MakePropertyRef(fCustomProps, "setup_labels")),
+	fHasWrittenSetupLabels(false),
+	fBatchesSinceSetupLabels(0),
 	fNameChanges(0),
 	fHasNameChanged(false),
 	fWrittenNameChanges(kNothingWritten)
@@ -111,11 +110,9 @@ CLaunchnik::CLaunchnik(TJBox_Float32 iSampleRate)
 	for (int scene = 0; scene < CLauncher::kRowCount; ++scene) {
 		fWrittenSceneLights[scene] = kNothingWritten;
 		fWrittenSceneLightFrames[scene] = kNothingWritten;
-		fWrittenSceneLabelFrames[scene] = kNothingWritten;
 	}
 	for (int function = 0; function < CLauncher::kFunctionSelectCount; ++function) {
 		fWrittenFunctionSelectLightFrames[function] = kNothingWritten;
-		fWrittenFunctionSelectCaptionFrames[function] = kNothingWritten;
 	}
 }
 
@@ -394,14 +391,19 @@ void CLaunchnik::Write(TJBox_Tag iTag, TJBox_Int32 iValue, TJBox_Int32& ioWritte
 	}
 }
 
-void CLaunchnik::WriteBigDisplay() {
+bool CLaunchnik::MayWriteString(int& ioBatchesSince, bool iHasWritten) const {
 	// A little longer than the 25 milliseconds the host asks for.
 	const int minimumBatches = static_cast<int>(0.03 * fSampleRate / kBatchSize) + 1;
-	if (fBatchesSinceBigDisplay < minimumBatches) {
-		++fBatchesSinceBigDisplay;
-		if (fHasWrittenBigDisplay) {
-			return;
-		}
+	if (ioBatchesSince < minimumBatches) {
+		++ioBatchesSince;
+		return !iHasWritten;
+	}
+	return true;
+}
+
+void CLaunchnik::WriteBigDisplay() {
+	if (!MayWriteString(fBatchesSinceBigDisplay, fHasWrittenBigDisplay)) {
+		return;
 	}
 	CBigDisplay::TState state;
 	for (int output = 0; output < CLauncher::kOutputCount; ++output) {
@@ -419,15 +421,45 @@ void CLaunchnik::WriteBigDisplay() {
 	JBox_SetRTStringData(fBigDisplay, CBigDisplay::kStateSize, bytes);
 }
 
+void CLaunchnik::WriteSetupLabels() {
+	if (!MayWriteString(fBatchesSinceSetupLabels, fHasWrittenSetupLabels)) {
+		return;
+	}
+	CLabels::TSetupState state;
+	state.fSetupCaption = fLauncher.GetSetupCaptionFrame();
+	state.fBackLabel = fLauncher.GetBackLabelFrame();
+	state.fForwardLabel = fLauncher.GetForwardLabelFrame();
+	state.fFillInLabel = fLauncher.GetFillInLabelFrame();
+	state.fSideButtons = fLauncher.GetSideButtonsFrame();
+	state.fRecordState = fLauncher.GetRecordState();
+	for (int function = 0; function < CLauncher::kFunctionSelectCount; ++function) {
+		state.fFunctionSelectCaptions[function] = fLauncher.GetFunctionSelectCaptionFrame(function);
+	}
+	for (int scene = 1; scene <= CLauncher::kRowCount; ++scene) {
+		state.fSceneLabels[scene - 1] = fLauncher.GetSceneLabelFrame(scene);
+	}
+	int colours[CLabels::kSetupWordCount];
+	CLabels::SetupColours(state, colours);
+	char bytes[CLabels::kSetupWordCount];
+	CLabels::EncodeSetup(colours, bytes);
+	if (fHasWrittenSetupLabels && std::memcmp(bytes, fWrittenSetupLabels, CLabels::kSetupWordCount) == 0) {
+		return;
+	}
+	std::memcpy(fWrittenSetupLabels, bytes, CLabels::kSetupWordCount);
+	fHasWrittenSetupLabels = true;
+	fBatchesSinceSetupLabels = 0;
+	JBox_SetRTStringData(fSetupLabels, CLabels::kSetupWordCount, reinterpret_cast<const TJBox_UInt8*>(bytes));
+}
+
 void CLaunchnik::WriteOutputs() {
 	WriteBigDisplay();
+	WriteSetupLabels();
 	if (fHasNameChanged) {
 		fNameChanges = (fNameChanges + 1) % 256;
 		fHasNameChanged = false;
 	}
 	Write(kCustomPropsTag_NameChanges, fNameChanges, fWrittenNameChanges);
 	Write(kCustomPropsTag_SetupLightFrame, fLauncher.GetSetupLightFrame(), fWrittenSetupLightFrame);
-	Write(kCustomPropsTag_SetupCaptionFrame, fLauncher.GetSetupCaptionFrame(), fWrittenSetupCaptionFrame);
 
 	const TJBox_Int32 logoFrame = fLauncher.GetLogoFrame();
 	if (logoFrame != fWrittenLogoFrame) {
@@ -447,20 +479,12 @@ void CLaunchnik::WriteOutputs() {
 		JBox_StoreMOMPropertyByTag(fCustomProps, kCustomPropsTag_BackButtonFrame, JBox_MakeNumber(backButtonFrame));
 	}
 
-	const TJBox_Int32 backLabelFrame = fLauncher.GetBackLabelFrame();
-	if (backLabelFrame != fWrittenBackLabelFrame) {
-		fWrittenBackLabelFrame = backLabelFrame;
-		JBox_StoreMOMPropertyByTag(fCustomProps, kCustomPropsTag_BackLabelFrame, JBox_MakeNumber(backLabelFrame));
-	}
-
 	Write(kCustomPropsTag_FillInLight, fLauncher.GetFillInLightValue(), fWrittenFillInLight);
 	Write(kCustomPropsTag_FillInLightFrame, fLauncher.GetFillInLightFrame(), fWrittenFillInLightFrame);
-	Write(kCustomPropsTag_FillInLabelFrame, fLauncher.GetFillInLabelFrame(), fWrittenFillInLabelFrame);
 	Write(kCustomPropsTag_SideButtonsFrame, fLauncher.GetSideButtonsFrame(), fWrittenSideButtonsFrame);
 	Write(kCustomPropsTag_RecordState, fLauncher.GetRecordState(), fWrittenRecordState);
 	Write(kCustomPropsTag_ForwardLight, fLauncher.GetForwardLightValue(), fWrittenForwardLight);
 	Write(kCustomPropsTag_ForwardLightFrame, fLauncher.GetForwardLightFrame(), fWrittenForwardLightFrame);
-	Write(kCustomPropsTag_ForwardLabelFrame, fLauncher.GetForwardLabelFrame(), fWrittenForwardLabelFrame);
 	Write(kCustomPropsTag_TransitionDiagramsFrame, fLauncher.GetTransitionDiagramsFrame(), fWrittenTransitionDiagramsFrame);
 	// 0 for no shown clip, otherwise the button index plus one.
 	Write(kCustomPropsTag_ShownClip, fLauncher.GetShownButton() + 1, fWrittenShownClip);
@@ -470,7 +494,6 @@ void CLaunchnik::WriteOutputs() {
 
 	for (int function = 0; function < CLauncher::kFunctionSelectCount; ++function) {
 		Write(FunctionSelectLightFrameTag(function), fLauncher.GetFunctionSelectLightFrame(function), fWrittenFunctionSelectLightFrames[function]);
-		Write(FunctionSelectCaptionFrameTag(function), fLauncher.GetFunctionSelectCaptionFrame(function), fWrittenFunctionSelectCaptionFrames[function]);
 	}
 
 	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
@@ -512,12 +535,6 @@ void CLaunchnik::WriteOutputs() {
 		if (frame != fWrittenSceneLightFrames[scene - 1]) {
 			fWrittenSceneLightFrames[scene - 1] = frame;
 			JBox_StoreMOMPropertyByTag(fCustomProps, SceneLightFrameTag(scene), JBox_MakeNumber(frame));
-		}
-
-		const TJBox_Int32 labelFrame = fLauncher.GetSceneLabelFrame(scene);
-		if (labelFrame != fWrittenSceneLabelFrames[scene - 1]) {
-			fWrittenSceneLabelFrames[scene - 1] = labelFrame;
-			JBox_StoreMOMPropertyByTag(fCustomProps, SceneLabelFrameTag(scene), JBox_MakeNumber(labelFrame));
 		}
 	}
 }
