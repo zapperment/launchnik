@@ -434,10 +434,13 @@ class CLauncher {
 	// to the destination's stands for a clear in clear mode instead, which
 	// no duplicate can be (see docs/adr/0017). Above the pairs lie the
 	// quantises of quantise mode: kQuantiseFirst plus 8 times the track, or
-	// kDuplicateScene, plus the row, 0..7 (see docs/adr/0018).
+	// kDuplicateScene, plus the row, 0..7 (see docs/adr/0018). The last
+	// value, kUndoPair, stands for a double-click on the clear button (see
+	// docs/adr/0020).
 	public: static const int kDuplicateScene = kTrackCount;
 	public: static const int kQuantiseFirst = (kTrackCount + 1) * kRowCount * kRowCount;
-	public: static const int kDuplicatePairCount = kQuantiseFirst + (kTrackCount + 1) * kRowCount;
+	public: static const int kUndoPair = kQuantiseFirst + (kTrackCount + 1) * kRowCount;
+	public: static const int kDuplicatePairCount = kUndoPair + 1;
 	public: static const int kDuplicateCounts = 3;
 	public: static const int kDuplicateCount = 1 + kDuplicateCounts * kDuplicatePairCount;
 	// The duplicate property that copying the launch button of iTrack in
@@ -476,6 +479,15 @@ class CLauncher {
 	// launch button holds a clip, and so may a new default quantisation (see
 	// SetQuantisation()). Taking it leaves none waiting.
 	public: int TakeQuantiseMessage(int iTrack);
+	// The duplicate property that a double-click on the clear button writes
+	// while it holds iCurrent.
+	public: static int UndoOf(int iCurrent);
+	// The undo message waiting for a track's control output: 1, or 0 if
+	// there is none. A new duplicate property that stands for a double-click
+	// on the clear button leaves one waiting for the track of the most recent
+	// record clip, if a record clip has recorded since the song was opened,
+	// whatever its output A does. Taking it leaves none waiting.
+	public: int TakeUndoMessage(int iTrack);
 
 	// The default quantisation and the quantise setting, as one number, the
 	// way the patch, the panel and control surfaces keep them (see
@@ -1151,6 +1163,10 @@ class CLauncher {
 	private: int fDuplicateMessages[kTrackCount];
 	private: int fClearMessages[kTrackCount];
 	private: int fQuantiseMessages[kTrackCount];
+	private: int fUndoMessages[kTrackCount];
+	// The track of the most recent record clip once it started recording,
+	// or -1; not saved.
+	private: int fUndoTrack;
 	// Which launch buttons were emptied in this batch, so that a clear that
 	// arrives after its clip changes still finds the clips it cleared.
 	private: bool fEmptied[kTrackCount][kRowCount];

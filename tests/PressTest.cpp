@@ -337,6 +337,21 @@ void TestClearButtonSwitchesBetweenLaunchModeAndClearMode() {
 	CHECK(IsNoChange(CPress::ClearButton(CLauncher::SetupForLandingEditing(3, 6))));
 }
 
+// The second click of a double-click leaves the clear mode the first
+// entered and asks for the undo message; elsewhere it is a plain press.
+void TestDoubleClickOnTheClearButtonUndoes() {
+	const CPress::TChanges undo = CPress::ClearButtonDoubleClick(kClearMode, 0);
+	CHECK(undo.fCount == 2);
+	CHECK(IsChange(undo.fChanges[0], CPress::kSetup, 0, kLaunchMode));
+	CHECK(IsChange(undo.fChanges[1], CPress::kDuplicate, 0, CLauncher::UndoOf(0)));
+	const CPress::TChanges next = CPress::ClearButtonDoubleClick(kClearMode, CLauncher::UndoOf(0));
+	CHECK(IsChange(next.fChanges[1], CPress::kDuplicate, 0, CLauncher::UndoOf(CLauncher::UndoOf(0))));
+	const CPress::TChanges enter = CPress::ClearButtonDoubleClick(kLaunchMode, 0);
+	CHECK(enter.fCount == 1);
+	CHECK(IsChange(enter.fChanges[0], CPress::kSetup, 0, kClearMode));
+	CHECK(CPress::ClearButtonDoubleClick(kClipPicking, 0).fCount == 0);
+}
+
 void TestBackButtonLeavesClearMode() {
 	CHECK(IsNoChange(CPress::SetupButton(kClearMode)));
 	CHECK(IsChange(CPress::BackButton(kClearMode), CPress::kSetup, 0, kLaunchMode));
@@ -1232,6 +1247,7 @@ int main() {
 	TestSceneButtonDoesNothingInClipEditing();
 	TestSceneButtonInClipPickingChoosesItsLengthAndLeavesSetupMode();
 	TestClearButtonSwitchesBetweenLaunchModeAndClearMode();
+	TestDoubleClickOnTheClearButtonUndoes();
 	TestBackButtonLeavesClearMode();
 	TestClearModeEmptiesThePressedLaunchButtonAndReturns();
 	TestClearModeLeavesAnEmptyLaunchButtonEmpty();

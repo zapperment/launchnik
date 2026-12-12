@@ -560,8 +560,19 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 		Apply(CPress::SetupButton(setup), customProps, iArgs);
 		return;
 	}
+	// The second click of a double-click, which the host tells, leaves the
+	// clear mode the first entered and sends the undo message, in one step
+	// of the undo history (docs/adr/0020).
 	if (iArgs.fDisplayInfo.fID == kDisplayID_ClearButton) {
 		iArgs.fConsumeFlag = true;
+		if (iArgs.fTapDouble && setup == CLauncher::kSetupClearMode) {
+			const CPress::TChanges changes = CPress::ClearButtonDoubleClick(setup, LoadNumber(customProps, kCustomPropsTag_Duplicate));
+			for (int i = 0; i < changes.fCount; ++i) {
+				Apply(changes.fChanges[i], customProps, iArgs);
+			}
+			iArgs.fGestureNameKey = "gesture_undo_recording";
+			return;
+		}
 		Apply(CPress::ClearButton(setup), customProps, iArgs);
 		iArgs.fGestureNameKey = "gesture_clear_mode";
 		return;

@@ -388,7 +388,7 @@ add_remote_item("record", "Record")
 
 -- The last duplicate, which tells the realtime code to send the duplicate
 -- message to Launchnik Rec'n'Run (see CLauncher::SetDuplicate): 0 = none,
--- otherwise 1 + 648 times a count, 0..2, that each duplicate moves on by
+-- otherwise 1 + 649 times a count, 0..2, that each duplicate moves on by
 -- one, plus 64 times the track of a launch button that was copied (0..7),
 -- or 8 for a scene, plus 8 times the source's row (0..7), plus the
 -- destination's (0..7). Undo takes the count back, which the realtime code
@@ -398,10 +398,12 @@ add_remote_item("record", "Record")
 -- Above those 576 lie the quantises of quantise mode: 576 plus 8 times the
 -- track of a launch button (0..7), or 8 for a scene, plus the row (0..7),
 -- which tell the realtime code to send the quantise message (docs/adr/0018);
--- so the count goes in steps of 648. Written by the panel and by control
--- surfaces with every duplicate, clear and quantise; not saved and not
--- automatable.
-local DUPLICATE_VALUES = 9 * ROW_COUNT * ROW_COUNT + 9 * ROW_COUNT
+-- above those 648 lies 648 itself, a double-click on the clear button, which
+-- tells it to send the undo message (docs/adr/0020); so the count goes in
+-- steps of 649. Written by the panel and by control surfaces with every
+-- duplicate, clear, quantise and double-click on the clear button; not saved
+-- and not automatable.
+local DUPLICATE_VALUES = 9 * ROW_COUNT * ROW_COUNT + 9 * ROW_COUNT + 1
 document_properties.duplicate = jbox.number{
 	property_tag = 156,
 	default = 0,

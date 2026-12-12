@@ -435,6 +435,19 @@ CPress::TChange CPress::ClearButton(int iSetup) {
 	return kNoChange;
 }
 
+CPress::TChanges CPress::ClearButtonDoubleClick(int iSetup, int iCurrentDuplicate) {
+	TChanges changes;
+	changes.fCount = 0;
+	const TChange press = ClearButton(iSetup);
+	if (press.fProperty != kNothing) {
+		changes.fChanges[changes.fCount++] = press;
+	}
+	if (iSetup == CLauncher::kSetupClearMode) {
+		changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::UndoOf(iCurrentDuplicate));
+	}
+	return changes;
+}
+
 CPress::TChange CPress::DuplicateButton(int iSetup) {
 	if (iSetup == CLauncher::kSetupLaunchMode) {
 		return MakeChange(kSetup, 0, CLauncher::kSetupSourcePicking);

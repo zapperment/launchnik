@@ -5396,12 +5396,14 @@ void TestQuantiseMessages() {
 	launcher.SetCVMode(3, 0, CLauncher::kCVModeRecNRun);
 	launcher.SetCVMode(5, 0, CLauncher::kCVModeRecNRun);
 	launcher.Advance(Stopped());
-	// The quantises lie above the 576 pairs of duplicates and clears.
-	CHECK(CLauncher::kDuplicatePairCount == 648);
-	CHECK(CLauncher::kDuplicateCount == 1 + 3 * 648);
+	// The quantises lie above the 576 pairs of duplicates and clears, and
+	// the undo above them.
+	CHECK(CLauncher::kUndoPair == 648);
+	CHECK(CLauncher::kDuplicatePairCount == 649);
+	CHECK(CLauncher::kDuplicateCount == 1 + 3 * 649);
 	CHECK(CLauncher::QuantiseOfButton(3, 6, 0) == 1 + 576 + 3 * 8 + 5);
 	CHECK(CLauncher::QuantiseOfScene(6, 0) == 1 + 576 + 8 * 8 + 5);
-	CHECK(CLauncher::QuantiseOfScene(8, CLauncher::kDuplicateCount - 1) == CLauncher::kDuplicateCount - 1 - 2 * 648);
+	CHECK(CLauncher::QuantiseOfScene(8, CLauncher::kDuplicateCount - 1) == 1 + 576 + 8 * 8 + 7);
 	// A launch button of a Rec'n'Run track that holds a clip: its pattern.
 	const int first = CLauncher::QuantiseOfButton(3, 6, 0);
 	launcher.SetDuplicate(first);
@@ -5444,6 +5446,52 @@ void TestQuantiseMessages() {
 	}
 }
 
+void TestUndoMessages() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.SetLive(2, true);
+	CHECK(CLauncher::UndoOf(0) == 1 + 648);
+	CHECK(CLauncher::UndoOf(CLauncher::kDuplicateCount - 1) == 1 + 648);
+	// Before any record clip has recorded, a double-click sends nothing.
+	int duplicate = CLauncher::UndoOf(0);
+	launcher.SetDuplicate(duplicate);
+	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+		CHECK(launcher.TakeUndoMessage(track) == 0);
+	}
+	// Armed is not enough.
+	PlayThrough(launcher, kBar, kBar + 100);
+	int pick = 0;
+	PickRecordClip(launcher, 2, 4, pick);
+	launcher.Advance(Playing(kBar + 100));
+	duplicate = CLauncher::UndoOf(duplicate);
+	launcher.SetDuplicate(duplicate);
+	CHECK(launcher.TakeUndoMessage(2) == 0);
+	// Once it records, the undo goes to its track, whatever output A does,
+	// also after recording ended.
+	PlayThrough(launcher, kBar + 120, kInterval + kBatch / 2);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordRecording);
+	duplicate = CLauncher::UndoOf(duplicate);
+	launcher.SetDuplicate(duplicate);
+	CHECK(launcher.TakeUndoMessage(2) == 1);
+	CHECK(launcher.TakeUndoMessage(2) == 0);
+	CHECK(launcher.TakeUndoMessage(1) == 0);
+	CHECK(launcher.TakeClearMessage(2) == 0);
+	CHECK(launcher.TakeQuantiseMessage(2) == 0);
+	CHECK(launcher.TakeDuplicateMessage(2) == 0);
+	PlayThrough(launcher, kInterval + 2 * kBatch, 2 * kInterval + kBatch);
+	CHECK(launcher.GetRecordState() != CLauncher::kRecordRecording);
+	const int before = duplicate;
+	duplicate = CLauncher::UndoOf(duplicate);
+	launcher.SetDuplicate(duplicate);
+	CHECK(launcher.TakeUndoMessage(2) == 1);
+	// Undoing the double-click in Reason sends nothing; redoing it sends
+	// the undo message again.
+	launcher.SetDuplicate(before);
+	CHECK(launcher.TakeUndoMessage(2) == 0);
+	launcher.SetDuplicate(duplicate);
+	CHECK(launcher.TakeUndoMessage(2) == 1);
+}
+
 int main() {
 	TestRecNRunModeEmitsThePatternOfTheRow();
 	TestRecNRunModeLightsTheRowInYellow();
@@ -5453,6 +5501,7 @@ int main() {
 	TestQuantiseModeLights();
 	TestQuantiseButtonLights();
 	TestQuantiseMessages();
+	TestUndoMessages();
 	TestAutoQuantisesThePatternsOfLiveTracks();
 	TestQuantiseSetupIsAStepOfSetupMode();
 	TestQuantiseSetupLights();
