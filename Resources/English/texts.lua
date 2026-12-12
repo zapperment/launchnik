@@ -141,6 +141,7 @@ texts = {
 	["gesture_relaunch"] = "Relaunch clip",
 	["gesture_show"] = "Show clip",
 	["gesture_clear_mode"] = "Change clear mode",
+	["gesture_undo_recording"] = "Undo Rec'n'Run recording",
 	["gesture_clear_clip"] = "Clear clip",
 	["gesture_clear_scene"] = "Clear scene",
 	["gesture_duplicate_mode"] = "Change duplicate mode",

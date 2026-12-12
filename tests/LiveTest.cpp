@@ -529,6 +529,31 @@ void TestClearMessages() {
 	CHECK(listener.GetController(CLive::kDuplicateNumber) == 0);
 }
 
+void TestUndoMessages() {
+	CLive live;
+	CListener listener(0);
+	Connect(live, listener);
+	Run(live, listener, 30);
+	// Undo messages wait their turn with clear messages, in order.
+	live.Clear(0, 3);
+	live.Undo(0, 1);
+	live.Undo(0, 0);
+	live.Undo(0, 2);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kClearNumber) == 3);
+	CHECK(listener.GetController(CLive::kUndoNumber) != 1);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kClearNumber) == 0);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kUndoNumber) == 1);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kUndoNumber) == 0);
+	// Nonsense was ignored, and becoming live sends no message again.
+	live.SetLive(0, true);
+	Run(live, listener, 40);
+	CHECK(listener.GetController(CLive::kUndoNumber) == 0);
+}
+
 void TestQuantiseMessages() {
 	CLive live;
 	CListener listener(0);
@@ -573,6 +598,7 @@ void TestQuantiseMessages() {
 int main() {
 	TestDuplicateMessages();
 	TestClearMessages();
+	TestUndoMessages();
 	TestQuantiseMessages();
 	TestNewDeviceHasNoTrackLive();
 	TestOutputsSendTheHandshake();

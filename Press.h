@@ -268,6 +268,12 @@ class CPress {
 	public: static TChange SetupButton(int iSetup);
 	// From launch mode to clear mode and back. Elsewhere it does nothing.
 	public: static TChange ClearButton(int iSetup);
+	// The second press of a double-click on the clear button: in clear mode,
+	// entered by the first, back to launch mode and the duplicate property
+	// that tells the realtime code to send the undo message, while it holds
+	// iCurrentDuplicate (see docs/adr/0020); elsewhere what ClearButton()
+	// does.
+	public: static TChanges ClearButtonDoubleClick(int iSetup, int iCurrentDuplicate);
 	// From launch mode to duplicate mode, and from either step of it back.
 	// Elsewhere it does nothing.
 	public: static TChange DuplicateButton(int iSetup);

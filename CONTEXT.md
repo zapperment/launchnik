@@ -218,7 +218,7 @@ The way of working in which the user picks what to make **empty**: a **launch bu
 _Avoid_: Clear picking, delete mode, clip picking (that is the first step of setup mode)
 
 **Clear button**:
-The button to the left of **scene** 3, above the **fill-in button**, that switches from **launch mode** to **clear mode** and back. Its **light** is dim white in launch mode, vibrant red in clear mode, and dark in **setup mode**, **duplicate mode** and **quantise mode**, where a click does nothing. Its caption CLEAR is white, red in clear mode, and dark grey in setup mode, duplicate mode and quantise mode. It cannot be automated.
+The button to the left of **scene** 3, above the **fill-in button**, that switches from **launch mode** to **clear mode** and back. Its **light** is dim white in launch mode, vibrant red in clear mode, and dark in **setup mode**, **duplicate mode** and **quantise mode**, where a click does nothing. Its caption CLEAR is white, red in clear mode, and dark grey in setup mode, duplicate mode and quantise mode. It cannot be automated. Double-clicking it in launch mode enters clear mode and leaves it again, clearing nothing, and sends the **undo message**, in one step of the undo history; what counts as a double-click is the computer's setting. A double-tap on the clear button of a control surface, the second tap within 400 milliseconds of the first, does the same.
 _Avoid_: Delete button, erase button
 
 **Record button**:
@@ -250,6 +250,10 @@ _Avoid_: Copy message, duplicate command
 **Clear message**:
 What the **control output** of a track whose output A is in **Rec'n'Run mode** sends to Launchnik Rec'n'Run at the moment **clear mode** clears a launch button of the track that holds a **clip**: the pattern of its row, so that Rec'n'Run erases it. Like the **duplicate message**, it is sent also while the track is not **live**, and never sent again. Undoing the clear in Reason brings the clip back but not what Rec'n'Run erased.
 _Avoid_: Erase message, delete message
+
+**Undo message**:
+What the **control output** of the track of the most recent **record clip** sends to Launchnik Rec'n'Run when the **clear button** is double-clicked, so that Rec'n'Run takes back its newest change not yet kept, such as the take just recorded, as a click on its UNDO button does. Launchnik remembers that track until the song is closed, without saving it; while no record clip has recorded since the song was opened, the double-click sends nothing. Like the **record message**, it is sent also while the track is not **live**. An undo cannot be undone, in Reason or otherwise.
+_Avoid_: Kill message, undo command, Reason's undo
 
 **Quantise message**:
 What the **control output** of a track whose output A is in **Rec'n'Run mode** sends to Launchnik Rec'n'Run at the moment **quantise mode** quantises a launch button of the track that holds a **clip**, alone or with its **scene**: the pattern of its row, with the **quantisation** that Rec'n'Run is to give it. Like the **clear message**, it is sent also while the track is not **live**, and never sent again. Undoing the quantise in Reason does not take back what Rec'n'Run quantised.

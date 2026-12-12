@@ -47,6 +47,9 @@ class CLive {
 	// record and each quantise message, and not followed by 0 (see
 	// docs/adr/0019).
 	public: static const int kQuantisationNumber = 107;
+	// The undo message for Launchnik Rec'n'Run: 0 for none, 1 to undo its
+	// newest step not yet kept (see docs/adr/0020).
+	public: static const int kUndoNumber = 108;
 	public: static int ControlNumber(int iControl);
 	public: static int SwitchNumber(int iSwitch);
 
@@ -98,6 +101,9 @@ class CLive {
 	// duplicate and clear messages, right after a quantisation message that
 	// carries iQuantisation (see CLauncher::GetQuantiseQuantisation).
 	public: void Quantise(int iTrack, int iMessage, int iQuantisation);
+	// Sends the undo message, if iMessage is 1 (see
+	// CLauncher::TakeUndoMessage), followed by 0.
+	public: void Undo(int iTrack, int iMessage);
 	public: bool IsLive(int iTrack) const;
 
 	// Moves on by one batch: works out what the live outputs emit.
