@@ -602,6 +602,17 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 		for (int track = 0; track < CLauncher::kTrackCount; ++track) {
 			hasRecNRunTrack = hasRecNRunTrack || LoadNumber(customProps, CVModeTag(track, 0)) == CLauncher::kCVModeRecNRun;
 		}
+		// The second click of a double-click leaves the quantise mode the
+		// first entered and sends the bake message, in one step of the undo
+		// history (docs/adr/0022).
+		if (iArgs.fTapDouble && setup == CLauncher::kSetupQuantiseMode) {
+			const CPress::TChanges changes = CPress::QuantiseButtonDoubleClick(setup, hasRecNRunTrack, LoadNumber(customProps, kCustomPropsTag_Duplicate));
+			for (int i = 0; i < changes.fCount; ++i) {
+				Apply(changes.fChanges[i], customProps, iArgs);
+			}
+			iArgs.fGestureNameKey = "gesture_bake_recording";
+			return;
+		}
 		const CPress::TChange change = CPress::QuantiseButton(setup, hasRecNRunTrack, LoadNumber(customProps, kCustomPropsTag_Duplicate));
 		Apply(change, customProps, iArgs);
 		iArgs.fGestureNameKey = change.fProperty == CPress::kDuplicate ? "gesture_show_alert" : "gesture_quantise_mode";

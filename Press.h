@@ -286,6 +286,12 @@ class CPress {
 	// quantise, so that the big display shows an alert box (see
 	// docs/adr/0021). Elsewhere it does nothing.
 	public: static TChange QuantiseButton(int iSetup, bool iHasRecNRunTrack, int iCurrentDuplicate);
+	// The second press of a double-click on the quantise button: in quantise
+	// mode, entered by the first, back to launch mode and the duplicate
+	// property that tells the realtime code to send the bake message, while
+	// it holds iCurrentDuplicate (see docs/adr/0022); elsewhere what
+	// QuantiseButton() does.
+	public: static TChanges QuantiseButtonDoubleClick(int iSetup, bool iHasRecNRunTrack, int iCurrentDuplicate);
 	// What a press of the record button means, which CLauncher's record
 	// state, iRecordState, says: from launch mode to record mode if a track
 	// can record, from record mode back, and while a record clip is armed or

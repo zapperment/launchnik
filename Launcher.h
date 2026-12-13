@@ -442,13 +442,15 @@ class CLauncher {
 	// docs/adr/0020). Above it, kRefusedRecordPair and kRefusedQuantisePair
 	// stand for a press of the record button or the quantise button that
 	// could not do what it does, so that the big display shows an alert box
-	// (see docs/adr/0021).
+	// (see docs/adr/0021), and kBakePair, the last, for a double-click on the
+	// quantise button (see docs/adr/0022).
 	public: static const int kDuplicateScene = kTrackCount;
 	public: static const int kQuantiseFirst = (kTrackCount + 1) * kRowCount * kRowCount;
 	public: static const int kUndoPair = kQuantiseFirst + (kTrackCount + 1) * kRowCount;
 	public: static const int kRefusedRecordPair = kUndoPair + 1;
 	public: static const int kRefusedQuantisePair = kRefusedRecordPair + 1;
-	public: static const int kDuplicatePairCount = kRefusedQuantisePair + 1;
+	public: static const int kBakePair = kRefusedQuantisePair + 1;
+	public: static const int kDuplicatePairCount = kBakePair + 1;
 	public: static const int kDuplicateCounts = 3;
 	public: static const int kDuplicateCount = 1 + kDuplicateCounts * kDuplicatePairCount;
 	// The duplicate property that copying the launch button of iTrack in
@@ -500,6 +502,15 @@ class CLauncher {
 	// of the quantise button, writes while it holds iCurrent.
 	public: static int RefusedRecordOf(int iCurrent);
 	public: static int RefusedQuantiseOf(int iCurrent);
+	// The duplicate property that a double-click on the quantise button
+	// writes while it holds iCurrent.
+	public: static int BakeOf(int iCurrent);
+	// The bake message waiting for a track's control output: the pattern of
+	// the most recent record clip's row, 1..8, or 0 if there is none. A new
+	// duplicate property that stands for a double-click on the quantise
+	// button leaves one waiting for that clip's track, as for the undo
+	// message (see TakeUndoMessage()). Taking it leaves none waiting.
+	public: int TakeBakeMessage(int iTrack);
 
 	// The alert box of the big display: which message it shows, or none. A
 	// new duplicate property that stands for a refused press shows one for
@@ -1197,9 +1208,11 @@ class CLauncher {
 	private: int fClearMessages[kTrackCount];
 	private: int fQuantiseMessages[kTrackCount];
 	private: int fUndoMessages[kTrackCount];
-	// The track of the most recent record clip once it started recording,
-	// or -1; not saved.
+	private: int fBakeMessages[kTrackCount];
+	// The track and row of the most recent record clip once it started
+	// recording, or -1; not saved.
 	private: int fUndoTrack;
+	private: int fUndoRow;
 	private: EAlert fAlert;
 	private: double fAlertSecondsLeft;
 	// Which launch buttons were emptied in this batch, so that a clear that

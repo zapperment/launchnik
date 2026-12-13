@@ -421,6 +421,31 @@ void TestQuantiseButtonSwitchesBetweenClipPickingAndQuantiseSetup() {
 	CHECK(IsNoChange(CPress::ForwardButton(kQuantiseSetup, true)));
 }
 
+// The second click of a double-click leaves the quantise mode the first
+// entered and asks for the bake message; elsewhere it is a plain press.
+void TestDoubleClickOnTheQuantiseButtonBakes() {
+	const CPress::TChanges bake = CPress::QuantiseButtonDoubleClick(kQuantiseMode, true, 0);
+	CHECK(bake.fCount == 2);
+	CHECK(IsChange(bake.fChanges[0], CPress::kSetup, 0, kLaunchMode));
+	CHECK(IsChange(bake.fChanges[1], CPress::kDuplicate, 0, CLauncher::BakeOf(0)));
+	const CPress::TChanges next = CPress::QuantiseButtonDoubleClick(kQuantiseMode, true, CLauncher::BakeOf(0));
+	CHECK(IsChange(next.fChanges[1], CPress::kDuplicate, 0, CLauncher::BakeOf(CLauncher::BakeOf(0))));
+	const CPress::TChanges enter = CPress::QuantiseButtonDoubleClick(kLaunchMode, true, 0);
+	CHECK(enter.fCount == 1);
+	CHECK(IsChange(enter.fChanges[0], CPress::kSetup, 0, kQuantiseMode));
+	// In clip picking it opens quantise setup, and closes it again.
+	const CPress::TChanges setup = CPress::QuantiseButtonDoubleClick(kClipPicking, true, 0);
+	CHECK(setup.fCount == 1);
+	CHECK(IsChange(setup.fChanges[0], CPress::kSetup, 0, kQuantiseSetup));
+	const CPress::TChanges back = CPress::QuantiseButtonDoubleClick(kQuantiseSetup, true, 0);
+	CHECK(back.fCount == 1);
+	CHECK(IsChange(back.fChanges[0], CPress::kSetup, 0, kClipPicking));
+	// Without a Rec'n'Run track it is a refused press.
+	const CPress::TChanges refused = CPress::QuantiseButtonDoubleClick(kLaunchMode, false, 0);
+	CHECK(refused.fCount == 1);
+	CHECK(IsChange(refused.fChanges[0], CPress::kDuplicate, 0, CLauncher::RefusedQuantiseOf(0)));
+}
+
 void TestQuantiseSetupLaunchButtonsChangeTheQuantisation() {
 	typedef CLauncher::TQuantisation Q;
 	// A new device has ON; here it starts from OFF.
@@ -1260,6 +1285,7 @@ int main() {
 	TestSceneButtonInClipPickingChoosesItsLengthAndLeavesSetupMode();
 	TestClearButtonSwitchesBetweenLaunchModeAndClearMode();
 	TestDoubleClickOnTheClearButtonUndoes();
+	TestDoubleClickOnTheQuantiseButtonBakes();
 	TestBackButtonLeavesClearMode();
 	TestClearModeEmptiesThePressedLaunchButtonAndReturns();
 	TestClearModeLeavesAnEmptyLaunchButtonEmpty();
