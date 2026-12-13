@@ -477,6 +477,19 @@ CPress::TChange CPress::QuantiseButton(int iSetup, bool iHasRecNRunTrack, int iC
 	return kNoChange;
 }
 
+CPress::TChanges CPress::QuantiseButtonDoubleClick(int iSetup, bool iHasRecNRunTrack, int iCurrentDuplicate) {
+	TChanges changes;
+	changes.fCount = 0;
+	const TChange press = QuantiseButton(iSetup, iHasRecNRunTrack, iCurrentDuplicate);
+	if (press.fProperty != kNothing) {
+		changes.fChanges[changes.fCount++] = press;
+	}
+	if (iSetup == CLauncher::kSetupQuantiseMode) {
+		changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::BakeOf(iCurrentDuplicate));
+	}
+	return changes;
+}
+
 CPress::TChange CPress::RecordButton(int iSetup, int iRecordState, int iCurrentDuplicate) {
 	switch (iRecordState) {
 		case CLauncher::kRecordNoTrack:

@@ -222,6 +222,12 @@ void CLive::Undo(int iTrack, int iMessage) {
 	}
 }
 
+void CLive::Bake(int iTrack, int iMessage) {
+	if (iMessage >= 1 && iMessage <= 8) {
+		QueueMessage(iTrack, kBakeNumber, iMessage);
+	}
+}
+
 void CLive::QueueMessage(int iTrack, int iNumber, int iValue, bool iFollowedByZero) {
 	if (iTrack < 0 || iTrack >= kTrackCount) {
 		return;

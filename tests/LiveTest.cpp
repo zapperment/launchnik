@@ -554,6 +554,30 @@ void TestUndoMessages() {
 	CHECK(listener.GetController(CLive::kUndoNumber) == 0);
 }
 
+void TestBakeMessages() {
+	CLive live;
+	CListener listener(0);
+	Connect(live, listener);
+	Run(live, listener, 30);
+	// Bake messages wait their turn with the others, in order.
+	live.Undo(0, 1);
+	live.Bake(0, 6);
+	live.Bake(0, 0);
+	live.Bake(0, 9);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kUndoNumber) == 1);
+	CHECK(listener.GetController(CLive::kBakeNumber) != 6);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kUndoNumber) == 0);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kBakeNumber) == 6);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kBakeNumber) == 0);
+	// Nonsense was ignored.
+	Run(live, listener, 40);
+	CHECK(listener.GetController(CLive::kBakeNumber) == 0);
+}
+
 void TestQuantiseMessages() {
 	CLive live;
 	CListener listener(0);
@@ -599,6 +623,7 @@ int main() {
 	TestDuplicateMessages();
 	TestClearMessages();
 	TestUndoMessages();
+	TestBakeMessages();
 	TestQuantiseMessages();
 	TestNewDeviceHasNoTrackLive();
 	TestOutputsSendTheHandshake();

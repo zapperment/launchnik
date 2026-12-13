@@ -50,6 +50,9 @@ class CLive {
 	// The undo message for Launchnik Rec'n'Run: 0 for none, 1 to undo its
 	// newest step not yet kept (see docs/adr/0020).
 	public: static const int kUndoNumber = 108;
+	// The bake message for Launchnik Rec'n'Run: 0 for none, 1..8 for the
+	// pattern to bake (see docs/adr/0022).
+	public: static const int kBakeNumber = 109;
 	public: static int ControlNumber(int iControl);
 	public: static int SwitchNumber(int iSwitch);
 
@@ -104,6 +107,9 @@ class CLive {
 	// Sends the undo message, if iMessage is 1 (see
 	// CLauncher::TakeUndoMessage), followed by 0.
 	public: void Undo(int iTrack, int iMessage);
+	// Sends a bake message, 1..8, followed by 0, in turn with the others
+	// (see CLauncher::TakeBakeMessage).
+	public: void Bake(int iTrack, int iMessage);
 	public: bool IsLive(int iTrack) const;
 
 	// Moves on by one batch: works out what the live outputs emit.

@@ -86,6 +86,7 @@ CLauncher::CLauncher()
 	fRecordPick(0),
 	fDuplicate(0),
 	fUndoTrack(-1),
+	fUndoRow(-1),
 	fAlert(kAlertNone),
 	fAlertSecondsLeft(0.0),
 	fRecordPicked(false),
@@ -117,6 +118,7 @@ CLauncher::CLauncher()
 		fDuplicateMessages[track] = 0;
 		fClearMessages[track] = 0;
 		fUndoMessages[track] = 0;
+		fBakeMessages[track] = 0;
 		fQuantiseMessages[track] = 0;
 		for (int row = 0; row < kRowCount; ++row) {
 			fEmptied[track][row] = false;
@@ -760,6 +762,12 @@ void CLauncher::SetDuplicate(int iDuplicate) {
 		}
 		return;
 	}
+	if (pair == kBakePair) {
+		if (fUndoTrack >= 0) {
+			fBakeMessages[fUndoTrack] = fUndoRow;
+		}
+		return;
+	}
 	if (pair == kRefusedRecordPair || pair == kRefusedQuantisePair) {
 		ShowAlert(pair == kRefusedQuantisePair);
 		return;
@@ -846,6 +854,19 @@ int CLauncher::TakeUndoMessage(int iTrack) {
 	}
 	const int message = fUndoMessages[iTrack];
 	fUndoMessages[iTrack] = 0;
+	return message;
+}
+
+int CLauncher::BakeOf(int iCurrent) {
+	return WithNextCount(kBakePair, iCurrent);
+}
+
+int CLauncher::TakeBakeMessage(int iTrack) {
+	if (iTrack < 0 || iTrack >= kTrackCount) {
+		return 0;
+	}
+	const int message = fBakeMessages[iTrack];
+	fBakeMessages[iTrack] = 0;
 	return message;
 }
 
@@ -977,6 +998,7 @@ void CLauncher::AdvanceRecording(const TTransport& iTransport, bool iWasPlaying,
 			else if (atSwitchPoint && fActive[track] == row) {
 				fRecording = kRecordingOn;
 				fUndoTrack = track;
+				fUndoRow = row;
 				switched = true;
 			}
 		}
