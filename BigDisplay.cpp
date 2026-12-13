@@ -272,6 +272,7 @@ void CBigDisplay::Encode(const TState& iState, unsigned char oBytes[]) {
 			oBytes[index++] = iState.fGraphs[output][column];
 		}
 	}
+	oBytes[index++] = static_cast<unsigned char>(iState.fAlert);
 }
 
 bool CBigDisplay::Decode(const unsigned char iBytes[], int iSize, TState& oState) {
@@ -288,6 +289,7 @@ bool CBigDisplay::Decode(const unsigned char iBytes[], int iSize, TState& oState
 			oState.fGraphs[output][column] = CLauncher::kGraphEmpty;
 		}
 	}
+	oState.fAlert = CLauncher::kAlertNone;
 	if (iSize != kStateSize) {
 		return false;
 	}
@@ -319,5 +321,68 @@ bool CBigDisplay::Decode(const unsigned char iBytes[], int iSize, TState& oState
 			oState.fGraphs[output][column] = level < CLauncher::kGraphRowCount ? level : CLauncher::kGraphEmpty;
 		}
 	}
+	const int alert = iBytes[index++];
+	oState.fAlert = alert < CLauncher::kAlertCount ? alert : CLauncher::kAlertNone;
 	return true;
+}
+
+const char* CBigDisplay::AlertMessage(int iAlert) {
+	switch (iAlert) {
+		case CLauncher::kAlertRecordNoLiveTrack:
+			return "To record, select a live track (cyan buttons at the bottom)";
+		case CLauncher::kAlertRecordNoRecNRunTrack:
+			return "To record, connect a Rec'n'Run player to a track and switch its CV output to Rec'n'Run mode";
+		case CLauncher::kAlertQuantiseNoRecNRunTrack:
+			return "To quantise, connect a Rec'n'Run player to a track and switch its CV output to Rec'n'Run mode";
+		default:
+			return "";
+	}
+}
+
+int CBigDisplay::WrapText(const char* iText, int iMaxWidth, char oLines[][kAlertLineSize]) {
+	int lineCount = 0;
+	int index = 0;
+	while (iText[index] != '\0' && lineCount < kMaxAlertLines) {
+		while (iText[index] == ' ') {
+			++index;
+		}
+		if (iText[index] == '\0') {
+			break;
+		}
+		char* const line = oLines[lineCount++];
+		int length = 0;
+		line[0] = '\0';
+		// Add one word after another while the line stays narrow enough; the
+		// first word always goes on.
+		while (iText[index] != '\0') {
+			int end = index;
+			while (iText[end] != '\0' && iText[end] != ' ') {
+				++end;
+			}
+			char candidate[kAlertLineSize];
+			int candidateLength = 0;
+			for (int i = 0; i < length && candidateLength < kAlertLineSize - 1; ++i) {
+				candidate[candidateLength++] = line[i];
+			}
+			if (length > 0 && candidateLength < kAlertLineSize - 1) {
+				candidate[candidateLength++] = ' ';
+			}
+			for (int i = index; i < end && candidateLength < kAlertLineSize - 1; ++i) {
+				candidate[candidateLength++] = iText[i];
+			}
+			candidate[candidateLength] = '\0';
+			if (length > 0 && SmallTextWidth(candidate) > iMaxWidth) {
+				break;
+			}
+			for (int i = 0; i <= candidateLength; ++i) {
+				line[i] = candidate[i];
+			}
+			length = candidateLength;
+			index = end;
+			while (iText[index] == ' ') {
+				++index;
+			}
+		}
+	}
+	return lineCount;
 }

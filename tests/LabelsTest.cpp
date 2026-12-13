@@ -267,6 +267,11 @@ void TestCaptionsFollowTheirFrames() {
 	CHECK(colours[L::kQuantiseWord] == L::kLabelUnlit);
 	CHECK(colours[L::kRecordWord] == L::kLabelUnlit);
 	CHECK(colours[L::kSetupWord] == L::kLabelStepGreen);
+	// RECORD is dark grey too while no track can record.
+	state = LaunchModeState();
+	state.fRecordState = CLauncher::kRecordNoTrack;
+	L::SetupColours(state, colours);
+	CHECK(colours[L::kRecordWord] == L::kLabelUnlit);
 
 	const int modes[] = { CLauncher::kSideButtonsClearMode, CLauncher::kSideButtonsDuplicateMode, CLauncher::kSideButtonsQuantiseMode };
 	const int lit[] = { L::kLabelRed, L::kLabelFuchsia, L::kLabelTurquoise };

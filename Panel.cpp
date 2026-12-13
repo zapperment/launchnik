@@ -580,10 +580,13 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 	if (iArgs.fDisplayInfo.fID == kDisplayID_RecordButton) {
 		iArgs.fConsumeFlag = true;
 		const int recordState = static_cast<int>(JBox_GetNumber(JBox_LoadMOMPropertyByTag(customProps, kCustomPropsTag_RecordState)));
-		const CPress::TChange change = CPress::RecordButton(setup, recordState);
+		const CPress::TChange change = CPress::RecordButton(setup, recordState, LoadNumber(customProps, kCustomPropsTag_Duplicate));
 		Apply(change, customProps, iArgs);
 		if (change.fProperty == CPress::kSetup) {
 			iArgs.fGestureNameKey = "gesture_record_mode";
+		}
+		else if (change.fProperty == CPress::kDuplicate) {
+			iArgs.fGestureNameKey = "gesture_show_alert";
 		}
 		return;
 	}
@@ -599,8 +602,9 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 		for (int track = 0; track < CLauncher::kTrackCount; ++track) {
 			hasRecNRunTrack = hasRecNRunTrack || LoadNumber(customProps, CVModeTag(track, 0)) == CLauncher::kCVModeRecNRun;
 		}
-		Apply(CPress::QuantiseButton(setup, hasRecNRunTrack), customProps, iArgs);
-		iArgs.fGestureNameKey = "gesture_quantise_mode";
+		const CPress::TChange change = CPress::QuantiseButton(setup, hasRecNRunTrack, LoadNumber(customProps, kCustomPropsTag_Duplicate));
+		Apply(change, customProps, iArgs);
+		iArgs.fGestureNameKey = change.fProperty == CPress::kDuplicate ? "gesture_show_alert" : "gesture_quantise_mode";
 		return;
 	}
 	// In launch mode a click with the shift key held launches nothing: on a

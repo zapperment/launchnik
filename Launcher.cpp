@@ -86,6 +86,8 @@ CLauncher::CLauncher()
 	fRecordPick(0),
 	fDuplicate(0),
 	fUndoTrack(-1),
+	fAlert(kAlertNone),
+	fAlertSecondsLeft(0.0),
 	fRecordPicked(false),
 	fRecordCalledOff(false),
 	fRecordButton(-1),
@@ -758,6 +760,10 @@ void CLauncher::SetDuplicate(int iDuplicate) {
 		}
 		return;
 	}
+	if (pair == kRefusedRecordPair || pair == kRefusedQuantisePair) {
+		ShowAlert(pair == kRefusedQuantisePair);
+		return;
+	}
 	if (pair >= kQuantiseFirst) {
 		const int target = (pair - kQuantiseFirst) / kRowCount;
 		const int row = (pair - kQuantiseFirst) % kRowCount + 1;
@@ -843,6 +849,47 @@ int CLauncher::TakeUndoMessage(int iTrack) {
 	return message;
 }
 
+int CLauncher::RefusedRecordOf(int iCurrent) {
+	return WithNextCount(kRefusedRecordPair, iCurrent);
+}
+
+int CLauncher::RefusedQuantiseOf(int iCurrent) {
+	return WithNextCount(kRefusedQuantisePair, iCurrent);
+}
+
+const double CLauncher::kAlertSeconds = 3.0;
+
+// The message says what is missing now, which the press that was refused
+// may have seen differently, if things changed in between.
+void CLauncher::ShowAlert(bool iQuantise) {
+	if (iQuantise) {
+		fAlert = kAlertQuantiseNoRecNRunTrack;
+	}
+	else {
+		bool anyLive = false;
+		for (int track = 0; track < kTrackCount; ++track) {
+			anyLive = anyLive || fLive[track];
+		}
+		fAlert = anyLive ? kAlertRecordNoRecNRunTrack : kAlertRecordNoLiveTrack;
+	}
+	fAlertSecondsLeft = kAlertSeconds;
+}
+
+CLauncher::EAlert CLauncher::GetAlert() const {
+	return fAlert;
+}
+
+void CLauncher::AdvanceAlert(double iSeconds) {
+	if (fAlert == kAlertNone) {
+		return;
+	}
+	fAlertSecondsLeft -= iSeconds;
+	if (fAlertSecondsLeft <= 0.0) {
+		fAlert = kAlertNone;
+		fAlertSecondsLeft = 0.0;
+	}
+}
+
 int CLauncher::GetRecordButton() const {
 	return fRecording == kRecordingOff ? -1 : fRecordButton;
 }
@@ -872,16 +919,17 @@ CLauncher::ERecordState CLauncher::GetRecordState() const {
 		return kRecordInactive;
 	}
 	for (int track = 0; track < kTrackCount; ++track) {
-		if (fLive[track]) {
+		if (CanRecord(track)) {
 			return kRecordReady;
 		}
 	}
-	return kRecordNoLiveTrack;
+	return kRecordNoTrack;
 }
 
 // A pick arms the record clip; it records from the next switch point at which
 // it is active while the song plays, until the one after that. Its track
-// ceasing to be live, the length becoming shorter than a bar or the transport
+// ceasing to be able to record (to be live, or its output A to be in
+// Rec'n'Run mode), the length becoming shorter than a bar or the transport
 // stopping calls it off or ends it, and so does another clip or stop chosen
 // on its track before recording starts, or the record clip ceasing to be
 // active while it records, or a jump of the song position while it records
@@ -896,7 +944,7 @@ void CLauncher::AdvanceRecording(const TTransport& iTransport, bool iWasPlaying,
 		const int button = (fRecordPick - 1) % kButtonCount;
 		const int track = button / kRowCount;
 		fRecording = kRecordingOff;
-		if (fLive[track] && fLength >= kLengthFirstBars) {
+		if (CanRecord(track) && fLength >= kLengthFirstBars) {
 			fRecordButton = button;
 			fRecording = kRecordingArmed;
 		}
@@ -906,7 +954,7 @@ void CLauncher::AdvanceRecording(const TTransport& iTransport, bool iWasPlaying,
 		const int track = fRecordButton / kRowCount;
 		const int row = fRecordButton % kRowCount + 1;
 		const bool stopped = iWasPlaying && !iTransport.fPlaying;
-		if (!fLive[track] || fLength < kLengthFirstBars || stopped) {
+		if (!CanRecord(track) || fLength < kLengthFirstBars || stopped) {
 			fRecording = kRecordingOff;
 		}
 		else if (fRecording == kRecordingArmed && Target(track) != row) {
@@ -1211,6 +1259,10 @@ void CLauncher::SetLive(int iTrack, bool iLive) {
 
 bool CLauncher::IsLive(int iTrack) const {
 	return iTrack >= 0 && iTrack < kTrackCount && fLive[iTrack];
+}
+
+bool CLauncher::CanRecord(int iTrack) const {
+	return IsLive(iTrack) && fCVModes[iTrack][0] == kCVModeRecNRun;
 }
 
 void CLauncher::SetMutePressed(int iTrack, bool iPressed) {
@@ -2126,10 +2178,11 @@ CLauncher::TLight CLauncher::GetClipPickingLight(int iTrack, int iRow) const {
 	return MakeLight(kFlashing, clip.fPresent ? clip.fColour : kColourWhite);
 }
 
-// Every launch button of a live track flashes, in its clip's colour or in
-// white if it is empty, prompting the user to pick the record clip.
+// Every launch button of a track that can record flashes, in its clip's
+// colour or in white if it is empty, prompting the user to pick the record
+// clip.
 CLauncher::TLight CLauncher::GetRecordModeLight(int iTrack, int iRow) const {
-	if (!fLive[iTrack]) {
+	if (!CanRecord(iTrack)) {
 		return kUnlitLight;
 	}
 	const TClip& clip = Clip(iTrack, iRow);

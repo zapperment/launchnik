@@ -237,7 +237,7 @@ CPress::TChanges CPress::ClearModeLaunchButton(int iSetup, int iTrack, int iRow,
 CPress::TChanges CPress::RecordModeLaunchButton(int iSetup, int iTrack, int iRow, const TEdited& iPressed, bool iTrackIsLive, int iCurrentPick) {
 	TChanges changes;
 	changes.fCount = 0;
-	if (iSetup != CLauncher::kSetupRecordMode || !iTrackIsLive) {
+	if (iSetup != CLauncher::kSetupRecordMode || !iTrackIsLive || iPressed.fCVModes[0] != CLauncher::kCVModeRecNRun) {
 		return changes;
 	}
 	const int button = CLauncher::ButtonIndex(iTrack, iRow);
@@ -458,7 +458,7 @@ CPress::TChange CPress::DuplicateButton(int iSetup) {
 	return kNoChange;
 }
 
-CPress::TChange CPress::QuantiseButton(int iSetup, bool iHasRecNRunTrack) {
+CPress::TChange CPress::QuantiseButton(int iSetup, bool iHasRecNRunTrack, int iCurrentDuplicate) {
 	if (iSetup == CLauncher::kSetupQuantiseMode) {
 		return MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
 	}
@@ -466,7 +466,7 @@ CPress::TChange CPress::QuantiseButton(int iSetup, bool iHasRecNRunTrack) {
 		return MakeChange(kSetup, 0, CLauncher::kSetupClipPicking);
 	}
 	if (!iHasRecNRunTrack) {
-		return kNoChange;
+		return iSetup == CLauncher::kSetupLaunchMode ? MakeChange(kDuplicate, 0, CLauncher::RefusedQuantiseOf(iCurrentDuplicate)) : kNoChange;
 	}
 	if (iSetup == CLauncher::kSetupLaunchMode) {
 		return MakeChange(kSetup, 0, CLauncher::kSetupQuantiseMode);
@@ -477,8 +477,10 @@ CPress::TChange CPress::QuantiseButton(int iSetup, bool iHasRecNRunTrack) {
 	return kNoChange;
 }
 
-CPress::TChange CPress::RecordButton(int iSetup, int iRecordState) {
+CPress::TChange CPress::RecordButton(int iSetup, int iRecordState, int iCurrentDuplicate) {
 	switch (iRecordState) {
+		case CLauncher::kRecordNoTrack:
+			return iSetup == CLauncher::kSetupLaunchMode ? MakeChange(kDuplicate, 0, CLauncher::RefusedRecordOf(iCurrentDuplicate)) : kNoChange;
 		case CLauncher::kRecordReady:
 			return iSetup == CLauncher::kSetupLaunchMode ? MakeChange(kSetup, 0, CLauncher::kSetupRecordMode) : kNoChange;
 		case CLauncher::kRecordPicking:

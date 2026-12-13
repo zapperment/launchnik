@@ -62,19 +62,32 @@ class CBigDisplay {
 	// iSize characters.
 	public: static void FormatOutputTitle(const char* iName, int iCVMode, int iMaxWidth, char oText[], int iSize);
 
+	// The message of the alert box, or an empty text for none.
+	public: static const char* AlertMessage(int iAlert);
+	// Breaks iText into lines at its spaces, each as wide as iMaxWidth in
+	// the small LCD font at most (a word wider than that gets a line of its
+	// own), and returns how many, at most kMaxAlertLines. Each line must
+	// have room for kAlertLineSize characters.
+	public: static const int kMaxAlertLines = 8;
+	public: static const int kAlertLineSize = 96;
+	public: static int WrapText(const char* iText, int iMaxWidth, char oLines[][kAlertLineSize]);
+
 	// What the realtime code tells the display, as the bytes of one string
 	// property (see docs/adr/0009): the value table and the output graph of
 	// every CV output of the shown clip's track, a graph as one level for
-	// each of its columns, the oldest first.
+	// each of its columns, the oldest first, and the alert box's message
+	// (see CLauncher::EAlert).
 	public: struct TState {
 		CLauncher::TValueTable fTables[CLauncher::kOutputCount];
 		unsigned char fGraphs[CLauncher::kOutputCount][CLauncher::kGraphColumnCount];
+		int fAlert;
 	};
 	public: static const int kBytesPerColumn = 4;
 	public: static const int kBytesPerTable = 1 + CLauncher::kTableColumnCount * kBytesPerColumn;
-	public: static const int kStateSize = CLauncher::kOutputCount * (kBytesPerTable + CLauncher::kGraphColumnCount);
+	public: static const int kStateSize = CLauncher::kOutputCount * (kBytesPerTable + CLauncher::kGraphColumnCount) + 1;
 	public: static void Encode(const TState& iState, unsigned char oBytes[]);
-	// Returns false, leaving every column blank and every graph empty, for
+	// Returns false, leaving every column blank, every graph empty and no
+	// alert, for
 	// bytes that are not a
 	// state, such as those of a property that has not been written yet.
 	public: static bool Decode(const unsigned char iBytes[], int iSize, TState& oState);

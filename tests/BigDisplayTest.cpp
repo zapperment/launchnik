@@ -141,6 +141,7 @@ void TestStateSurvivesEncoding() {
 			state.fGraphs[output][column] = column == output ? CLauncher::kGraphEmpty : static_cast<unsigned char>((column + output) % CLauncher::kGraphRowCount);
 		}
 	}
+	state.fAlert = CLauncher::kAlertRecordNoRecNRunTrack;
 	unsigned char bytes[CBigDisplay::kStateSize];
 	CBigDisplay::Encode(state, bytes);
 	CBigDisplay::TState decoded;
@@ -159,12 +160,69 @@ void TestStateSurvivesEncoding() {
 		}
 		CHECK(sameGraph);
 	}
+	CHECK(decoded.fAlert == CLauncher::kAlertRecordNoRecNRunTrack);
+	// An alert that is not one shows none.
+	bytes[CBigDisplay::kStateSize - 1] = CLauncher::kAlertCount;
+	CHECK(CBigDisplay::Decode(bytes, CBigDisplay::kStateSize, decoded));
+	CHECK(decoded.fAlert == CLauncher::kAlertNone);
 
 	// A property that has not been written yet is empty: every column blank.
 	CHECK(!CBigDisplay::Decode(bytes, 0, decoded));
 	CHECK(!decoded.fTables[0].fColumns[0].fPresent);
 	CHECK(decoded.fTables[0].fCVMode == CLauncher::kCVModePattern);
 	CHECK(decoded.fGraphs[0][5] == CLauncher::kGraphEmpty);
+	CHECK(decoded.fAlert == CLauncher::kAlertNone);
+}
+
+bool SameText(const char* iA, const char* iB) {
+	int index = 0;
+	while (iA[index] != '\0' && iA[index] == iB[index]) {
+		++index;
+	}
+	return iA[index] == iB[index];
+}
+
+void TestAlertMessages() {
+	CHECK(SameText(CBigDisplay::AlertMessage(CLauncher::kAlertNone), ""));
+	CHECK(SameText(CBigDisplay::AlertMessage(CLauncher::kAlertRecordNoLiveTrack), "To record, select a live track (cyan buttons at the bottom)"));
+	CHECK(SameText(CBigDisplay::AlertMessage(CLauncher::kAlertRecordNoRecNRunTrack), "To record, connect a Rec'n'Run player to a track and switch its CV output to Rec'n'Run mode"));
+	CHECK(SameText(CBigDisplay::AlertMessage(CLauncher::kAlertQuantiseNoRecNRunTrack), "To quantise, connect a Rec'n'Run player to a track and switch its CV output to Rec'n'Run mode"));
+	// Each fits the alert box (456 pixels for text) in a few lines, each
+	// line as wide as the box allows at most, and no word is lost.
+	for (int alert = 1; alert < CLauncher::kAlertCount; ++alert) {
+		const char* const message = CBigDisplay::AlertMessage(alert);
+		char lines[CBigDisplay::kMaxAlertLines][CBigDisplay::kAlertLineSize];
+		const int count = CBigDisplay::WrapText(message, 456, lines);
+		CHECK(count >= 2 && count <= 5);
+		char joined[200];
+		int length = 0;
+		for (int line = 0; line < count; ++line) {
+			CHECK(CBigDisplay::SmallTextWidth(lines[line]) <= 456);
+			for (int i = 0; lines[line][i] != '\0'; ++i) {
+				joined[length++] = lines[line][i];
+			}
+			if (line < count - 1) {
+				joined[length++] = ' ';
+			}
+		}
+		joined[length] = '\0';
+		CHECK(SameText(joined, message));
+	}
+}
+
+void TestWrapText() {
+	char lines[CBigDisplay::kMaxAlertLines][CBigDisplay::kAlertLineSize];
+	// Words go on a line while it stays narrow enough.
+	const int width = CBigDisplay::SmallTextWidth("ab cd");
+	CHECK(CBigDisplay::WrapText("ab cd ef", width, lines) == 2);
+	CHECK(SameText(lines[0], "ab cd"));
+	CHECK(SameText(lines[1], "ef"));
+	// A word wider than a line gets one of its own; extra spaces vanish.
+	CHECK(CBigDisplay::WrapText("  abcdefgh  ab ", CBigDisplay::SmallTextWidth("abc"), lines) == 2);
+	CHECK(SameText(lines[0], "abcdefgh"));
+	CHECK(SameText(lines[1], "ab"));
+	CHECK(CBigDisplay::WrapText("", 100, lines) == 0);
+	CHECK(CBigDisplay::WrapText("   ", 100, lines) == 0);
 }
 
 } // namespace
@@ -206,5 +264,7 @@ int main() {
 	TestSmallTextWidth();
 	TestOutputTitleKeepsTheCVModeInView();
 	TestStateSurvivesEncoding();
+	TestAlertMessages();
+	TestWrapText();
 	return ReportChecks("BigDisplay");
 }

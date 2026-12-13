@@ -125,6 +125,7 @@ void CLaunchnik::RenderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UI
 	}
 	HandleChanges(iPropertyDiffs, iDiffCount);
 	fLauncher.Advance(ReadTransport());
+	fLauncher.AdvanceAlert(kBatchSize / fSampleRate);
 	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
 		fLive.SetRecord(track, fLauncher.GetRecordMessage(track), fLauncher.GetRecordBars(), fLauncher.GetRecordQuantisation());
 		fLive.Duplicate(track, fLauncher.TakeDuplicateMessage(track));
@@ -416,6 +417,7 @@ void CLaunchnik::WriteBigDisplay() {
 		state.fTables[output] = fLauncher.GetValueTable(output);
 		fLauncher.GetOutputGraph(output, state.fGraphs[output]);
 	}
+	state.fAlert = fLauncher.GetAlert();
 	unsigned char bytes[CBigDisplay::kStateSize];
 	CBigDisplay::Encode(state, bytes);
 	if (fHasWrittenBigDisplay && std::memcmp(bytes, fWrittenBigDisplay, CBigDisplay::kStateSize) == 0) {
