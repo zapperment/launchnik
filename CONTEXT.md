@@ -292,7 +292,7 @@ The **quantisation** that **quantise mode** gives a pattern, and that the **quan
 _Avoid_: Quantise preset, global quantisation
 
 **Quantise setting**:
-Whether and when the **default quantisation** is used: OFF, ON or AUTO. With OFF, **quantise mode** turns a pattern's quantisation off. With ON, quantise mode gives it the default quantisation, and a newly recorded pattern plays as it was played until the user quantises it. With AUTO, a newly recorded pattern also gets the default quantisation as soon as it is recorded, and changing the default quantisation gives it at once to the pattern that every **live** track in Rec'n'Run mode is playing. A new device has ON. It is set in **quantise setup**.
+Whether and when the **default quantisation** is used: OFF, ON or AUTO. With OFF, **quantise mode** turns a pattern's quantisation off. With ON, quantise mode gives it the default quantisation, and a newly recorded pattern plays as it was played until the user quantises it. With AUTO, a newly recorded pattern also gets the default quantisation once its recording is over, however it ends, and plays as it is played until then; changing the default quantisation gives it at once to the pattern that every **live** track in Rec'n'Run mode is playing, except a pattern still being recorded, which gets it when its recording is over. Notes recorded into a pattern that is already quantised, with any setting, play as they are played until the recording is over, too, and are quantised from then on. A new device has ON. It is set in **quantise setup**.
 _Avoid_: Quantisation mode, quantise mode (that is a way of working)
 
 **Quantise setup**:
