@@ -373,7 +373,7 @@ class CLauncher {
 	// the button index of the record clip plus 1, or plus 1 + kButtonCount:
 	// a pick in record mode flips between the two, so that picking the same
 	// launch button again is a change (see RecordPick()). A pick arms the
-	// record clip, if its track is live and the length is a bar or more; the
+	// record clip, if its track can record and the length is a bar or more; the
 	// next switch point at which it is active, while the song plays, starts
 	// recording, and the one after that ends it. 0 calls off or ends it at
 	// once. Call before Advance() for changes that arrived in the same batch,
@@ -382,16 +382,19 @@ class CLauncher {
 	public: void SetRecordPick(int iPick);
 	// The record property a pick of iButton writes while it holds iCurrent.
 	public: static int RecordPick(int iButton, int iCurrent);
+	// Whether a track can record: it is live and its output A is in
+	// Rec'n'Run mode.
+	public: bool CanRecord(int iTrack) const;
 	// What the record button stands for, which tells the panel and control
 	// surfaces what a press of it means: inactive (dark, outside launch mode
-	// and record mode or with the length shorter than a bar), no live track (dim
-	// white, a press does nothing), ready (dim white, a press enters record
-	// mode), picking (record mode, red, a press returns to launch mode),
+	// and record mode or with the length shorter than a bar), no track (dark,
+	// no track can record, see CanRecord(), so a press only shows an alert
+	// box), ready (dim white, a press enters record mode), picking (record mode, red, a press returns to launch mode),
 	// armed and recording (red, a press calls off or ends the recording).
 	// Armed and recording win over the others.
 	public: enum ERecordState {
 		kRecordInactive = 0,
-		kRecordNoLiveTrack = 1,
+		kRecordNoTrack = 1,
 		kRecordReady = 2,
 		kRecordPicking = 3,
 		kRecordArmed = 4,
@@ -436,11 +439,16 @@ class CLauncher {
 	// quantises of quantise mode: kQuantiseFirst plus 8 times the track, or
 	// kDuplicateScene, plus the row, 0..7 (see docs/adr/0018). The last
 	// value, kUndoPair, stands for a double-click on the clear button (see
-	// docs/adr/0020).
+	// docs/adr/0020). Above it, kRefusedRecordPair and kRefusedQuantisePair
+	// stand for a press of the record button or the quantise button that
+	// could not do what it does, so that the big display shows an alert box
+	// (see docs/adr/0021).
 	public: static const int kDuplicateScene = kTrackCount;
 	public: static const int kQuantiseFirst = (kTrackCount + 1) * kRowCount * kRowCount;
 	public: static const int kUndoPair = kQuantiseFirst + (kTrackCount + 1) * kRowCount;
-	public: static const int kDuplicatePairCount = kUndoPair + 1;
+	public: static const int kRefusedRecordPair = kUndoPair + 1;
+	public: static const int kRefusedQuantisePair = kRefusedRecordPair + 1;
+	public: static const int kDuplicatePairCount = kRefusedQuantisePair + 1;
 	public: static const int kDuplicateCounts = 3;
 	public: static const int kDuplicateCount = 1 + kDuplicateCounts * kDuplicatePairCount;
 	// The duplicate property that copying the launch button of iTrack in
@@ -488,6 +496,28 @@ class CLauncher {
 	// record clip, if a record clip has recorded since the song was opened,
 	// whatever its output A does. Taking it leaves none waiting.
 	public: int TakeUndoMessage(int iTrack);
+	// The duplicate property that a refused press of the record button, or
+	// of the quantise button, writes while it holds iCurrent.
+	public: static int RefusedRecordOf(int iCurrent);
+	public: static int RefusedQuantiseOf(int iCurrent);
+
+	// The alert box of the big display: which message it shows, or none. A
+	// new duplicate property that stands for a refused press shows one for
+	// kAlertSeconds, whatever it showed before: for the record button, why
+	// no track can record; for the quantise button, that no track's output A
+	// is in Rec'n'Run mode.
+	public: enum EAlert {
+		kAlertNone = 0,
+		kAlertRecordNoLiveTrack = 1,
+		kAlertRecordNoRecNRunTrack = 2,
+		kAlertQuantiseNoRecNRunTrack = 3
+	};
+	public: static const int kAlertCount = 4;
+	public: static const double kAlertSeconds;
+	public: EAlert GetAlert() const;
+	// Lets iSeconds of time go by for the alert box, whether or not the song
+	// plays; call once per batch.
+	public: void AdvanceAlert(double iSeconds);
 
 	// The default quantisation and the quantise setting, as one number, the
 	// way the patch, the panel and control surfaces keep them (see
@@ -1024,6 +1054,9 @@ class CLauncher {
 	private: TLight GetDuplicateModeLight(int iTrack, int iRow) const;
 	private: TLight GetRecordModeLight(int iTrack, int iRow) const;
 	private: TLight GetQuantiseSetupLight(int iTrack, int iRow) const;
+	// Shows the alert box for a refused press of the record button, or of
+	// the quantise button if iQuantise, for kAlertSeconds.
+	private: void ShowAlert(bool iQuantise);
 	// Picks, calls off, starts and ends clip recording; part of Advance().
 	private: void AdvanceRecording(const TTransport& iTransport, bool iWasPlaying, bool iJump, bool iSwitchPointInBatch, bool iSwitchPointInPreviousBatch);
 	private: bool SceneHasClips(int iScene) const;
@@ -1167,6 +1200,8 @@ class CLauncher {
 	// The track of the most recent record clip once it started recording,
 	// or -1; not saved.
 	private: int fUndoTrack;
+	private: EAlert fAlert;
+	private: double fAlertSecondsLeft;
 	// Which launch buttons were emptied in this batch, so that a clear that
 	// arrives after its clip changes still finds the clips it cleared.
 	private: bool fEmptied[kTrackCount][kRowCount];

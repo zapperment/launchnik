@@ -399,11 +399,13 @@ add_remote_item("record", "Record")
 -- track of a launch button (0..7), or 8 for a scene, plus the row (0..7),
 -- which tell the realtime code to send the quantise message (docs/adr/0018);
 -- above those 648 lies 648 itself, a double-click on the clear button, which
--- tells it to send the undo message (docs/adr/0020); so the count goes in
--- steps of 649. Written by the panel and by control surfaces with every
--- duplicate, clear, quantise and double-click on the clear button; not saved
--- and not automatable.
-local DUPLICATE_VALUES = 9 * ROW_COUNT * ROW_COUNT + 9 * ROW_COUNT + 1
+-- tells it to send the undo message (docs/adr/0020); above that, 649 and
+-- 650, a press of the record button or the quantise button that could not
+-- do what it does, which tells it to show an alert box (docs/adr/0021); so
+-- the count goes in steps of 651. Written by the panel and by control
+-- surfaces with every duplicate, clear, quantise, double-click on the clear
+-- button and refused press; not saved and not automatable.
+local DUPLICATE_VALUES = 9 * ROW_COUNT * ROW_COUNT + 9 * ROW_COUNT + 3
 document_properties.duplicate = jbox.number{
 	property_tag = 156,
 	default = 0,
@@ -598,9 +600,10 @@ add_remote_item("show", "Show Clip")
 -- What the big display shows besides names, as the bytes that
 -- CBigDisplay::Encode makes (see docs/adr/0009): for each of the six CV
 -- outputs of the shown clip's track, 21 for its value table and 117 for its
--- output graph. A realtime string has no tag.
+-- output graph, then one for the alert box's message. A realtime string has
+-- no tag.
 rt_properties.big_display = jbox.string{
-	max_size = 6 * (21 + 117),
+	max_size = 6 * (21 + 117) + 1,
 }
 
 -- Goes up by one, round from 255 to 0, whenever any track, clip, scene or CV

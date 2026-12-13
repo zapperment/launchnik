@@ -33,8 +33,9 @@
 #     or red, fuchsia and turquoise in their own modes; QUANTISE also white in
 #     clip picking and cyan in quantise setup, and dark grey while no track
 #     is in Rec'n'Run mode;
-#   - RECORD dark grey where a press does nothing, otherwise white, or red in
-#     record mode, while armed and while recording;
+#   - RECORD dark grey where a press cannot start recording (also while no
+#     track can record), otherwise white, or red in record mode, while armed
+#     and while recording;
 #   - STOP, MUTE and SOLO white, or red, yellow and blue while chosen;
 #   - SETUP white in launch mode, otherwise dark grey or the mode colour of
 #     the step.
@@ -53,8 +54,9 @@
 #   in clip picking, and the quantise button unlit in launch mode without a
 #   track in Rec'n'Run mode.
 # - GUI2D/Side_Button_Record_6frames.png holds the record button itself, a
-#   frame for each record state, cut from Side_Button_29frames.png: unlit,
-#   dim white twice, vibrant red three times.
+#   frame for each record state, cut from Side_Button_29frames.png: unlit
+#   twice (inactive, no track that can record), dim white, vibrant red three
+#   times.
 #
 # The words are set in Arial Bold, capitals 26 pixels high, those beside the
 # back button and the forward button 20 pixels high. Where each word stands
@@ -142,4 +144,4 @@ side_button_strip() {
 side_button_strip GUI2D/Side_Button_Clear_8frames.png 1 0 4 0 0 0 0 1
 side_button_strip GUI2D/Side_Button_Duplicate_8frames.png 1 0 0 26 0 0 0 1
 side_button_strip GUI2D/Side_Button_Quantise_8frames.png 1 0 0 0 14 16 1 0
-side_button_strip GUI2D/Side_Button_Record_6frames.png 0 1 1 4 4 4
+side_button_strip GUI2D/Side_Button_Record_6frames.png 0 0 1 4 4 4

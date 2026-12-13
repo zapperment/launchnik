@@ -407,10 +407,10 @@ const int kQuantiseMode = CLauncher::kSetupQuantiseMode;
 const int kQuantiseSetup = CLauncher::kSetupQuantiseSetup;
 
 void TestQuantiseButtonSwitchesBetweenClipPickingAndQuantiseSetup() {
-	CHECK(IsChange(CPress::QuantiseButton(kClipPicking, true), CPress::kSetup, 0, kQuantiseSetup));
-	CHECK(IsNoChange(CPress::QuantiseButton(kClipPicking, false)));
-	CHECK(IsChange(CPress::QuantiseButton(kQuantiseSetup, true), CPress::kSetup, 0, kClipPicking));
-	CHECK(IsChange(CPress::QuantiseButton(kQuantiseSetup, false), CPress::kSetup, 0, kClipPicking));
+	CHECK(IsChange(CPress::QuantiseButton(kClipPicking, true, 0), CPress::kSetup, 0, kQuantiseSetup));
+	CHECK(IsNoChange(CPress::QuantiseButton(kClipPicking, false, 0)));
+	CHECK(IsChange(CPress::QuantiseButton(kQuantiseSetup, true, 0), CPress::kSetup, 0, kClipPicking));
+	CHECK(IsChange(CPress::QuantiseButton(kQuantiseSetup, false, 0), CPress::kSetup, 0, kClipPicking));
 	// The back button returns to clip picking, the setup button leaves setup
 	// mode; clear, duplicate and record do nothing.
 	CHECK(IsChange(CPress::BackButton(kQuantiseSetup), CPress::kSetup, 0, kClipPicking));
@@ -463,24 +463,25 @@ void TestQuantiseSetupLaunchButtonsChangeTheQuantisation() {
 }
 
 void TestQuantiseButtonSwitchesBetweenLaunchModeAndQuantiseMode() {
-	CHECK(IsChange(CPress::QuantiseButton(kLaunchMode, true), CPress::kSetup, 0, kQuantiseMode));
-	CHECK(IsChange(CPress::QuantiseButton(kQuantiseMode, true), CPress::kSetup, 0, kLaunchMode));
-	// Without a track in Rec'n'Run mode it does nothing, but quantise mode
-	// is always left.
-	CHECK(IsNoChange(CPress::QuantiseButton(kLaunchMode, false)));
-	CHECK(IsChange(CPress::QuantiseButton(kQuantiseMode, false), CPress::kSetup, 0, kLaunchMode));
+	CHECK(IsChange(CPress::QuantiseButton(kLaunchMode, true, 0), CPress::kSetup, 0, kQuantiseMode));
+	CHECK(IsChange(CPress::QuantiseButton(kQuantiseMode, true, 0), CPress::kSetup, 0, kLaunchMode));
+	// Without a track in Rec'n'Run mode it only writes a refused quantise,
+	// so that the big display shows an alert box, but quantise mode is
+	// always left.
+	CHECK(IsChange(CPress::QuantiseButton(kLaunchMode, false, 0), CPress::kDuplicate, 0, CLauncher::RefusedQuantiseOf(0)));
+	CHECK(IsChange(CPress::QuantiseButton(kQuantiseMode, false, 0), CPress::kSetup, 0, kLaunchMode));
 	// In the editing steps, clear mode, duplicate mode and record mode it
 	// does nothing, and the other mode buttons do nothing in quantise mode,
 	// except the back button, which returns to launch mode.
-	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::SetupForOutroEditing(3, 6), true)));
-	CHECK(IsNoChange(CPress::QuantiseButton(kClearMode, true)));
-	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::kSetupSourcePicking, true)));
-	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::SetupForSceneDestinationPicking(3), true)));
-	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::kSetupRecordMode, true)));
+	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::SetupForOutroEditing(3, 6), true, 0)));
+	CHECK(IsNoChange(CPress::QuantiseButton(kClearMode, true, 0)));
+	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::kSetupSourcePicking, true, 0)));
+	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::SetupForSceneDestinationPicking(3), true, 0)));
+	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::kSetupRecordMode, true, 0)));
 	CHECK(IsNoChange(CPress::SetupButton(kQuantiseMode)));
 	CHECK(IsNoChange(CPress::ClearButton(kQuantiseMode)));
 	CHECK(IsNoChange(CPress::DuplicateButton(kQuantiseMode)));
-	CHECK(IsNoChange(CPress::RecordButton(kQuantiseMode, CLauncher::kRecordInactive)));
+	CHECK(IsNoChange(CPress::RecordButton(kQuantiseMode, CLauncher::kRecordInactive, 0)));
 	CHECK(IsNoChange(CPress::ForwardButton(kQuantiseMode, true)));
 	CHECK(IsChange(CPress::BackButton(kQuantiseMode), CPress::kSetup, 0, kLaunchMode));
 	CHECK(IsChange(CPress::HeldBackButton(kQuantiseMode), CPress::kSetup, 0, kLaunchMode));
@@ -775,14 +776,20 @@ void TestDuplicateModeSceneButtonDoesNothingElsewhere() {
 }
 void TestRecordButton() {
 	const int record = CLauncher::kSetupRecordMode;
-	CHECK(IsChange(CPress::RecordButton(kLaunchMode, CLauncher::kRecordReady), CPress::kSetup, 0, record));
-	CHECK(IsNoChange(CPress::RecordButton(kLaunchMode, CLauncher::kRecordNoLiveTrack)));
-	CHECK(IsNoChange(CPress::RecordButton(CLauncher::kSetupClearMode, CLauncher::kRecordInactive)));
-	CHECK(IsNoChange(CPress::RecordButton(kLaunchMode, CLauncher::kRecordInactive)));
-	CHECK(IsChange(CPress::RecordButton(record, CLauncher::kRecordPicking), CPress::kSetup, 0, kLaunchMode));
+	CHECK(IsChange(CPress::RecordButton(kLaunchMode, CLauncher::kRecordReady, 0), CPress::kSetup, 0, record));
+	// While no track can record, it only writes a refused record, so that
+	// the big display shows an alert box; the count moves on.
+	CHECK(IsChange(CPress::RecordButton(kLaunchMode, CLauncher::kRecordNoTrack, 0), CPress::kDuplicate, 0, CLauncher::RefusedRecordOf(0)));
+	const int refused = CLauncher::RefusedRecordOf(0);
+	CHECK(IsChange(CPress::RecordButton(kLaunchMode, CLauncher::kRecordNoTrack, refused), CPress::kDuplicate, 0, CLauncher::RefusedRecordOf(refused)));
+	CHECK(CLauncher::RefusedRecordOf(refused) != refused);
+	CHECK(IsNoChange(CPress::RecordButton(CLauncher::kSetupClipPicking, CLauncher::kRecordNoTrack, 0)));
+	CHECK(IsNoChange(CPress::RecordButton(CLauncher::kSetupClearMode, CLauncher::kRecordInactive, 0)));
+	CHECK(IsNoChange(CPress::RecordButton(kLaunchMode, CLauncher::kRecordInactive, 0)));
+	CHECK(IsChange(CPress::RecordButton(record, CLauncher::kRecordPicking, 0), CPress::kSetup, 0, kLaunchMode));
 	// Armed or recording, a press calls it off or ends it, in any mode.
-	CHECK(IsChange(CPress::RecordButton(kLaunchMode, CLauncher::kRecordArmed), CPress::kRecord, 0, 0));
-	CHECK(IsChange(CPress::RecordButton(CLauncher::kSetupClipPicking, CLauncher::kRecordRecording), CPress::kRecord, 0, 0));
+	CHECK(IsChange(CPress::RecordButton(kLaunchMode, CLauncher::kRecordArmed, 0), CPress::kRecord, 0, 0));
+	CHECK(IsChange(CPress::RecordButton(CLauncher::kSetupClipPicking, CLauncher::kRecordRecording, 0), CPress::kRecord, 0, 0));
 	// The setup button does nothing in record mode; the back button returns.
 	CHECK(IsNoChange(CPress::SetupButton(record)));
 	CHECK(IsChange(CPress::BackButton(record), CPress::kSetup, 0, kLaunchMode));
@@ -800,6 +807,7 @@ void TestRecordModeLaunchButton() {
 	const int button = CLauncher::ButtonIndex(2, 5);
 	CPress::TEdited held = MixedModes(true);
 	held.fColour = 9;
+	held.fCVModes[0] = CLauncher::kCVModeRecNRun;
 	// A launch button that holds a clip is launched and armed, its settings
 	// left as they are.
 	const CPress::TChanges picked = CPress::RecordModeLaunchButton(record, 2, 5, held, true, 0);
@@ -817,6 +825,8 @@ void TestRecordModeLaunchButton() {
 	// the outputs in other modes are left as they are.
 	CPress::TEdited empty = MixedModes(false);
 	empty.fColour = 9;
+	empty.fCVModes[0] = CLauncher::kCVModeRecNRun;
+	empty.fCVModes[1] = CLauncher::kCVModePattern;
 	empty.fPatterns[0] = 0;
 	empty.fUnipolar[0] = 3;
 	empty.fTransitions[0] = CLauncher::kTransitionC;
@@ -850,8 +860,10 @@ void TestRecordModeLaunchButton() {
 	// Row 1 has pattern 1.
 	const CPress::TChanges top = CPress::RecordModeLaunchButton(record, 2, 1, empty, true, 0);
 	CHECK(CLauncher::UnpackOutputSettings(top.fChanges[1].fValue).fPattern == 0);
-	// Not on a track that is not live, nor outside record mode.
+	// Not on a track that is not live, nor on one whose output A is not in
+	// Rec'n'Run mode, nor outside record mode.
 	CHECK(CPress::RecordModeLaunchButton(record, 2, 5, held, false, 0).fCount == 0);
+	CHECK(CPress::RecordModeLaunchButton(record, 2, 5, MixedModes(true), true, 0).fCount == 0);
 	CHECK(CPress::RecordModeLaunchButton(kLaunchMode, 2, 5, held, true, 0).fCount == 0);
 }
 

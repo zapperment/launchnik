@@ -154,10 +154,10 @@ void CLabels::SetupColours(const TSetupState& iState, int oColours[kSetupWordCou
 	oColours[kDuplicateWord] = Pick(kDuplicate, CLauncher::kSideButtonsFrameCount, iState.fSideButtons);
 	oColours[kQuantiseWord] = Pick(kQuantise, CLauncher::kSideButtonsFrameCount, iState.fSideButtons);
 
-	// Dark grey while a press does nothing, white while it would start
-	// something, red in record mode, while armed and while recording.
+	// Dark grey while a press cannot start recording, white while it would,
+	// red in record mode, while armed and while recording.
 	static const ELabelColour kRecord[CLauncher::kRecordStateCount] = {
-		kLabelUnlit, kLabelWhite, kLabelWhite, kLabelRed, kLabelRed, kLabelRed,
+		kLabelUnlit, kLabelUnlit, kLabelWhite, kLabelRed, kLabelRed, kLabelRed,
 	};
 	oColours[kRecordWord] = Pick(kRecord, CLauncher::kRecordStateCount, iState.fRecordState);
 

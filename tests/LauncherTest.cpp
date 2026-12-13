@@ -1050,8 +1050,9 @@ void TestRecordState() {
 	CLauncher launcher;
 	FillGrid(launcher);
 	launcher.Advance(Stopped());
-	CHECK(launcher.GetRecordState() == CLauncher::kRecordNoLiveTrack);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordNoTrack);
 	launcher.SetLive(3, true);
+	launcher.SetCVMode(3, 0, CLauncher::kCVModeRecNRun);
 	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
 	launcher.SetSetup(CLauncher::kSetupClearMode);
 	CHECK(launcher.GetRecordState() == CLauncher::kRecordInactive);
@@ -1068,6 +1069,65 @@ void TestRecordState() {
 	launcher.SetLength(CLauncher::kDefaultLength);
 	launcher.SetSetup(CLauncher::kSetupRecordMode);
 	CHECK(launcher.GetRecordState() == CLauncher::kRecordPicking);
+	launcher.SetSetup(CLauncher::kSetupLaunchMode);
+	// A live track whose output A is not in Rec'n'Run mode cannot record,
+	// nor can a track in Rec'n'Run mode that is not live.
+	launcher.SetCVMode(3, 0, CLauncher::kCVModePattern);
+	CHECK(!launcher.CanRecord(3));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordNoTrack);
+	launcher.SetCVMode(4, 0, CLauncher::kCVModeRecNRun);
+	CHECK(!launcher.CanRecord(4));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordNoTrack);
+	launcher.SetLive(4, true);
+	CHECK(launcher.CanRecord(4));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
+}
+
+void TestAlerts() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.Advance(Stopped());
+	CHECK(launcher.GetAlert() == CLauncher::kAlertNone);
+	// A refused record with no live track says to make one live.
+	const int first = CLauncher::RefusedRecordOf(0);
+	CHECK(first == 1 + 649);
+	launcher.SetDuplicate(first);
+	CHECK(launcher.GetAlert() == CLauncher::kAlertRecordNoLiveTrack);
+	// It shows for three seconds, whether or not the song plays.
+	launcher.AdvanceAlert(2.9);
+	CHECK(launcher.GetAlert() == CLauncher::kAlertRecordNoLiveTrack);
+	launcher.AdvanceAlert(0.2);
+	CHECK(launcher.GetAlert() == CLauncher::kAlertNone);
+	// With a live track that is not in Rec'n'Run mode, it says to connect a
+	// Rec'n'Run; pressing again starts the three seconds anew.
+	launcher.SetLive(1, true);
+	const int second = CLauncher::RefusedRecordOf(first);
+	launcher.SetDuplicate(second);
+	CHECK(launcher.GetAlert() == CLauncher::kAlertRecordNoRecNRunTrack);
+	launcher.AdvanceAlert(2.0);
+	const int third = CLauncher::RefusedRecordOf(second);
+	launcher.SetDuplicate(third);
+	launcher.AdvanceAlert(2.0);
+	CHECK(launcher.GetAlert() == CLauncher::kAlertRecordNoRecNRunTrack);
+	// A refused quantise replaces it.
+	const int fourth = CLauncher::RefusedQuantiseOf(third);
+	CHECK((fourth - 1) % CLauncher::kDuplicatePairCount == 650);
+	launcher.SetDuplicate(fourth);
+	CHECK(launcher.GetAlert() == CLauncher::kAlertQuantiseNoRecNRunTrack);
+	launcher.AdvanceAlert(3.0);
+	CHECK(launcher.GetAlert() == CLauncher::kAlertNone);
+	// Undo takes the count back, which shows nothing; redo shows it again.
+	launcher.SetDuplicate(third);
+	CHECK(launcher.GetAlert() == CLauncher::kAlertNone);
+	launcher.SetDuplicate(fourth);
+	CHECK(launcher.GetAlert() == CLauncher::kAlertQuantiseNoRecNRunTrack);
+	// Refused presses send no message to any track.
+	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+		CHECK(launcher.TakeDuplicateMessage(track) == 0);
+		CHECK(launcher.TakeClearMessage(track) == 0);
+		CHECK(launcher.TakeQuantiseMessage(track) == 0);
+		CHECK(launcher.TakeUndoMessage(track) == 0);
+	}
 }
 
 void TestRecordModeLights() {
@@ -1076,12 +1136,18 @@ void TestRecordModeLights() {
 	launcher.SetClipColour(3, 2, CLauncher::kColourBlue);
 	launcher.SetClipPresent(5, 2, true);
 	launcher.SetLive(3, true);
+	launcher.SetCVMode(3, 0, CLauncher::kCVModeRecNRun);
+	launcher.SetLive(6, true);
+	launcher.SetClipPresent(6, 2, true);
 	launcher.SetSetup(CLauncher::kSetupRecordMode);
 	launcher.Advance(Stopped());
-	// The launch buttons of live tracks flash, empty ones in white.
+	// The launch buttons of live tracks in Rec'n'Run mode flash, empty ones
+	// in white; those of a live track in another mode do not.
 	CHECK(IsLight(launcher.GetLight(3, 2), CLauncher::kFlashing, CLauncher::kColourBlue));
 	CHECK(IsLight(launcher.GetLight(3, 5), CLauncher::kFlashing, CLauncher::kColourWhite));
 	CHECK(IsUnlit(launcher.GetLight(5, 2)));
+	CHECK(IsUnlit(launcher.GetLight(6, 2)));
+	CHECK(IsUnlit(launcher.GetLight(6, 5)));
 	CHECK(IsUnlit(launcher.GetLight(0, 1)));
 	for (int scene = 1; scene <= CLauncher::kRowCount; ++scene) {
 		CHECK(IsUnlit(launcher.GetSceneLight(scene)));
@@ -1103,6 +1169,7 @@ void TestClipRecording() {
 	CLauncher launcher;
 	FillGrid(launcher);
 	launcher.SetLive(2, true);
+	launcher.SetCVMode(2, 0, CLauncher::kCVModeRecNRun);
 	PlayThrough(launcher, kBar, kBar + 100);
 	int pick = 0;
 	PickRecordClip(launcher, 2, 4, pick);
@@ -1142,6 +1209,7 @@ void TestRecordingPickedJustAfterASwitchPoint() {
 	CLauncher launcher;
 	FillGrid(launcher);
 	launcher.SetLive(0, true);
+	launcher.SetCVMode(0, 0, CLauncher::kCVModeRecNRun);
 	PlayThrough(launcher, kInterval - 3 * kBatch, kInterval + kBatch / 2);
 	int pick = 0;
 	PickRecordClip(launcher, 0, 2, pick);
@@ -1164,7 +1232,9 @@ void TestRecordingCalledOff() {
 	CLauncher launcher;
 	FillGrid(launcher);
 	launcher.SetLive(2, true);
+	launcher.SetCVMode(2, 0, CLauncher::kCVModeRecNRun);
 	launcher.SetLive(5, true);
+	launcher.SetCVMode(5, 0, CLauncher::kCVModeRecNRun);
 	PlayThrough(launcher, kBar, kBar + 100);
 	int pick = 0;
 
@@ -1200,6 +1270,20 @@ void TestRecordingCalledOff() {
 	launcher.Advance(Playing(3 * kBar + kBatch));
 	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
 	launcher.SetLive(2, true);
+
+	// By its output A leaving Rec'n'Run mode, armed or recording.
+	PickRecordClip(launcher, 2, 4, pick);
+	launcher.Advance(Playing(3 * kBar + kBatch));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordArmed);
+	launcher.SetCVMode(2, 0, CLauncher::kCVModePattern);
+	launcher.Advance(Playing(3 * kBar + kBatch));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
+	CHECK(launcher.GetRecordMessage(2) == CLauncher::kRecordMessageStop);
+	// A pick on a live track that is not in Rec'n'Run mode arms nothing.
+	PickRecordClip(launcher, 2, 4, pick);
+	launcher.Advance(Playing(3 * kBar + kBatch));
+	CHECK(launcher.GetRecordButton() == -1);
+	launcher.SetCVMode(2, 0, CLauncher::kCVModeRecNRun);
 
 	// By the length becoming immediate.
 	PickRecordClip(launcher, 2, 4, pick);
@@ -1243,6 +1327,7 @@ void TestRecordingEnded() {
 	CLauncher launcher;
 	FillGrid(launcher);
 	launcher.SetLive(2, true);
+	launcher.SetCVMode(2, 0, CLauncher::kCVModeRecNRun);
 	int pick = 0;
 	PlayThrough(launcher, kBar, kBar + 100);
 	PickRecordClip(launcher, 2, 4, pick);
@@ -1276,6 +1361,7 @@ void TestRecordingGoesOnThroughALoop() {
 	CLauncher launcher;
 	FillGrid(launcher);
 	launcher.SetLive(2, true);
+	launcher.SetCVMode(2, 0, CLauncher::kCVModeRecNRun);
 	int pick = 0;
 	PlayThrough(launcher, kInterval + kBar, kInterval + kBar + 100);
 	PickRecordClip(launcher, 2, 4, pick);
@@ -1313,6 +1399,7 @@ void TestRecordingWhileStopped() {
 	CLauncher launcher;
 	FillGrid(launcher);
 	launcher.SetLive(1, true);
+	launcher.SetCVMode(1, 0, CLauncher::kCVModeRecNRun);
 	launcher.Advance(Stopped());
 	int pick = 0;
 	PickRecordClip(launcher, 1, 3, pick);
@@ -1333,6 +1420,7 @@ void TestPickingTheActiveClipRelaunchesIt() {
 	FillGrid(launcher);
 	launcher.SetLandingPresent(2, 4, true);
 	launcher.SetLive(2, true);
+	launcher.SetCVMode(2, 0, CLauncher::kCVModeRecNRun);
 	OpenWith(launcher, 2, 4);
 	PlayThrough(launcher, kBar, kBar + 100);
 	int pick = 0;
@@ -5399,8 +5487,10 @@ void TestQuantiseMessages() {
 	// The quantises lie above the 576 pairs of duplicates and clears, and
 	// the undo above them.
 	CHECK(CLauncher::kUndoPair == 648);
-	CHECK(CLauncher::kDuplicatePairCount == 649);
-	CHECK(CLauncher::kDuplicateCount == 1 + 3 * 649);
+	CHECK(CLauncher::kRefusedRecordPair == 649);
+	CHECK(CLauncher::kRefusedQuantisePair == 650);
+	CHECK(CLauncher::kDuplicatePairCount == 651);
+	CHECK(CLauncher::kDuplicateCount == 1 + 3 * 651);
 	CHECK(CLauncher::QuantiseOfButton(3, 6, 0) == 1 + 576 + 3 * 8 + 5);
 	CHECK(CLauncher::QuantiseOfScene(6, 0) == 1 + 576 + 8 * 8 + 5);
 	CHECK(CLauncher::QuantiseOfScene(8, CLauncher::kDuplicateCount - 1) == 1 + 576 + 8 * 8 + 7);
@@ -5450,6 +5540,7 @@ void TestUndoMessages() {
 	CLauncher launcher;
 	FillGrid(launcher);
 	launcher.SetLive(2, true);
+	launcher.SetCVMode(2, 0, CLauncher::kCVModeRecNRun);
 	CHECK(CLauncher::UndoOf(0) == 1 + 648);
 	CHECK(CLauncher::UndoOf(CLauncher::kDuplicateCount - 1) == 1 + 648);
 	// Before any record clip has recorded, a double-click sends nothing.
@@ -5508,6 +5599,7 @@ int main() {
 	TestTheDefaultQuantisation();
 	TestInitialState();
 	TestRecordState();
+	TestAlerts();
 	TestRecordModeLights();
 	TestClipRecording();
 	TestRecordingPickedJustAfterASwitchPoint();

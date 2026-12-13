@@ -109,13 +109,13 @@ void DrawRowText(const char* iText, TJBox_Font iFont, TJBox_Float32 iLeft, TJBox
 	DrawText(iText, iFont, kCyan, kJBox_HAlign_Left, iLeft, kRight, iTop);
 }
 
-void FillRect(TJBox_Float32 iLeft, TJBox_Float32 iTop, TJBox_Float32 iRight, TJBox_Float32 iBottom) {
+void FillRect(TJBox_Float32 iLeft, TJBox_Float32 iTop, TJBox_Float32 iRight, TJBox_Float32 iBottom, TJBox_Color iColour = kCyan) {
 	const TJBox_Rect rect = Rect(iLeft, iTop, iRight, iBottom);
 	TJBox_PathStyle fill;
 	fill.fThickness = 0.0f;
 	fill.fCap = kJBox_Cap_Butt;
 	fill.fJoin = kJBox_Join_Miter;
-	JBox_DrawRect(&rect, kCyan, &fill, nullptr);
+	JBox_DrawRect(&rect, iColour, &fill, nullptr);
 }
 
 void DrawLine(TJBox_Float32 iTop) {
@@ -229,6 +229,40 @@ const TJBox_Value& NameValue(const TJBox_DisplayArgs& iArgs, TJBox_UInt32 iParam
 	return iArgs.fParams[iParam];
 }
 
+// The alert box: centred in the display, 80 % of its width, with a 2 pixel
+// border and a drop shadow, the box drawn again 10 pixels to the right and 10
+// down behind it. The message is word-wrapped into centred lines, and the
+// box is as high as they need.
+const TJBox_Float32 kDisplayWidth = 625.0f;
+const TJBox_Float32 kDisplayHeight = 1485.0f;
+const TJBox_Float32 kAlertWidth = 500.0f;
+const TJBox_Float32 kAlertBorder = 2.0f;
+const TJBox_Float32 kAlertShadow = 10.0f;
+const TJBox_Float32 kAlertPadding = 20.0f;
+
+void DrawAlert(int iAlert) {
+	const char* const message = CBigDisplay::AlertMessage(iAlert);
+	if (message[0] == '\0') {
+		return;
+	}
+	const TJBox_Float32 textWidth = kAlertWidth - 2.0f * (kAlertBorder + kAlertPadding);
+	char lines[CBigDisplay::kMaxAlertLines][CBigDisplay::kAlertLineSize];
+	const int lineCount = CBigDisplay::WrapText(message, static_cast<int>(textWidth), lines);
+	const TJBox_Float32 height = 2.0f * (kAlertBorder + kAlertPadding) + kRowHeight * lineCount;
+	const TJBox_Float32 left = (kDisplayWidth - kAlertWidth) / 2.0f;
+	const TJBox_Float32 top = (kDisplayHeight - height) / 2.0f;
+	const TJBox_Float32 right = left + kAlertWidth;
+	const TJBox_Float32 bottom = top + height;
+	FillRect(left + kAlertShadow, top + kAlertShadow, right + kAlertShadow, bottom + kAlertShadow);
+	FillRect(left, top, right, bottom);
+	FillRect(left + kAlertBorder, top + kAlertBorder, right - kAlertBorder, bottom - kAlertBorder, kDark);
+	const TJBox_Float32 textLeft = left + kAlertBorder + kAlertPadding;
+	const TJBox_Float32 textTop = top + kAlertBorder + kAlertPadding;
+	for (int line = 0; line < lineCount; ++line) {
+		DrawText(lines[line], kJBox_Font_SmallLCD, kCyan, kJBox_HAlign_Center, textLeft, textLeft + textWidth, textTop + kRowHeight * line);
+	}
+}
+
 } // namespace
 
 void DrawBigDisplay(const TJBox_DisplayArgs& iArgs) {
@@ -268,6 +302,7 @@ void DrawBigDisplay(const TJBox_DisplayArgs& iArgs) {
 		for (int line = 0; line < 3; ++line) {
 			DrawRowText(lines[line], kJBox_Font_SmallLCD, kLeft, kFirstBlockTop + kRowHeight * line);
 		}
+		DrawAlert(LoadState(iArgs.fParams[kParam_State]).fAlert);
 		return;
 	}
 
@@ -284,4 +319,5 @@ void DrawBigDisplay(const TJBox_DisplayArgs& iArgs) {
 		DrawBlock(name, state.fTables[output], blockTop);
 		DrawGraph(state.fGraphs[output], state.fTables[output].fCVMode, blockTop + kGraphTop);
 	}
+	DrawAlert(state.fAlert);
 }

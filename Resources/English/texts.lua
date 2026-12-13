@@ -151,6 +151,7 @@ texts = {
 	["gesture_quantisation"] = "Change quantisation",
 	["gesture_duplicate_clip"] = "Duplicate clip",
 	["gesture_record_mode"] = "Change record mode",
+	["gesture_show_alert"] = "Show alert",
 	["gesture_record_clip"] = "Pick record clip",
 	["gesture_record"] = "End recording",
 	["gesture_duplicate_scene"] = "Duplicate scene",
