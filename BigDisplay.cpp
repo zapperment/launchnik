@@ -81,11 +81,17 @@ const char* CBigDisplay::ModeLine(int iSetup) {
 	if (iSetup == CLauncher::kSetupClearMode) {
 		return "Clear: PICK CLIP";
 	}
+	if (iSetup == CLauncher::kSetupClearModeWithPatterns) {
+		return "Clear+patterns: PICK CLIP";
+	}
 	if (iSetup == CLauncher::kSetupSourcePicking) {
 		return "Duplicate: PICK CLIP";
 	}
+	if (iSetup == CLauncher::kSetupSourcePickingWithPatterns) {
+		return "Dup.+patterns: PICK CLIP";
+	}
 	if (CLauncher::IsDuplicateMode(iSetup)) {
-		return "Duplicate: PICK DEST.";
+		return CLauncher::WithPatterns(iSetup) ? "Dup.+patterns: PICK DEST." : "Duplicate: PICK DEST.";
 	}
 	if (iSetup == CLauncher::kSetupRecordMode) {
 		return "Record: PICK CLIP";
@@ -330,10 +336,14 @@ const char* CBigDisplay::AlertMessage(int iAlert) {
 	switch (iAlert) {
 		case CLauncher::kAlertRecordNoLiveTrack:
 			return "To record, select a live track (cyan buttons at the bottom)";
-		case CLauncher::kAlertRecordNoRecNRunTrack:
-			return "To record, connect a Rec'n'Run player to a track and switch its CV output to Rec'n'Run mode";
-		case CLauncher::kAlertQuantiseNoRecNRunTrack:
-			return "To quantise, connect a Rec'n'Run player to a track and switch its CV output to Rec'n'Run mode";
+		case CLauncher::kAlertQuantiseNoLiveTrack:
+			return "To quantise, select a live track (cyan buttons at the bottom)";
+		case CLauncher::kAlertQuantiseNoPattern:
+			return "To quantise, switch CV output A of the track to pattern or Rec'n'Run mode";
+		case CLauncher::kAlertClearNoPattern:
+			return "To clear a pattern, switch CV output A of the track to pattern or Rec'n'Run mode";
+		case CLauncher::kAlertDuplicateNoPattern:
+			return "To duplicate a pattern, switch CV output A of the track to pattern or Rec'n'Run mode";
 		default:
 			return "";
 	}

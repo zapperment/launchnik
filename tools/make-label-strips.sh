@@ -97,13 +97,12 @@ echo "Wrote GUI2D/Labels_Launch_Words_${index}frames.png"
 # it as it stands on the panel (see setup_label_words in GUI2D/device_2D.lua):
 # - the lines beside the back button, aligned on the right, and those beside
 #   the forward button, aligned on the left, with "|" for a space;
-# - the labels of the scene buttons and the captions of the side buttons and
-#   the function select buttons, centred;
-# - SETUP, aligned on the right and centred vertically.
+# - the labels of the scene buttons and the captions of the side buttons, the
+#   function select buttons and the setup button, centred.
 SETUP_WORD_SIZE=300x30
 BACK_WORDS="LAUNCH PICK|CLIP EDIT|CLIP SET|FILL-IN SET|LANDING SET|INTRO"
 FORWARD_WORDS="SET|FILL-IN SET|LANDING SET|INTRO SET|OUTRO"
-CENTRED_WORDS="16|BARS 8|BARS 4|BARS 2|BARS 1|BAR 1/2|BAR 1|BEAT IMMEDIATE FILL-IN CLEAR DUPLICATE QUANTISE RECORD STOP MUTE SOLO"
+CENTRED_WORDS="16|BARS 8|BARS 4|BARS 2|BARS 1|BAR 1/2|BAR 1|BEAT IMMEDIATE FILL-IN CLEAR DUPLICATE QUANTISE RECORD STOP MUTE SOLO SETUP"
 index=0
 setup_word() {
 	magick -size "$SETUP_WORD_SIZE" xc:none -font "$FONT" -fill white "$@" "PNG32:$WORK/setup$(printf '%02d' "$index").png"
@@ -118,10 +117,6 @@ done
 for word in $CENTRED_WORDS; do
 	setup_word -pointsize "$POINTSIZE" -gravity north -annotate +0+0 "$(echo "$word" | tr '|' ' ')"
 done
-# SETUP is 118 by 26 pixels when trimmed.
-magick -size 300x80 xc:none -font "$FONT" -pointsize "$POINTSIZE" -fill white -annotate +10+50 SETUP -trim +repage \
-	-background none -gravity east -extent "$SETUP_WORD_SIZE" "PNG32:$WORK/setup$(printf '%02d' "$index").png"
-index=$((index + 1))
 magick "$WORK"/setup*.png -background none -append +repage "PNG32:GUI2D/Labels_Setup_Words_${index}frames.png"
 echo "Wrote GUI2D/Labels_Setup_Words_${index}frames.png"
 

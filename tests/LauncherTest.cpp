@@ -1070,12 +1070,12 @@ void TestRecordState() {
 	launcher.SetSetup(CLauncher::kSetupRecordMode);
 	CHECK(launcher.GetRecordState() == CLauncher::kRecordPicking);
 	launcher.SetSetup(CLauncher::kSetupLaunchMode);
-	// A live track whose output A is not in Rec'n'Run mode cannot record,
-	// nor can a track in Rec'n'Run mode that is not live.
-	launcher.SetCVMode(3, 0, CLauncher::kCVModePattern);
+	// A track that is not live cannot record, whatever its output A does;
+	// a live track can, in any CV mode.
+	launcher.SetLive(3, false);
 	CHECK(!launcher.CanRecord(3));
 	CHECK(launcher.GetRecordState() == CLauncher::kRecordNoTrack);
-	launcher.SetCVMode(4, 0, CLauncher::kCVModeRecNRun);
+	launcher.SetCVMode(4, 0, CLauncher::kCVModeUnipolar);
 	CHECK(!launcher.CanRecord(4));
 	CHECK(launcher.GetRecordState() == CLauncher::kRecordNoTrack);
 	launcher.SetLive(4, true);
@@ -1098,29 +1098,42 @@ void TestAlerts() {
 	CHECK(launcher.GetAlert() == CLauncher::kAlertRecordNoLiveTrack);
 	launcher.AdvanceAlert(0.2);
 	CHECK(launcher.GetAlert() == CLauncher::kAlertNone);
-	// With a live track that is not in Rec'n'Run mode, it says to connect a
-	// Rec'n'Run; pressing again starts the three seconds anew.
-	launcher.SetLive(1, true);
+	// Pressing again starts the three seconds anew.
 	const int second = CLauncher::RefusedRecordOf(first);
 	launcher.SetDuplicate(second);
-	CHECK(launcher.GetAlert() == CLauncher::kAlertRecordNoRecNRunTrack);
+	CHECK(launcher.GetAlert() == CLauncher::kAlertRecordNoLiveTrack);
 	launcher.AdvanceAlert(2.0);
 	const int third = CLauncher::RefusedRecordOf(second);
 	launcher.SetDuplicate(third);
 	launcher.AdvanceAlert(2.0);
-	CHECK(launcher.GetAlert() == CLauncher::kAlertRecordNoRecNRunTrack);
+	CHECK(launcher.GetAlert() == CLauncher::kAlertRecordNoLiveTrack);
 	// A refused quantise replaces it.
 	const int fourth = CLauncher::RefusedQuantiseOf(third);
 	CHECK((fourth - 1) % CLauncher::kDuplicatePairCount == 650);
 	launcher.SetDuplicate(fourth);
-	CHECK(launcher.GetAlert() == CLauncher::kAlertQuantiseNoRecNRunTrack);
+	CHECK(launcher.GetAlert() == CLauncher::kAlertQuantiseNoLiveTrack);
 	launcher.AdvanceAlert(3.0);
 	CHECK(launcher.GetAlert() == CLauncher::kAlertNone);
 	// Undo takes the count back, which shows nothing; redo shows it again.
 	launcher.SetDuplicate(third);
 	CHECK(launcher.GetAlert() == CLauncher::kAlertNone);
 	launcher.SetDuplicate(fourth);
-	CHECK(launcher.GetAlert() == CLauncher::kAlertQuantiseNoRecNRunTrack);
+	CHECK(launcher.GetAlert() == CLauncher::kAlertQuantiseNoLiveTrack);
+	// A pick refused for want of a Rec'n'Run pattern says which output to
+	// switch.
+	const int fifth = CLauncher::RefusedQuantisePatternOf(fourth);
+	CHECK((fifth - 1) % CLauncher::kDuplicatePairCount == 1228);
+	launcher.SetDuplicate(fifth);
+	CHECK(launcher.GetAlert() == CLauncher::kAlertQuantiseNoPattern);
+	const int sixth = CLauncher::RefusedClearPatternOf(fifth);
+	CHECK((sixth - 1) % CLauncher::kDuplicatePairCount == 1229);
+	launcher.SetDuplicate(sixth);
+	CHECK(launcher.GetAlert() == CLauncher::kAlertClearNoPattern);
+	const int seventh = CLauncher::RefusedDuplicatePatternOf(sixth);
+	CHECK((seventh - 1) % CLauncher::kDuplicatePairCount == 1230);
+	launcher.SetDuplicate(seventh);
+	CHECK(launcher.GetAlert() == CLauncher::kAlertDuplicateNoPattern);
+	CHECK(CLauncher::kDuplicatePairCount == 1231);
 	// Refused presses send no message to any track.
 	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
 		CHECK(launcher.TakeDuplicateMessage(track) == 0);
@@ -1141,13 +1154,13 @@ void TestRecordModeLights() {
 	launcher.SetClipPresent(6, 2, true);
 	launcher.SetSetup(CLauncher::kSetupRecordMode);
 	launcher.Advance(Stopped());
-	// The launch buttons of live tracks in Rec'n'Run mode flash, empty ones
-	// in white; those of a live track in another mode do not.
+	// The launch buttons of live tracks flash, empty ones in white, in any
+	// CV mode; those of a track that is not live do not.
 	CHECK(IsLight(launcher.GetLight(3, 2), CLauncher::kFlashing, CLauncher::kColourBlue));
 	CHECK(IsLight(launcher.GetLight(3, 5), CLauncher::kFlashing, CLauncher::kColourWhite));
 	CHECK(IsUnlit(launcher.GetLight(5, 2)));
-	CHECK(IsUnlit(launcher.GetLight(6, 2)));
-	CHECK(IsUnlit(launcher.GetLight(6, 5)));
+	CHECK(IsLight(launcher.GetLight(6, 2), CLauncher::kFlashing, CLauncher::DefaultColour(6)));
+	CHECK(IsLight(launcher.GetLight(6, 5), CLauncher::kFlashing, CLauncher::kColourWhite));
 	CHECK(IsUnlit(launcher.GetLight(0, 1)));
 	for (int scene = 1; scene <= CLauncher::kRowCount; ++scene) {
 		CHECK(IsUnlit(launcher.GetSceneLight(scene)));
@@ -1271,19 +1284,17 @@ void TestRecordingCalledOff() {
 	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
 	launcher.SetLive(2, true);
 
-	// By its output A leaving Rec'n'Run mode, armed or recording.
+	// Not by its output A leaving Rec'n'Run mode: any live track records.
 	PickRecordClip(launcher, 2, 4, pick);
 	launcher.Advance(Playing(3 * kBar + kBatch));
 	CHECK(launcher.GetRecordState() == CLauncher::kRecordArmed);
 	launcher.SetCVMode(2, 0, CLauncher::kCVModePattern);
 	launcher.Advance(Playing(3 * kBar + kBatch));
-	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
-	CHECK(launcher.GetRecordMessage(2) == CLauncher::kRecordMessageStop);
-	// A pick on a live track that is not in Rec'n'Run mode arms nothing.
-	PickRecordClip(launcher, 2, 4, pick);
-	launcher.Advance(Playing(3 * kBar + kBatch));
-	CHECK(launcher.GetRecordButton() == -1);
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordArmed);
 	launcher.SetCVMode(2, 0, CLauncher::kCVModeRecNRun);
+	launcher.SetRecordPick(0);
+	launcher.Advance(Playing(3 * kBar + kBatch));
+	CHECK(launcher.GetRecordState() == CLauncher::kRecordReady);
 
 	// By the length becoming immediate.
 	PickRecordClip(launcher, 2, 4, pick);
@@ -1550,8 +1561,8 @@ void TestBackButtonShowsTheStepItGoesBackFrom() {
 // yellow, orange and blue.
 void TestSetupButtonShowsTheStepOfSetupMode() {
 	CLauncher launcher;
-	CHECK(IsLight(launcher.GetSetupLight(), CLauncher::kDim, CLauncher::kColourGreen));
-	CHECK(launcher.GetSetupLightFrame() == 1 + 2 * CLauncher::kColourGreen);
+	CHECK(IsLight(launcher.GetSetupLight(), CLauncher::kDim, CLauncher::kColourWhite));
+	CHECK(launcher.GetSetupLightFrame() == 1 + 2 * CLauncher::kColourWhite);
 	CHECK(launcher.GetSetupCaptionFrame() == 0);
 	launcher.SetSetup(CLauncher::kSetupClipPicking);
 	CHECK(IsLight(launcher.GetSetupLight(), CLauncher::kVibrant, CLauncher::kColourGreen));
@@ -2152,9 +2163,9 @@ void TestClearedClipComesBackAtTheSwitchPoint() {
 void TestClearButtonLights() {
 	CLauncher launcher;
 	CHECK(IsLight(launcher.GetClearLight(), CLauncher::kDim, CLauncher::kColourWhite));
-	// Without a track in Rec'n'Run mode, the quantise button is dark.
+	// Without a live track, the quantise button is dark.
 	CHECK(launcher.GetSideButtonsFrame() == CLauncher::kSideButtonsLaunchModeNoQuantise);
-	launcher.SetCVMode(4, 0, CLauncher::kCVModeRecNRun);
+	launcher.SetLive(4, true);
 	CHECK(launcher.GetSideButtonsFrame() == CLauncher::kSideButtonsLaunchMode);
 
 	// In clear mode it is red, the mode colour, like its caption.
@@ -2171,8 +2182,7 @@ void TestClearButtonLights() {
 	for (int step : steps) {
 		launcher.SetSetup(step);
 		CHECK(IsUnlit(launcher.GetClearLight()));
-		// In clip picking the quantise button is lit, with track 5 in
-		// Rec'n'Run mode.
+		// In clip picking the quantise button is lit, with track 5 live.
 		const CLauncher::ESideButtonsFrame expected = CLauncher::IsDuplicateMode(step) ? CLauncher::kSideButtonsDuplicateMode
 			: step == CLauncher::kSetupClipPicking ? CLauncher::kSideButtonsClipPicking : CLauncher::kSideButtonsElsewhere;
 		CHECK(launcher.GetSideButtonsFrame() == expected);
@@ -3614,7 +3624,19 @@ void TestDuplicateModeStates() {
 	CHECK(CLauncher::kSetupRecordMode == 396);
 	CHECK(CLauncher::kSetupQuantiseMode == 397);
 	CHECK(CLauncher::kSetupQuantiseSetup == 398);
-	CHECK(CLauncher::kSetupCount == 399);
+	// Then clear mode and duplicate mode once more, with patterns.
+	CHECK(CLauncher::kSetupClearModeWithPatterns == 399);
+	CHECK(CLauncher::kSetupSourcePickingWithPatterns == 400);
+	CHECK(CLauncher::SetupForClipDestinationPicking(0, 1, true) == 401);
+	CHECK(CLauncher::SetupForClipDestinationPicking(7, 8, true) == 464);
+	CHECK(CLauncher::SetupForSceneDestinationPicking(1, true) == 465);
+	CHECK(CLauncher::SetupForSceneDestinationPicking(8, true) == 472);
+	CHECK(CLauncher::kSetupCount == 473);
+	CHECK(CLauncher::SourceButton(CLauncher::SetupForClipDestinationPicking(7, 8, true)) == CLauncher::ButtonIndex(7, 8));
+	CHECK(CLauncher::SourceScene(CLauncher::SetupForSceneDestinationPicking(8, true)) == 8);
+	CHECK(CLauncher::IsDuplicateMode(472) && CLauncher::IsSourcePicking(400) && CLauncher::IsClearMode(399));
+	CHECK(CLauncher::WithPatterns(399) && CLauncher::WithPatterns(472) && !CLauncher::WithPatterns(398) && !CLauncher::WithPatterns(322));
+	CHECK(!CLauncher::IsSetupMode(399) && !CLauncher::IsSetupMode(472));
 	CHECK(CLauncher::SetupForClipDestinationPicking(0, 1) == 324);
 	CHECK(CLauncher::SetupForClipDestinationPicking(7, 8) == 387);
 	CHECK(CLauncher::SetupForSceneDestinationPicking(1) == 388);
@@ -5184,16 +5206,26 @@ void TestQuantiseModeLights() {
 	FillGrid(launcher);
 	launcher.SetCVMode(3, 0, CLauncher::kCVModeRecNRun);
 	launcher.SetCVMode(5, 0, CLauncher::kCVModeRecNRun);
+	launcher.SetCVMode(6, 0, CLauncher::kCVModeBipolar);
+	launcher.SetCVMode(0, 0, CLauncher::kCVModeRecNRun);
+	launcher.SetLive(3, true);
+	launcher.SetLive(5, true);
+	launcher.SetLive(1, true);
+	launcher.SetLive(6, true);
+	launcher.SetClipPattern(1, 4, 0, CLauncher::kNoPattern);
 	launcher.SetClipPresent(5, 2, false);
 	launcher.SetClipColour(3, 6, CLauncher::kColourBlue);
 	launcher.Open();
 	launcher.SetSetup(CLauncher::kSetupQuantiseMode);
 	launcher.Advance(Playing(100));
 
-	// Only the clips of tracks in Rec'n'Run mode flash, in their own colour.
+	// Only the clips of live tracks with a Rec'n'Run pattern flash, in their
+	// own colour: tracks 3 and 5 in Rec'n'Run mode, track 1 in pattern mode
+	// but for its clip without a pattern; not track 6, whose output A is
+	// bipolar, nor track 0, which is not live.
 	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
 		for (int row = 1; row <= CLauncher::kRowCount; ++row) {
-			const bool quantisable = (track == 3 || track == 5) && !(track == 5 && row == 2);
+			const bool quantisable = (track == 3 || track == 5 || track == 1) && !(track == 5 && row == 2) && !(track == 1 && row == 4);
 			if (quantisable) {
 				const int colour = track == 3 && row == 6 ? CLauncher::kColourBlue : CLauncher::DefaultColour(track);
 				CHECK(IsLight(launcher.GetLight(track, row), CLauncher::kFlashing, colour));
@@ -5211,12 +5243,15 @@ void TestQuantiseModeLights() {
 	CHECK(launcher.GetModeColour() == CLauncher::kModeTurquoise);
 	CHECK(launcher.GetLogoFrame() == CLauncher::kColourTurquoise);
 
-	// A scene without a clip of a Rec'n'Run track is unlit.
+	// A scene without a clip that can be quantised is unlit.
 	launcher.SetClipPresent(3, 2, false);
+	launcher.SetClipPresent(1, 2, false);
 	CHECK(IsUnlit(launcher.GetSceneLight(2)));
-	// With no track in Rec'n'Run mode nothing flashes.
-	launcher.SetCVMode(3, 0, CLauncher::kCVModePattern);
-	launcher.SetCVMode(5, 0, CLauncher::kCVModePattern);
+	// With no live track nothing flashes.
+	launcher.SetLive(1, false);
+	launcher.SetLive(3, false);
+	launcher.SetLive(5, false);
+	launcher.SetLive(6, false);
 	for (int scene = 1; scene <= CLauncher::kRowCount; ++scene) {
 		CHECK(IsUnlit(launcher.GetSceneLight(scene)));
 		for (int track = 0; track < CLauncher::kTrackCount; ++track) {
@@ -5227,14 +5262,14 @@ void TestQuantiseModeLights() {
 
 void TestQuantiseButtonLights() {
 	CLauncher launcher;
-	// Dark until a track's output A is in Rec'n'Run mode.
+	// Dark until a track is live.
 	CHECK(IsUnlit(launcher.GetQuantiseLight()));
 	launcher.SetSetup(CLauncher::kSetupClipPicking);
 	CHECK(IsUnlit(launcher.GetQuantiseLight()));
 	CHECK(launcher.GetSideButtonsFrame() == CLauncher::kSideButtonsElsewhere);
 	launcher.SetSetup(CLauncher::kSetupLaunchMode);
-	launcher.SetCVMode(6, 0, CLauncher::kCVModeRecNRun);
-	CHECK(launcher.HasRecNRunTrack());
+	launcher.SetLive(6, true);
+	CHECK(launcher.HasLiveTrack());
 	CHECK(IsLight(launcher.GetQuantiseLight(), CLauncher::kDim, CLauncher::kColourWhite));
 
 	// In quantise mode it is turquoise, the mode colour, like its caption; the
@@ -5408,7 +5443,7 @@ void TestTheDefaultQuantisation() {
 }
 
 // With AUTO, changing the default quantisation quantises the pattern that
-// every live Rec'n'Run track is playing.
+// every live track is playing, in Rec'n'Run mode or pattern mode.
 void TestAutoQuantisesThePatternsOfLiveTracks() {
 	typedef CLauncher::TQuantisation Q;
 	CLauncher launcher;
@@ -5419,9 +5454,11 @@ void TestAutoQuantisesThePatternsOfLiveTracks() {
 	launcher.SetLive(1, true);
 	launcher.SetLive(3, true);
 	launcher.SetLive(4, true);
+	launcher.SetCVMode(4, 0, CLauncher::kCVModeUnipolar);
 	launcher.Advance(Stopped());
 	// Track 1 is live and plays row 5, track 2 plays row 4 but is not live,
-	// track 3 is live but stopped, track 4 is live but not in Rec'n'Run mode.
+	// track 3 is live but stopped, track 4 is live but its output A emits no
+	// pattern.
 	launcher.SetSelection(1, 5);
 	launcher.SetSelection(2, 4);
 	launcher.SetSelection(4, 6);
@@ -5476,6 +5513,16 @@ void TestAutoQuantisesThePatternsOfLiveTracks() {
 	q.fGrid = 4;
 	launcher.SetQuantisation(CLauncher::PackQuantisation(q));
 	CHECK(launcher.TakeQuantiseMessage(1) == 0);
+	// A live track in pattern mode: the pattern its output A emits.
+	launcher.SetCVMode(4, 0, CLauncher::kCVModePattern);
+	launcher.SetClipPattern(4, 6, 0, 2);
+	launcher.Advance(Stopped());
+	q.fSetting = CLauncher::kQuantiseAuto;
+	launcher.SetQuantisation(CLauncher::PackQuantisation(q));
+	q.fGrid = 5;
+	launcher.SetQuantisation(CLauncher::PackQuantisation(q));
+	CHECK(launcher.TakeQuantiseMessage(4) == 3);
+	CHECK(launcher.TakeQuantiseMessage(1) == 7);
 }
 
 void TestQuantiseMessages() {
@@ -5483,15 +5530,19 @@ void TestQuantiseMessages() {
 	FillGrid(launcher);
 	launcher.SetCVMode(3, 0, CLauncher::kCVModeRecNRun);
 	launcher.SetCVMode(5, 0, CLauncher::kCVModeRecNRun);
+	launcher.SetLive(3, true);
+	launcher.SetLive(5, true);
 	launcher.Advance(Stopped());
 	// The quantises lie above the 576 pairs of duplicates and clears, and
-	// the undo above them.
+	// the undo above them; the duplicates and clears with patterns, and the
+	// picks refused for want of a pattern, above the bake.
 	CHECK(CLauncher::kUndoPair == 648);
 	CHECK(CLauncher::kRefusedRecordPair == 649);
 	CHECK(CLauncher::kRefusedQuantisePair == 650);
 	CHECK(CLauncher::kBakePair == 651);
-	CHECK(CLauncher::kDuplicatePairCount == 652);
-	CHECK(CLauncher::kDuplicateCount == 1 + 3 * 652);
+	CHECK(CLauncher::kWithPatternsFirst == 652);
+	CHECK(CLauncher::kDuplicatePairCount == 1231);
+	CHECK(CLauncher::kDuplicateCount == 1 + 3 * 1231);
 	CHECK(CLauncher::QuantiseOfButton(3, 6, 0) == 1 + 576 + 3 * 8 + 5);
 	CHECK(CLauncher::QuantiseOfScene(6, 0) == 1 + 576 + 8 * 8 + 5);
 	CHECK(CLauncher::QuantiseOfScene(8, CLauncher::kDuplicateCount - 1) == 1 + 576 + 8 * 8 + 7);
@@ -5513,8 +5564,7 @@ void TestQuantiseMessages() {
 	CHECK(launcher.TakeQuantiseMessage(3) == 0);
 	launcher.SetDuplicate(second);
 	CHECK(launcher.TakeQuantiseMessage(3) == 6);
-	// An empty launch button, and a track not in Rec'n'Run mode, send
-	// nothing.
+	// An empty launch button, and a track that is not live, send nothing.
 	launcher.SetClipPresent(3, 4, false);
 	const int third = CLauncher::QuantiseOfButton(3, 4, second);
 	launcher.SetDuplicate(third);
@@ -5522,7 +5572,24 @@ void TestQuantiseMessages() {
 	const int fourth = CLauncher::QuantiseOfButton(2, 5, third);
 	launcher.SetDuplicate(fourth);
 	CHECK(launcher.TakeQuantiseMessage(2) == 0);
-	// A scene: every Rec'n'Run track whose launch button holds a clip.
+	// A live track in pattern mode sends the clip's pattern, none without
+	// one; a live track in unipolar mode sends nothing.
+	launcher.SetLive(2, true);
+	launcher.SetClipPattern(2, 5, 0, 6);
+	const int patternMode = CLauncher::QuantiseOfButton(2, 5, fourth);
+	launcher.SetDuplicate(patternMode);
+	CHECK(launcher.TakeQuantiseMessage(2) == 7);
+	launcher.SetClipPattern(2, 5, 0, CLauncher::kNoPattern);
+	const int noPattern = CLauncher::QuantiseOfButton(2, 5, patternMode);
+	launcher.SetDuplicate(noPattern);
+	CHECK(launcher.TakeQuantiseMessage(2) == 0);
+	launcher.SetCVMode(2, 0, CLauncher::kCVModeUnipolar);
+	const int unipolar = CLauncher::QuantiseOfButton(2, 5, noPattern);
+	launcher.SetDuplicate(unipolar);
+	CHECK(launcher.TakeQuantiseMessage(2) == 0);
+	launcher.SetLive(2, false);
+	// A scene: every live track whose launch button holds a clip with a
+	// Rec'n'Run pattern.
 	launcher.SetClipPresent(5, 7, false);
 	launcher.SetDuplicate(CLauncher::QuantiseOfScene(7, fourth));
 	CHECK(launcher.TakeQuantiseMessage(3) == 7);
@@ -5628,6 +5695,98 @@ void TestBakeMessages() {
 	CHECK(launcher.TakeBakeMessage(2) == 0);
 	launcher.SetDuplicate(duplicate);
 	CHECK(launcher.TakeBakeMessage(2) == 4);
+	// The bake names the record clip's pattern in pattern mode; without a
+	// Rec'n'Run pattern it shows an alert and sends nothing.
+	launcher.SetCVMode(2, 0, CLauncher::kCVModePattern);
+	launcher.SetClipPattern(2, 4, 0, 6);
+	duplicate = CLauncher::BakeOf(duplicate);
+	launcher.SetDuplicate(duplicate);
+	CHECK(launcher.TakeBakeMessage(2) == 7);
+	launcher.SetCVMode(2, 0, CLauncher::kCVModeUnipolar);
+	duplicate = CLauncher::BakeOf(duplicate);
+	launcher.SetDuplicate(duplicate);
+	CHECK(launcher.TakeBakeMessage(2) == 0);
+	CHECK(launcher.GetAlert() == CLauncher::kAlertQuantiseNoPattern);
+}
+
+// Clearing and duplicating with patterns also act on the patterns of tracks
+// whose output A is in pattern mode, with the clip's pattern; Rec'n'Run
+// tracks as without; other tracks send nothing (docs/adr/0023).
+void TestClearAndDuplicateWithPatterns() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.SetCVMode(1, 0, CLauncher::kCVModePattern);
+	launcher.SetClipPattern(1, 3, 0, 5);
+	launcher.SetClipPattern(1, 6, 0, CLauncher::kNoPattern);
+	launcher.SetCVMode(2, 0, CLauncher::kCVModeRecNRun);
+	launcher.SetCVMode(4, 0, CLauncher::kCVModeUnipolar);
+	launcher.Advance(Stopped());
+	// The duplicates and clears with patterns lie above the bake, laid out
+	// as the others.
+	CHECK(CLauncher::ClearOfButton(1, 3, 0, true) == 1 + 652 + 1 * 64 + 2 * 8 + 2);
+	CHECK(CLauncher::DuplicateOfScene(2, 5, 0, true) == 1 + 652 + 8 * 64 + 1 * 8 + 4);
+	// Without patterns, a track in pattern mode sends nothing.
+	int duplicate = CLauncher::ClearOfButton(1, 3, 0);
+	launcher.SetClipPresent(1, 3, false);
+	launcher.SetDuplicate(duplicate);
+	CHECK(launcher.TakeClearMessage(1) == 0);
+	// With patterns, the pattern of the clip cleared, 1..8.
+	duplicate = CLauncher::ClearOfButton(1, 3, duplicate, true);
+	launcher.SetDuplicate(duplicate);
+	CHECK(launcher.TakeClearMessage(1) == 6);
+	// A Rec'n'Run track as without patterns; a clip without a pattern and a
+	// track in unipolar mode send nothing.
+	duplicate = CLauncher::ClearOfScene(6, duplicate, true);
+	launcher.SetDuplicate(duplicate);
+	CHECK(launcher.TakeClearMessage(2) == 6);
+	CHECK(launcher.TakeClearMessage(1) == 0);
+	CHECK(launcher.TakeClearMessage(4) == 0);
+	// A duplicate with patterns: from the source's pattern to the
+	// destination's row.
+	launcher.SetClipPresent(1, 3, true);
+	duplicate = CLauncher::DuplicateOfButton(1, 3, 7, duplicate, true);
+	launcher.SetDuplicate(duplicate);
+	CHECK(launcher.TakeDuplicateMessage(1) == (6 - 1) * 8 + 7);
+	duplicate = CLauncher::DuplicateOfButton(1, 3, 7, duplicate);
+	launcher.SetDuplicate(duplicate);
+	CHECK(launcher.TakeDuplicateMessage(1) == 0);
+	duplicate = CLauncher::DuplicateOfScene(3, 8, duplicate, true);
+	launcher.SetDuplicate(duplicate);
+	CHECK(launcher.TakeDuplicateMessage(1) == (6 - 1) * 8 + 8);
+	CHECK(launcher.TakeDuplicateMessage(2) == (3 - 1) * 8 + 8);
+	CHECK(launcher.TakeDuplicateMessage(4) == 0);
+}
+
+// With patterns, only clips with a Rec'n'Run pattern flash in clear mode and
+// source picking, and a track in pattern mode keeps its duplicates to
+// itself; the scene buttons are as without.
+void TestModesWithPatternsLights() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.SetCVMode(1, 0, CLauncher::kCVModePattern);
+	launcher.SetClipPattern(1, 6, 0, CLauncher::kNoPattern);
+	launcher.SetCVMode(2, 0, CLauncher::kCVModeRecNRun);
+	launcher.SetCVMode(4, 0, CLauncher::kCVModeBipolar);
+	const int modes[] = { CLauncher::kSetupClearModeWithPatterns, CLauncher::kSetupSourcePickingWithPatterns };
+	for (int mode : modes) {
+		launcher.SetSetup(mode);
+		launcher.Advance(Stopped());
+		CHECK(IsLight(launcher.GetLight(1, 3), CLauncher::kFlashing, CLauncher::DefaultColour(1)));
+		CHECK(IsUnlit(launcher.GetLight(1, 6)));
+		CHECK(IsLight(launcher.GetLight(2, 6), CLauncher::kFlashing, CLauncher::DefaultColour(2)));
+		CHECK(IsUnlit(launcher.GetLight(4, 3)));
+		CHECK(!IsUnlit(launcher.GetSceneLight(3)));
+		CHECK(IsUnlit(launcher.GetClearLight()) == (mode != CLauncher::kSetupClearModeWithPatterns));
+	}
+	CHECK(launcher.GetModeColour() == CLauncher::kModeFuchsia);
+	launcher.SetSetup(CLauncher::SetupForClipDestinationPicking(1, 3, true));
+	launcher.Advance(Stopped());
+	CHECK(IsLight(launcher.GetLight(1, 5), CLauncher::kFlashing, CLauncher::DefaultColour(1)));
+	CHECK(IsUnlit(launcher.GetLight(3, 5)));
+	// Without patterns, a pattern track's duplicates go anywhere.
+	launcher.SetSetup(CLauncher::SetupForClipDestinationPicking(1, 3));
+	launcher.Advance(Stopped());
+	CHECK(!IsUnlit(launcher.GetLight(3, 5)));
 }
 
 int main() {
@@ -5641,6 +5800,8 @@ int main() {
 	TestQuantiseMessages();
 	TestUndoMessages();
 	TestBakeMessages();
+	TestClearAndDuplicateWithPatterns();
+	TestModesWithPatternsLights();
 	TestAutoQuantisesThePatternsOfLiveTracks();
 	TestQuantiseSetupIsAStepOfSetupMode();
 	TestQuantiseSetupLights();

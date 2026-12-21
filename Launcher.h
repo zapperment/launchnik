@@ -145,9 +145,10 @@ class CLauncher {
 	// launch button, clear mode,
 	// duplicate mode: source picking, then destination picking for a launch
 	// button or a scene as the source, record mode, quantise mode, or
-	// quantise setup. Clear mode, duplicate mode, record mode and quantise
-	// mode are not part of setup mode; quantise setup is, reached from clip
-	// picking.
+	// quantise setup, and last clear mode and duplicate mode once more, with
+	// patterns (entered with the shift key held, see docs/adr/0023). Clear
+	// mode, duplicate mode, record mode and quantise mode are not part of
+	// setup mode; quantise setup is, reached from clip picking.
 	public: static const int kSetupLaunchMode = 0;
 	public: static const int kSetupClipPicking = 1;
 	public: static const int kSetupFirstClipEditing = 2;
@@ -162,7 +163,11 @@ class CLauncher {
 	public: static const int kSetupRecordMode = kSetupFirstSceneDestinationPicking + kRowCount;
 	public: static const int kSetupQuantiseMode = kSetupRecordMode + 1;
 	public: static const int kSetupQuantiseSetup = kSetupQuantiseMode + 1;
-	public: static const int kSetupCount = kSetupQuantiseSetup + 1;
+	public: static const int kSetupClearModeWithPatterns = kSetupQuantiseSetup + 1;
+	public: static const int kSetupSourcePickingWithPatterns = kSetupClearModeWithPatterns + 1;
+	public: static const int kSetupFirstClipDestinationPickingWithPatterns = kSetupSourcePickingWithPatterns + 1;
+	public: static const int kSetupFirstSceneDestinationPickingWithPatterns = kSetupFirstClipDestinationPickingWithPatterns + kButtonCount;
+	public: static const int kSetupCount = kSetupFirstSceneDestinationPickingWithPatterns + kRowCount;
 
 	// Where the controls of clip editing sit on the grid; fill-in editing,
 	// landing editing, intro editing and outro editing have them in the same
@@ -283,12 +288,19 @@ class CLauncher {
 	// fill-in editing, landing editing, intro editing, outro editing or
 	// quantise setup.
 	public: static bool IsSetupMode(int iSetup);
-	// Duplicate mode: source picking or destination picking.
+	// Clear mode, with or without patterns.
+	public: static bool IsClearMode(int iSetup);
+	// Duplicate mode: source picking or destination picking, with or without
+	// patterns.
 	public: static bool IsDuplicateMode(int iSetup);
+	// Source picking, with or without patterns.
+	public: static bool IsSourcePicking(int iSetup);
+	// Whether a setup state is clear mode or duplicate mode with patterns.
+	public: static bool WithPatterns(int iSetup);
 	// The setup state of destination picking with a launch button or a scene
-	// as the source.
-	public: static int SetupForClipDestinationPicking(int iTrack, int iRow);
-	public: static int SetupForSceneDestinationPicking(int iScene);
+	// as the source, with patterns if iWithPatterns.
+	public: static int SetupForClipDestinationPicking(int iTrack, int iRow, bool iWithPatterns = false);
+	public: static int SetupForSceneDestinationPicking(int iScene, bool iWithPatterns = false);
 	// The number of the launch button that is the source in destination
 	// picking, or -1 if there is none.
 	public: static int SourceButton(int iSetup);
@@ -382,8 +394,7 @@ class CLauncher {
 	public: void SetRecordPick(int iPick);
 	// The record property a pick of iButton writes while it holds iCurrent.
 	public: static int RecordPick(int iButton, int iCurrent);
-	// Whether a track can record: it is live and its output A is in
-	// Rec'n'Run mode.
+	// Whether a track can record: it is live.
 	public: bool CanRecord(int iTrack) const;
 	// What the record button stands for, which tells the panel and control
 	// surfaces what a press of it means: inactive (dark, outside launch mode
@@ -417,14 +428,22 @@ class CLauncher {
 	// when nothing is recorded.
 	public: int GetRecordBars() const;
 
-	// Duplicating on a track whose output A is in Rec'n'Run mode. Whether a
-	// launch button may be the destination of iSource, the number of a
-	// launch button, whose track's output A is in iSourceCVMode: in
-	// Rec'n'Run mode only a launch button of the same track may.
-	public: static bool CanDuplicateOnto(int iSource, int iSourceCVMode, int iTrack);
-	// Whether quantise mode can pick a launch button: it holds a clip, and
-	// its track's output A is in iCVMode, which must be Rec'n'Run mode.
-	public: static bool CanQuantise(bool iHoldsClip, int iCVMode);
+	// Duplicating on a track whose output A is in Rec'n'Run mode, or with
+	// patterns in pattern mode. Whether a launch button may be the
+	// destination of iSource, the number of a launch button, whose track's
+	// output A is in iSourceCVMode: in Rec'n'Run mode, and with patterns in
+	// pattern mode, only a launch button of the same track may.
+	public: static bool CanDuplicateOnto(int iSource, int iSourceCVMode, int iTrack, bool iWithPatterns = false);
+	// The Rec'n'Run pattern of a clip in iRow, whose track's output A is in
+	// iCVMode and which holds iPattern for it (0..7 or kNoPattern): its row
+	// in Rec'n'Run mode, its pattern in pattern mode, 1..8, and 0 for none,
+	// with no pattern or in another CV mode. Quantising, baking, and clearing
+	// and duplicating with patterns act on it (see "Rec'n'Run pattern" in
+	// GLOSSARY.md).
+	public: static int RecNRunPattern(int iCVMode, int iRow, int iPattern);
+	// Whether quantise mode can pick a launch button: its track is live, it
+	// holds a clip, and the clip has a Rec'n'Run pattern.
+	public: static bool CanQuantise(bool iTrackIsLive, bool iHoldsClip, int iCVMode, int iRow, int iPattern);
 	// The duplicate property, which the panel and control surfaces write with
 	// every duplicate, so that the realtime code can send the duplicate
 	// message: 0 for none, otherwise 1 + kDuplicatePairCount times a count,
@@ -443,21 +462,30 @@ class CLauncher {
 	// stand for a press of the record button or the quantise button that
 	// could not do what it does, so that the big display shows an alert box
 	// (see docs/adr/0021), and kBakePair, the last, for a double-click on the
-	// quantise button (see docs/adr/0022).
+	// quantise button (see docs/adr/0022). Above that lie the duplicates and
+	// clears with patterns, laid out as the pairs from 0 are, from
+	// kWithPatternsFirst, and last kRefusedQuantisePatternPair,
+	// kRefusedClearPatternPair and kRefusedDuplicatePatternPair, a pick that
+	// was refused for want of a Rec'n'Run pattern (see docs/adr/0023).
 	public: static const int kDuplicateScene = kTrackCount;
 	public: static const int kQuantiseFirst = (kTrackCount + 1) * kRowCount * kRowCount;
 	public: static const int kUndoPair = kQuantiseFirst + (kTrackCount + 1) * kRowCount;
 	public: static const int kRefusedRecordPair = kUndoPair + 1;
 	public: static const int kRefusedQuantisePair = kRefusedRecordPair + 1;
 	public: static const int kBakePair = kRefusedQuantisePair + 1;
-	public: static const int kDuplicatePairCount = kBakePair + 1;
+	public: static const int kWithPatternsFirst = kBakePair + 1;
+	public: static const int kRefusedQuantisePatternPair = kWithPatternsFirst + kQuantiseFirst;
+	public: static const int kRefusedClearPatternPair = kRefusedQuantisePatternPair + 1;
+	public: static const int kRefusedDuplicatePatternPair = kRefusedClearPatternPair + 1;
+	public: static const int kDuplicatePairCount = kRefusedDuplicatePatternPair + 1;
 	public: static const int kDuplicateCounts = 3;
 	public: static const int kDuplicateCount = 1 + kDuplicateCounts * kDuplicatePairCount;
 	// The duplicate property that copying the launch button of iTrack in
 	// iSourceRow onto the one in iDestinationRow writes, and copying the
 	// scene iSourceScene onto iDestinationScene, while it holds iCurrent.
-	public: static int DuplicateOfButton(int iTrack, int iSourceRow, int iDestinationRow, int iCurrent);
-	public: static int DuplicateOfScene(int iSourceScene, int iDestinationScene, int iCurrent);
+	// With iWithPatterns, a duplicate with patterns.
+	public: static int DuplicateOfButton(int iTrack, int iSourceRow, int iDestinationRow, int iCurrent, bool iWithPatterns = false);
+	public: static int DuplicateOfScene(int iSourceScene, int iDestinationScene, int iCurrent, bool iWithPatterns = false);
 	// A new duplicate property. For every track it copied on whose output A
 	// is in Rec'n'Run mode, and whose source launch button holds a clip, a
 	// duplicate message waits to be sent. Call after the changes to the
@@ -468,26 +496,29 @@ class CLauncher {
 	// or 0 if there is none. Taking it leaves none waiting.
 	public: int TakeDuplicateMessage(int iTrack);
 	// The duplicate property that clearing the launch button of iTrack in
-	// iRow writes, and clearing the scene iScene, while it holds iCurrent.
-	public: static int ClearOfButton(int iTrack, int iRow, int iCurrent);
-	public: static int ClearOfScene(int iScene, int iCurrent);
-	// The clear message waiting for a track's control output: the pattern
-	// of the launch button cleared, 1..8, or 0 if there is none. A new
-	// duplicate property that stands for a clear leaves one waiting for
-	// every track it cleared whose output A is in Rec'n'Run mode and whose
-	// launch button held a clip in this batch, before or after the clip
-	// changes that arrived with it. Taking it leaves none waiting.
+	// iRow writes, and clearing the scene iScene, while it holds iCurrent;
+	// with iWithPatterns, a clear with patterns.
+	public: static int ClearOfButton(int iTrack, int iRow, int iCurrent, bool iWithPatterns = false);
+	public: static int ClearOfScene(int iScene, int iCurrent, bool iWithPatterns = false);
+	// The clear message waiting for a track's control output: the Rec'n'Run
+	// pattern of the launch button cleared, 1..8, or 0 if there is none. A
+	// new duplicate property that stands for a clear leaves one waiting for
+	// every track it cleared whose output A is in Rec'n'Run mode, or with
+	// patterns in pattern mode, and whose launch button held a clip with a
+	// Rec'n'Run pattern in this batch, before or after the clip changes that
+	// arrived with it. The duplicate message likewise. Taking it leaves none
+	// waiting.
 	public: int TakeClearMessage(int iTrack);
 	// The duplicate property that quantising the launch button of iTrack in
 	// iRow writes, and quantising the scene iScene, while it holds iCurrent.
 	public: static int QuantiseOfButton(int iTrack, int iRow, int iCurrent);
 	public: static int QuantiseOfScene(int iScene, int iCurrent);
-	// The quantise message waiting for a track's control output: the pattern
-	// of the launch button quantised, 1..8, or 0 if there is none. A new
-	// duplicate property that stands for a quantise leaves one waiting for
-	// every track it quantised whose output A is in Rec'n'Run mode and whose
-	// launch button holds a clip, and so may a new default quantisation (see
-	// SetQuantisation()). Taking it leaves none waiting.
+	// The quantise message waiting for a track's control output: the
+	// Rec'n'Run pattern of the launch button quantised, 1..8, or 0 if there
+	// is none. A new duplicate property that stands for a quantise leaves one
+	// waiting for every live track it quantised whose launch button holds a
+	// clip with a Rec'n'Run pattern, and so may a new default quantisation
+	// (see SetQuantisation()). Taking it leaves none waiting.
 	public: int TakeQuantiseMessage(int iTrack);
 	// The duplicate property that a double-click on the clear button writes
 	// while it holds iCurrent.
@@ -499,31 +530,41 @@ class CLauncher {
 	// whatever its output A does. Taking it leaves none waiting.
 	public: int TakeUndoMessage(int iTrack);
 	// The duplicate property that a refused press of the record button, or
-	// of the quantise button, writes while it holds iCurrent.
+	// of the quantise button, writes while it holds iCurrent; and a pick
+	// refused for want of a Rec'n'Run pattern in quantise mode, and in clear
+	// mode and duplicate mode with patterns.
 	public: static int RefusedRecordOf(int iCurrent);
 	public: static int RefusedQuantiseOf(int iCurrent);
+	public: static int RefusedQuantisePatternOf(int iCurrent);
+	public: static int RefusedClearPatternOf(int iCurrent);
+	public: static int RefusedDuplicatePatternOf(int iCurrent);
 	// The duplicate property that a double-click on the quantise button
 	// writes while it holds iCurrent.
 	public: static int BakeOf(int iCurrent);
-	// The bake message waiting for a track's control output: the pattern of
-	// the most recent record clip's row, 1..8, or 0 if there is none. A new
-	// duplicate property that stands for a double-click on the quantise
+	// The bake message waiting for a track's control output: the Rec'n'Run
+	// pattern of the most recent record clip, 1..8, or 0 if there is none. A
+	// new duplicate property that stands for a double-click on the quantise
 	// button leaves one waiting for that clip's track, as for the undo
-	// message (see TakeUndoMessage()). Taking it leaves none waiting.
+	// message (see TakeUndoMessage()), or, if the clip has no Rec'n'Run
+	// pattern, shows the alert box. Taking it leaves none waiting.
 	public: int TakeBakeMessage(int iTrack);
 
 	// The alert box of the big display: which message it shows, or none. A
 	// new duplicate property that stands for a refused press shows one for
-	// kAlertSeconds, whatever it showed before: for the record button, why
-	// no track can record; for the quantise button, that no track's output A
-	// is in Rec'n'Run mode.
+	// kAlertSeconds, whatever it showed before: for the record button and
+	// the quantise button, that no track is live; for a pick in quantise
+	// mode, a double-click on the quantise button, or a pick in clear mode
+	// or duplicate mode with patterns, that the clip has no Rec'n'Run
+	// pattern.
 	public: enum EAlert {
 		kAlertNone = 0,
 		kAlertRecordNoLiveTrack = 1,
-		kAlertRecordNoRecNRunTrack = 2,
-		kAlertQuantiseNoRecNRunTrack = 3
+		kAlertQuantiseNoLiveTrack = 2,
+		kAlertQuantiseNoPattern = 3,
+		kAlertClearNoPattern = 4,
+		kAlertDuplicateNoPattern = 5
 	};
-	public: static const int kAlertCount = 4;
+	public: static const int kAlertCount = 6;
 	public: static const double kAlertSeconds;
 	public: EAlert GetAlert() const;
 	// Lets iSeconds of time go by for the alert box, whether or not the song
@@ -587,9 +628,9 @@ class CLauncher {
 	public: static int QuantisationMessage(const TQuantisation& iQuantisation);
 	public: int GetQuantiseQuantisation() const;
 	public: int GetRecordQuantisation() const;
-	// Whether any track's output A is in Rec'n'Run mode: only then is the
-	// quantise button lit and does anything.
-	public: bool HasRecNRunTrack() const;
+	// Whether any track is live: only then is the quantise button lit and
+	// does anything.
+	public: bool HasLiveTrack() const;
 
 	public: void SetLength(int iLength);
 
@@ -809,9 +850,9 @@ class CLauncher {
 	public: TLight GetBackButtonLight() const;
 	public: int GetBackButtonFrame() const;
 
-	// What the setup button shows: dim green in launch mode, unlit in clear
-	// mode and duplicate mode, where it does nothing, and in setup mode vibrant
-	// in the mode colour of the step.
+	// What the setup button shows: dim white in launch mode, like the side
+	// buttons, unlit in clear mode and duplicate mode, where it does nothing,
+	// and in setup mode vibrant in the mode colour of the step.
 	public: TLight GetSetupLight() const;
 	public: int GetSetupLightFrame() const;
 	// The frame of the SETUP caption: 0 white, 1 dark grey, then green,
@@ -1065,9 +1106,10 @@ class CLauncher {
 	private: TLight GetDuplicateModeLight(int iTrack, int iRow) const;
 	private: TLight GetRecordModeLight(int iTrack, int iRow) const;
 	private: TLight GetQuantiseSetupLight(int iTrack, int iRow) const;
-	// Shows the alert box for a refused press of the record button, or of
-	// the quantise button if iQuantise, for kAlertSeconds.
-	private: void ShowAlert(bool iQuantise);
+	// Shows the alert box with iAlert for kAlertSeconds.
+	private: void ShowAlert(EAlert iAlert);
+	// The Rec'n'Run pattern of a launch button's clip, see RecNRunPattern().
+	private: int RecNRunPatternOf(int iTrack, int iRow) const;
 	// Picks, calls off, starts and ends clip recording; part of Advance().
 	private: void AdvanceRecording(const TTransport& iTransport, bool iWasPlaying, bool iJump, bool iSwitchPointInBatch, bool iSwitchPointInPreviousBatch);
 	private: bool SceneHasClips(int iScene) const;

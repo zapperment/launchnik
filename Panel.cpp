@@ -565,7 +565,7 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 	// of the undo history (docs/adr/0020).
 	if (iArgs.fDisplayInfo.fID == kDisplayID_ClearButton) {
 		iArgs.fConsumeFlag = true;
-		if (iArgs.fTapDouble && setup == CLauncher::kSetupClearMode) {
+		if (iArgs.fTapDouble && CLauncher::IsClearMode(setup)) {
 			const CPress::TChanges changes = CPress::ClearButtonDoubleClick(setup, LoadNumber(customProps, kCustomPropsTag_Duplicate));
 			for (int i = 0; i < changes.fCount; ++i) {
 				Apply(changes.fChanges[i], customProps, iArgs);
@@ -573,7 +573,8 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 			iArgs.fGestureNameKey = "gesture_undo_recording";
 			return;
 		}
-		Apply(CPress::ClearButton(setup), customProps, iArgs);
+		// With the shift key held, clear mode with patterns (docs/adr/0023).
+		Apply(CPress::ClearButton(setup, iArgs.fCurrentState.fModifierKeys.fShift), customProps, iArgs);
 		iArgs.fGestureNameKey = "gesture_clear_mode";
 		return;
 	}
@@ -592,28 +593,28 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 	}
 	if (iArgs.fDisplayInfo.fID == kDisplayID_DuplicateButton) {
 		iArgs.fConsumeFlag = true;
-		Apply(CPress::DuplicateButton(setup), customProps, iArgs);
+		Apply(CPress::DuplicateButton(setup, iArgs.fCurrentState.fModifierKeys.fShift), customProps, iArgs);
 		iArgs.fGestureNameKey = "gesture_duplicate_mode";
 		return;
 	}
 	if (iArgs.fDisplayInfo.fID == kDisplayID_QuantiseButton) {
 		iArgs.fConsumeFlag = true;
-		bool hasRecNRunTrack = false;
+		bool hasLiveTrack = false;
 		for (int track = 0; track < CLauncher::kTrackCount; ++track) {
-			hasRecNRunTrack = hasRecNRunTrack || LoadNumber(customProps, CVModeTag(track, 0)) == CLauncher::kCVModeRecNRun;
+			hasLiveTrack = hasLiveTrack || JBox_GetBoolean(JBox_LoadMOMPropertyByTag(customProps, LiveTag(track)));
 		}
 		// The second click of a double-click leaves the quantise mode the
 		// first entered and sends the bake message, in one step of the undo
 		// history (docs/adr/0022).
 		if (iArgs.fTapDouble && setup == CLauncher::kSetupQuantiseMode) {
-			const CPress::TChanges changes = CPress::QuantiseButtonDoubleClick(setup, hasRecNRunTrack, LoadNumber(customProps, kCustomPropsTag_Duplicate));
+			const CPress::TChanges changes = CPress::QuantiseButtonDoubleClick(setup, hasLiveTrack, LoadNumber(customProps, kCustomPropsTag_Duplicate));
 			for (int i = 0; i < changes.fCount; ++i) {
 				Apply(changes.fChanges[i], customProps, iArgs);
 			}
 			iArgs.fGestureNameKey = "gesture_bake_recording";
 			return;
 		}
-		const CPress::TChange change = CPress::QuantiseButton(setup, hasRecNRunTrack, LoadNumber(customProps, kCustomPropsTag_Duplicate));
+		const CPress::TChange change = CPress::QuantiseButton(setup, hasLiveTrack, LoadNumber(customProps, kCustomPropsTag_Duplicate));
 		Apply(change, customProps, iArgs);
 		iArgs.fGestureNameKey = change.fProperty == CPress::kDuplicate ? "gesture_show_alert" : "gesture_quantise_mode";
 		return;
@@ -650,7 +651,8 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 			if (change.fProperty != CPress::kNothing && source > 0) {
 				for (int track = 0; track < CLauncher::kTrackCount; ++track) {
 					const CPress::TButton button = LoadButton(customProps, CLauncher::ButtonIndex(track, source));
-					const CPress::TChanges copy = CPress::CopyButton(button, CLauncher::ButtonIndex(track, scene));
+					const bool rowPattern = CPress::CopiesRowPattern(CLauncher::WithPatterns(setup), LoadNumber(customProps, CVModeTag(track, 0)), button);
+					const CPress::TChanges copy = CPress::CopyButton(button, CLauncher::ButtonIndex(track, scene), rowPattern);
 					for (int i = 0; i < copy.fCount; ++i) {
 						Apply(copy.fChanges[i], customProps, iArgs);
 					}
@@ -668,15 +670,22 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 		// undo history.
 		if (setup == CLauncher::kSetupQuantiseMode) {
 			bool sceneCanQuantise = false;
+			bool sceneHoldsLiveClip = false;
 			for (int track = 0; track < CLauncher::kTrackCount; ++track) {
-				sceneCanQuantise = sceneCanQuantise || CLauncher::CanQuantise(holdsClip[track], LoadNumber(customProps, CVModeTag(track, 0)));
+				const bool live = JBox_GetBoolean(JBox_LoadMOMPropertyByTag(customProps, LiveTag(track)));
+				const int pattern = LoadOutputSettings(customProps, kClipOutputBase, track, scene, 0).fPattern;
+				sceneCanQuantise = sceneCanQuantise || CLauncher::CanQuantise(live, holdsClip[track], LoadNumber(customProps, CVModeTag(track, 0)), scene, pattern);
+				sceneHoldsLiveClip = sceneHoldsLiveClip || (live && holdsClip[track]);
 			}
-			const CPress::TChanges changes = CPress::QuantiseModeSceneButton(setup, scene, sceneCanQuantise, LoadNumber(customProps, kCustomPropsTag_Duplicate));
+			const CPress::TChanges changes = CPress::QuantiseModeSceneButton(setup, scene, sceneCanQuantise, sceneHoldsLiveClip, LoadNumber(customProps, kCustomPropsTag_Duplicate));
 			for (int i = 0; i < changes.fCount; ++i) {
 				Apply(changes.fChanges[i], customProps, iArgs);
 			}
-			if (changes.fCount > 0) {
+			if (changes.fCount > 1) {
 				iArgs.fGestureNameKey = "gesture_quantise_scene";
+			}
+			else if (changes.fCount == 1) {
+				iArgs.fGestureNameKey = "gesture_show_alert";
 			}
 			return;
 		}
@@ -688,7 +697,7 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 		}
 		// All the changes of a press are one step of the undo history, named
 		// after what the press was for.
-		if (setup == CLauncher::kSetupClearMode) {
+		if (CLauncher::IsClearMode(setup)) {
 			iArgs.fGestureNameKey = "gesture_clear_scene";
 		}
 		else if (changes.fCount > 0) {
@@ -714,12 +723,14 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 
 	// Clearing a launch button and returning to launch mode are one step of
 	// the undo history.
-	if (setup == CLauncher::kSetupClearMode) {
-		const CPress::TChanges changes = CPress::ClearModeLaunchButton(setup, track, row, HoldsClip(customProps, CLauncher::ButtonIndex(track, row)), ClipColour(customProps, CLauncher::ButtonIndex(track, row)), LoadNumber(customProps, kCustomPropsTag_Duplicate));
+	if (CLauncher::IsClearMode(setup)) {
+		const int pressed = CLauncher::ButtonIndex(track, row);
+		const int pattern = LoadOutputSettings(customProps, kClipOutputBase, track, row, 0).fPattern;
+		const CPress::TChanges changes = CPress::ClearModeLaunchButton(setup, track, row, HoldsClip(customProps, pressed), ClipColour(customProps, pressed), LoadNumber(customProps, CVModeTag(track, 0)), pattern, LoadNumber(customProps, kCustomPropsTag_Duplicate));
 		for (int i = 0; i < changes.fCount; ++i) {
 			Apply(changes.fChanges[i], customProps, iArgs);
 		}
-		iArgs.fGestureNameKey = "gesture_clear_clip";
+		iArgs.fGestureNameKey = changes.fCount == 1 && changes.fChanges[0].fProperty == CPress::kDuplicate ? "gesture_show_alert" : "gesture_clear_clip";
 		return;
 	}
 
@@ -731,13 +742,17 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 	// Quantising a launch button and returning to launch mode are one step of
 	// the undo history.
 	if (setup == CLauncher::kSetupQuantiseMode) {
-		const bool canQuantise = CLauncher::CanQuantise(HoldsClip(customProps, CLauncher::ButtonIndex(track, row)), LoadNumber(customProps, CVModeTag(track, 0)));
-		const CPress::TChanges changes = CPress::QuantiseModeLaunchButton(setup, track, row, canQuantise, LoadNumber(customProps, kCustomPropsTag_Duplicate));
+		const bool live = JBox_GetBoolean(JBox_LoadMOMPropertyByTag(customProps, LiveTag(track)));
+		const int pattern = LoadOutputSettings(customProps, kClipOutputBase, track, row, 0).fPattern;
+		const CPress::TChanges changes = CPress::QuantiseModeLaunchButton(setup, track, row, live, HoldsClip(customProps, CLauncher::ButtonIndex(track, row)), LoadNumber(customProps, CVModeTag(track, 0)), pattern, LoadNumber(customProps, kCustomPropsTag_Duplicate));
 		for (int i = 0; i < changes.fCount; ++i) {
 			Apply(changes.fChanges[i], customProps, iArgs);
 		}
-		if (changes.fCount > 0) {
+		if (changes.fCount > 1) {
 			iArgs.fGestureNameKey = "gesture_quantise_clip";
+		}
+		else if (changes.fCount == 1) {
+			iArgs.fGestureNameKey = "gesture_show_alert";
 		}
 		return;
 	}
@@ -772,6 +787,9 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 		}
 		if (changes.fCount > 1) {
 			iArgs.fGestureNameKey = "gesture_duplicate_clip";
+		}
+		else if (changes.fCount == 1 && changes.fChanges[0].fProperty == CPress::kDuplicate) {
+			iArgs.fGestureNameKey = "gesture_show_alert";
 		}
 		return;
 	}

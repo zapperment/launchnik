@@ -145,7 +145,7 @@ table.insert(front_widgets, jbox.sequence_meter{
 table.insert(front_widgets, jbox.custom_display{
 	graphics = { node = "setup_labels" },
 	background = "transparent",
-	display_width_pixels = 3015 / 5,
+	display_width_pixels = 2820 / 5,
 	display_height_pixels = 2545 / 5,
 	display_id = 23,
 	values = { "/custom_properties/setup_labels" },

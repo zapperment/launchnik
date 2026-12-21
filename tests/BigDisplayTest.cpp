@@ -29,6 +29,10 @@ void TestModeLineNamesTheWayOfWorking() {
 	CHECK(Same(CBigDisplay::ModeLine(CLauncher::kSetupSourcePicking), "Duplicate: PICK CLIP"));
 	CHECK(Same(CBigDisplay::ModeLine(CLauncher::SetupForClipDestinationPicking(0, 1)), "Duplicate: PICK DEST."));
 	CHECK(Same(CBigDisplay::ModeLine(CLauncher::SetupForSceneDestinationPicking(8)), "Duplicate: PICK DEST."));
+	CHECK(Same(CBigDisplay::ModeLine(CLauncher::kSetupClearModeWithPatterns), "Clear+patterns: PICK CLIP"));
+	CHECK(Same(CBigDisplay::ModeLine(CLauncher::kSetupSourcePickingWithPatterns), "Dup.+patterns: PICK CLIP"));
+	CHECK(Same(CBigDisplay::ModeLine(CLauncher::SetupForClipDestinationPicking(0, 1, true)), "Dup.+patterns: PICK DEST."));
+	CHECK(Same(CBigDisplay::ModeLine(CLauncher::SetupForSceneDestinationPicking(8, true)), "Dup.+patterns: PICK DEST."));
 }
 
 void TestDefaultNames() {
@@ -141,7 +145,7 @@ void TestStateSurvivesEncoding() {
 			state.fGraphs[output][column] = column == output ? CLauncher::kGraphEmpty : static_cast<unsigned char>((column + output) % CLauncher::kGraphRowCount);
 		}
 	}
-	state.fAlert = CLauncher::kAlertRecordNoRecNRunTrack;
+	state.fAlert = CLauncher::kAlertDuplicateNoPattern;
 	unsigned char bytes[CBigDisplay::kStateSize];
 	CBigDisplay::Encode(state, bytes);
 	CBigDisplay::TState decoded;
@@ -160,7 +164,7 @@ void TestStateSurvivesEncoding() {
 		}
 		CHECK(sameGraph);
 	}
-	CHECK(decoded.fAlert == CLauncher::kAlertRecordNoRecNRunTrack);
+	CHECK(decoded.fAlert == CLauncher::kAlertDuplicateNoPattern);
 	// An alert that is not one shows none.
 	bytes[CBigDisplay::kStateSize - 1] = CLauncher::kAlertCount;
 	CHECK(CBigDisplay::Decode(bytes, CBigDisplay::kStateSize, decoded));
@@ -185,8 +189,10 @@ bool SameText(const char* iA, const char* iB) {
 void TestAlertMessages() {
 	CHECK(SameText(CBigDisplay::AlertMessage(CLauncher::kAlertNone), ""));
 	CHECK(SameText(CBigDisplay::AlertMessage(CLauncher::kAlertRecordNoLiveTrack), "To record, select a live track (cyan buttons at the bottom)"));
-	CHECK(SameText(CBigDisplay::AlertMessage(CLauncher::kAlertRecordNoRecNRunTrack), "To record, connect a Rec'n'Run player to a track and switch its CV output to Rec'n'Run mode"));
-	CHECK(SameText(CBigDisplay::AlertMessage(CLauncher::kAlertQuantiseNoRecNRunTrack), "To quantise, connect a Rec'n'Run player to a track and switch its CV output to Rec'n'Run mode"));
+	CHECK(SameText(CBigDisplay::AlertMessage(CLauncher::kAlertQuantiseNoLiveTrack), "To quantise, select a live track (cyan buttons at the bottom)"));
+	CHECK(SameText(CBigDisplay::AlertMessage(CLauncher::kAlertQuantiseNoPattern), "To quantise, switch CV output A of the track to pattern or Rec'n'Run mode"));
+	CHECK(SameText(CBigDisplay::AlertMessage(CLauncher::kAlertClearNoPattern), "To clear a pattern, switch CV output A of the track to pattern or Rec'n'Run mode"));
+	CHECK(SameText(CBigDisplay::AlertMessage(CLauncher::kAlertDuplicateNoPattern), "To duplicate a pattern, switch CV output A of the track to pattern or Rec'n'Run mode"));
 	// Each fits the alert box (456 pixels for text) in a few lines, each
 	// line as wide as the box allows at most, and no word is lost.
 	for (int alert = 1; alert < CLauncher::kAlertCount; ++alert) {

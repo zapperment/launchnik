@@ -106,7 +106,7 @@ end
 -- then clear mode, then source picking, and destination picking for each
 -- launch button and each scene, then record mode, then quantise mode, then
 -- quantise setup
-local SETUP_COUNT = 7 + 6 * TRACK_COUNT * ROW_COUNT + ROW_COUNT
+local SETUP_COUNT = 9 + 7 * TRACK_COUNT * ROW_COUNT + 2 * ROW_COUNT
 
 -- Unlit, then dim, vibrant and flashing for each colour
 local LIGHT_COUNT = 1 + 3 * COLOUR_COUNT
@@ -199,7 +199,10 @@ local midi_cc_chart = {}
 -- 258..321 = outro editing for one launch button, 322 = clear mode, 323 =
 -- source picking, 324..387 = destination picking for one launch button and
 -- 388..395 for one scene as the source, 396 = record mode, 397 = quantise
--- mode. Written by
+-- mode, 398 = quantise setup, then clear mode and duplicate mode with
+-- patterns: 399 = clear mode, 400 = source picking, 401..464 = destination
+-- picking for one launch button and 465..472 for one scene as the source
+-- (docs/adr/0023). Written by
 -- the panel and by control surfaces, read by the realtime code (see
 -- docs/adr/0002). Not saved: a song opens in launch mode.
 document_properties.setup = jbox.number{
@@ -403,11 +406,15 @@ add_remote_item("record", "Record")
 -- 650, a press of the record button or the quantise button that could not
 -- do what it does, which tells it to show an alert box (docs/adr/0021);
 -- and 651, a double-click on the quantise button, which tells it to send
--- the bake message (docs/adr/0022); so the count goes in steps of 652.
+-- the bake message (docs/adr/0022); above that, 652..1227, the duplicates
+-- and clears with patterns, laid out as 0..575, and 1228..1230, a pick
+-- refused for want of a Rec'n'Run pattern in quantise mode, and in clear
+-- mode and duplicate mode with patterns, which tells it to show an alert box
+-- (docs/adr/0023); so the count goes in steps of 1231.
 -- Written by the panel and by control surfaces with every duplicate, clear,
 -- quantise, double-click on the clear or quantise button and refused press;
 -- not saved and not automatable.
-local DUPLICATE_VALUES = 9 * ROW_COUNT * ROW_COUNT + 9 * ROW_COUNT + 4
+local DUPLICATE_VALUES = 18 * ROW_COUNT * ROW_COUNT + 9 * ROW_COUNT + 7
 document_properties.duplicate = jbox.number{
 	property_tag = 156,
 	default = 0,
@@ -453,7 +460,7 @@ rt_properties.record_state = jbox.number{
 add_remote_item("record_state", "Record State")
 
 -- The frame the front panel shows of the setup button, computed by the
--- realtime code. The button is dim green in launch mode, dark in clear mode
+-- realtime code. The button is dim white in launch mode, dark in clear mode
 -- and duplicate mode, and in setup mode vibrant in the mode colour of the
 -- step; its caption is in setup_labels. Not a Remote item: a codec can tell
 -- it from the setup state.
