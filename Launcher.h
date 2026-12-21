@@ -809,9 +809,9 @@ class CLauncher {
 	public: TLight GetBackButtonLight() const;
 	public: int GetBackButtonFrame() const;
 
-	// What the setup button shows: dim green in launch mode, unlit in clear
-	// mode and duplicate mode, where it does nothing, and in setup mode vibrant
-	// in the mode colour of the step.
+	// What the setup button shows: dim white in launch mode, like the side
+	// buttons, unlit in clear mode and duplicate mode, where it does nothing,
+	// and in setup mode vibrant in the mode colour of the step.
 	public: TLight GetSetupLight() const;
 	public: int GetSetupLightFrame() const;
 	// The frame of the SETUP caption: 0 white, 1 dark grey, then green,

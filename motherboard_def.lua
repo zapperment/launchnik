@@ -453,7 +453,7 @@ rt_properties.record_state = jbox.number{
 add_remote_item("record_state", "Record State")
 
 -- The frame the front panel shows of the setup button, computed by the
--- realtime code. The button is dim green in launch mode, dark in clear mode
+-- realtime code. The button is dim white in launch mode, dark in clear mode
 -- and duplicate mode, and in setup mode vibrant in the mode colour of the
 -- step; its caption is in setup_labels. Not a Remote item: a codec can tell
 -- it from the setup state.

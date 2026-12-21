@@ -202,7 +202,7 @@ const CNames::TArea kFrontNameAreas[kFrontNameAreaCount] = {
 	{ CNames::kKind_Output, CNames::kPlace_Edit, 7, 4, 3, 1700, 283, 1750 }, // track8_output_e_name_front
 	{ CNames::kKind_Output, CNames::kPlace_Edit, 7, 5, 3, 1950, 283, 2000 }, // track8_output_f_name_front
 };
-const CNames::TRect kFrontNameField = { 840, 3, 2230, 63 };
+const CNames::TRect kFrontNameField = { 1360, 3, 2230, 63 };
 
 const int kBackNameAreaCount = 56;
 const float kBackNamesWidth = 2400;

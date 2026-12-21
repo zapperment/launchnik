@@ -2520,7 +2520,7 @@ int CLauncher::GetBackButtonFrame() const {
 // The setup button shows the mode colour of the step of setup mode it is in.
 CLauncher::TLight CLauncher::GetSetupLight() const {
 	if (fSetup == kSetupLaunchMode) {
-		return MakeLight(kDim, kColourGreen);
+		return MakeLight(kDim, kColourWhite);
 	}
 	if (fSetup == kSetupClearMode || IsDuplicateMode(fSetup) || fSetup == kSetupRecordMode || fSetup == kSetupQuantiseMode) {
 		return kUnlitLight;

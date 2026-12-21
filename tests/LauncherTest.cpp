@@ -1550,8 +1550,8 @@ void TestBackButtonShowsTheStepItGoesBackFrom() {
 // yellow, orange and blue.
 void TestSetupButtonShowsTheStepOfSetupMode() {
 	CLauncher launcher;
-	CHECK(IsLight(launcher.GetSetupLight(), CLauncher::kDim, CLauncher::kColourGreen));
-	CHECK(launcher.GetSetupLightFrame() == 1 + 2 * CLauncher::kColourGreen);
+	CHECK(IsLight(launcher.GetSetupLight(), CLauncher::kDim, CLauncher::kColourWhite));
+	CHECK(launcher.GetSetupLightFrame() == 1 + 2 * CLauncher::kColourWhite);
 	CHECK(launcher.GetSetupCaptionFrame() == 0);
 	launcher.SetSetup(CLauncher::kSetupClipPicking);
 	CHECK(IsLight(launcher.GetSetupLight(), CLauncher::kVibrant, CLauncher::kColourGreen));

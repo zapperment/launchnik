@@ -2,14 +2,13 @@
 """Builds the film strips of the five kinds of button (see "Light" and
 "Colour" in CONTEXT.md):
 
-- GUI2D/Side_Button_29frames.png: the fill-in button, the clear button, the
-  duplicate button and the function select buttons.
+- GUI2D/Side_Button_29frames.png: the fill-in button, the setup button, the
+  clear button, the duplicate button and the function select buttons.
 - GUI2D/Back_Button_29frames.png: the back button.
 - GUI2D/Forward_Button_29frames.png: the scene buttons and the forward
   button, which look alike.
 - GUI2D/Launch_Button_29frames.png: the launch buttons.
-- GUI2D/Function_Button_29frames.png: the function buttons and the setup
-  button.
+- GUI2D/Function_Button_29frames.png: the function buttons.
 
 Every strip has the same frames: 0 is unlit, then dim and vibrant for each of
 the fourteen colours in their order, so colour c (0..13) is dim in frame

@@ -285,10 +285,10 @@ for scene = 1, ROW_COUNT do
 	local top = LAUNCH_TOP + ROW_PITCH * (scene - 1) - NAME_HEIGHT + NAME_SHIFT
 	add_name_areas(front, "scene" .. scene .. "_name", SCENE_LEFT + (SCENE_WIDTH - SCENE_NAME_WIDTH) / 2, top, "Name_Area_Scene")
 end
--- The front panel's name field stands to the right of the labels of the
--- forward button, as far as the right edge of the grid, level with the
--- middle of the back button and the forward button.
-add_name_field(front, 1935, 218, 1390, 60, "Name_Field_Front")
+-- The front panel's name field stands to the right of the setup button, 20
+-- pixels from it, as far as the right edge of the grid, level with the middle
+-- of the back button, the forward button and the setup button.
+add_name_field(front, 2455, 218, 870, 60, "Name_Field_Front")
 add_names_display(front)
 
 -- A function button is a lamp showing one frame of a film strip laid out like
@@ -352,12 +352,12 @@ front.click_forward = {
 place_step_words({ "forward_fill_in", "forward_landing", "forward_intro", "forward_outro" },
 	FORWARD_LEFT + 130 + STEP_LABEL_GAP)
 
--- The fill-in button stands to the left of scene 6, as far from the grid as
+-- The fill-in button stands to the left of scene 2, as far from the grid as
 -- the scene buttons are on the right. It is a side button: like a scene button
 -- but without an arrow, with a film strip laid out like the launch buttons'.
 -- Its caption is white or orange, centred below it like a label.
 local FILL_IN_LEFT = LAUNCH_LEFT - (SCENE_LEFT - (LAUNCH_LEFT + TRACK_PITCH * (TRACK_COUNT - 1) + BUTTON_WIDTH)) - SCENE_WIDTH
-local FILL_IN_TOP = LAUNCH_TOP + ROW_PITCH * 5
+local FILL_IN_TOP = LAUNCH_TOP + ROW_PITCH * 1
 local CAPTION_WIDTH = 250
 front.lamp_fill_in = {
 	offset = { FILL_IN_LEFT, FILL_IN_TOP },
@@ -369,7 +369,7 @@ front.click_fill_in = {
 }
 place_centred_word("fill_in", FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, FILL_IN_TOP + BUTTON_HEIGHT + LABEL_GAP, CAPTION_WIDTH)
 
--- The clear button is a side button like the fill-in button, above it, to
+-- The clear button is a side button like the fill-in button, below it, to
 -- the left of scene 3. Its caption is white, dark grey in setup mode,
 -- duplicate mode and quantise mode, or red in clear mode.
 local CLEAR_TOP = LAUNCH_TOP + ROW_PITCH * 2
@@ -453,20 +453,22 @@ front.keyboard = {
 	{ size = { 250, 10 } },
 }
 
--- The setup button looks like a function button, a lamp with a transparent
--- display on top, centred below the fill-in button. Its caption SETUP stands
--- to its left, 8 pixels from it and 2 pixels above its vertical centre, in
--- white, dark grey, green, yellow, orange, blue, pink or turquoise.
-local SETUP_LEFT = FILL_IN_LEFT + (SCENE_WIDTH - 70) / 2
+-- The setup button is a side button like the clear button, in the row of the
+-- back button and the forward button, above the fifth track, centred in the
+-- width of a launch button like them, where the Session button sits on the
+-- Launchpad MK2 and the Launchpad Pro. Its caption SETUP is centred below it
+-- like a label, in white, dark grey, green, yellow, orange, blue, pink or
+-- turquoise.
+local SETUP_LEFT = BACK_LEFT + TRACK_PITCH * 4
 front.lamp_setup = {
-	offset = { SETUP_LEFT, FUNCTION_TOP },
-	{ path = "Function_Button_29frames", frames = 29 },
+	offset = { SETUP_LEFT, BACK_TOP },
+	{ path = "Side_Button_29frames", frames = 29 },
 }
 front.click_setup = {
-	offset = { SETUP_LEFT, FUNCTION_TOP },
-	{ size = { 70, 75 } },
+	offset = { SETUP_LEFT, BACK_TOP },
+	{ size = { 130, 135 } },
 }
-place_setup_word("setup", SETUP_LEFT - 8 - SETUP_WORD_WIDTH, FUNCTION_TOP + math.floor((75 - SETUP_WORD_HEIGHT) / 2) - 2)
+place_centred_word("setup", SETUP_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, BACK_TOP + BUTTON_HEIGHT + LABEL_GAP, CAPTION_WIDTH)
 
 -- The words of the setup labels and captions in the order of the strip and of
 -- CLabels::kSetupWord*, { left, top } in pixels of the panel, and the display
