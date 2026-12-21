@@ -220,15 +220,20 @@ CPress::TChanges CPress::OutroEditingLaunchButton(int iSetup, int iTrack, int iR
 	return EditOverlay(kOutroProperties, iSetup, iTrack, iRow, iOutro, iClip);
 }
 
-CPress::TChanges CPress::ClearModeLaunchButton(int iSetup, int iTrack, int iRow, bool iPressedHoldsClip, int iPressedColour, int iCurrentDuplicate) {
+CPress::TChanges CPress::ClearModeLaunchButton(int iSetup, int iTrack, int iRow, bool iPressedHoldsClip, int iPressedColour, int iCVMode, int iPattern, int iCurrentDuplicate) {
 	TChanges changes;
 	changes.fCount = 0;
-	if (iSetup != CLauncher::kSetupClearMode) {
+	if (!CLauncher::IsClearMode(iSetup)) {
+		return changes;
+	}
+	const bool withPatterns = CLauncher::WithPatterns(iSetup);
+	if (iPressedHoldsClip && withPatterns && CLauncher::RecNRunPattern(iCVMode, iRow, iPattern) == 0) {
+		changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::RefusedClearPatternOf(iCurrentDuplicate));
 		return changes;
 	}
 	if (iPressedHoldsClip) {
 		changes.fChanges[changes.fCount++] = MakeChange(kClipSwitches, CLauncher::ButtonIndex(iTrack, iRow), Switches(false, iPressedColour, false, false));
-		changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::ClearOfButton(iTrack, iRow, iCurrentDuplicate));
+		changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::ClearOfButton(iTrack, iRow, iCurrentDuplicate, withPatterns));
 	}
 	changes.fChanges[changes.fCount++] = MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
 	return changes;
@@ -237,7 +242,7 @@ CPress::TChanges CPress::ClearModeLaunchButton(int iSetup, int iTrack, int iRow,
 CPress::TChanges CPress::RecordModeLaunchButton(int iSetup, int iTrack, int iRow, const TEdited& iPressed, bool iTrackIsLive, int iCurrentPick) {
 	TChanges changes;
 	changes.fCount = 0;
-	if (iSetup != CLauncher::kSetupRecordMode || !iTrackIsLive || iPressed.fCVModes[0] != CLauncher::kCVModeRecNRun) {
+	if (iSetup != CLauncher::kSetupRecordMode || !iTrackIsLive) {
 		return changes;
 	}
 	const int button = CLauncher::ButtonIndex(iTrack, iRow);
@@ -259,27 +264,31 @@ CPress::TChanges CPress::RecordModeLaunchButton(int iSetup, int iTrack, int iRow
 CPress::TChanges CPress::DuplicateModeLaunchButton(int iSetup, int iTrack, int iRow, bool iPressedHoldsClip, const TButton& iSource, int iSourceCVMode, int iCurrentDuplicate) {
 	TChanges changes;
 	changes.fCount = 0;
-	if (iSetup == CLauncher::kSetupSourcePicking) {
-		if (iPressedHoldsClip) {
-			changes.fChanges[changes.fCount++] = MakeChange(kSetup, 0, CLauncher::SetupForClipDestinationPicking(iTrack, iRow));
+	const bool withPatterns = CLauncher::WithPatterns(iSetup);
+	if (CLauncher::IsSourcePicking(iSetup)) {
+		if (iPressedHoldsClip && withPatterns && CLauncher::RecNRunPattern(iSourceCVMode, iRow, iSource.fClip.fPatterns[0]) == 0) {
+			changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::RefusedDuplicatePatternOf(iCurrentDuplicate));
+		}
+		else if (iPressedHoldsClip) {
+			changes.fChanges[changes.fCount++] = MakeChange(kSetup, 0, CLauncher::SetupForClipDestinationPicking(iTrack, iRow, withPatterns));
 		}
 		return changes;
 	}
 	const int source = CLauncher::SourceButton(iSetup);
 	const int pressed = CLauncher::ButtonIndex(iTrack, iRow);
-	if (source < 0 || pressed == source || !CLauncher::CanDuplicateOnto(source, iSourceCVMode, iTrack)) {
+	if (source < 0 || pressed == source || !CLauncher::CanDuplicateOnto(source, iSourceCVMode, iTrack, withPatterns)) {
 		return changes;
 	}
-	changes = CopyButton(iSource, pressed);
+	changes = CopyButton(iSource, pressed, CopiesRowPattern(withPatterns, iSourceCVMode, iSource));
 	const int sourceRow = source % CLauncher::kRowCount + 1;
-	changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::DuplicateOfButton(iTrack, sourceRow, iRow, iCurrentDuplicate));
+	changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::DuplicateOfButton(iTrack, sourceRow, iRow, iCurrentDuplicate, withPatterns));
 	changes.fChanges[changes.fCount++] = MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
 	return changes;
 }
 
 CPress::TChange CPress::DuplicateModeSceneButton(int iSetup, int iScene, bool iSceneHoldsClip) {
-	if (iSetup == CLauncher::kSetupSourcePicking) {
-		return iSceneHoldsClip ? MakeChange(kSetup, 0, CLauncher::SetupForSceneDestinationPicking(iScene)) : kNoChange;
+	if (CLauncher::IsSourcePicking(iSetup)) {
+		return iSceneHoldsClip ? MakeChange(kSetup, 0, CLauncher::SetupForSceneDestinationPicking(iScene, CLauncher::WithPatterns(iSetup))) : kNoChange;
 	}
 	const int source = CLauncher::SourceScene(iSetup);
 	if (source == 0 || iScene == source) {
@@ -293,13 +302,21 @@ CPress::TChange CPress::SceneDuplicate(int iSetup, int iScene, int iCurrentDupli
 	if (source == 0 || iScene == source) {
 		return kNoChange;
 	}
-	return MakeChange(kDuplicate, 0, CLauncher::DuplicateOfScene(source, iScene, iCurrentDuplicate));
+	return MakeChange(kDuplicate, 0, CLauncher::DuplicateOfScene(source, iScene, iCurrentDuplicate, CLauncher::WithPatterns(iSetup)));
 }
 
-CPress::TChanges CPress::QuantiseModeLaunchButton(int iSetup, int iTrack, int iRow, bool iCanQuantise, int iCurrentDuplicate) {
+bool CPress::CopiesRowPattern(bool iWithPatterns, int iSourceCVMode, const TButton& iSource) {
+	return iWithPatterns && iSourceCVMode == CLauncher::kCVModePattern && iSource.fClip.fPresent && iSource.fClip.fPatterns[0] >= 0;
+}
+
+CPress::TChanges CPress::QuantiseModeLaunchButton(int iSetup, int iTrack, int iRow, bool iTrackIsLive, bool iPressedHoldsClip, int iCVMode, int iPattern, int iCurrentDuplicate) {
 	TChanges changes;
 	changes.fCount = 0;
-	if (iSetup != CLauncher::kSetupQuantiseMode || !iCanQuantise) {
+	if (iSetup != CLauncher::kSetupQuantiseMode || !iTrackIsLive || !iPressedHoldsClip) {
+		return changes;
+	}
+	if (!CLauncher::CanQuantise(iTrackIsLive, iPressedHoldsClip, iCVMode, iRow, iPattern)) {
+		changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::RefusedQuantisePatternOf(iCurrentDuplicate));
 		return changes;
 	}
 	changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::QuantiseOfButton(iTrack, iRow, iCurrentDuplicate));
@@ -307,10 +324,16 @@ CPress::TChanges CPress::QuantiseModeLaunchButton(int iSetup, int iTrack, int iR
 	return changes;
 }
 
-CPress::TChanges CPress::QuantiseModeSceneButton(int iSetup, int iScene, bool iSceneCanQuantise, int iCurrentDuplicate) {
+CPress::TChanges CPress::QuantiseModeSceneButton(int iSetup, int iScene, bool iSceneCanQuantise, bool iSceneHoldsLiveClip, int iCurrentDuplicate) {
 	TChanges changes;
 	changes.fCount = 0;
-	if (iSetup != CLauncher::kSetupQuantiseMode || !iSceneCanQuantise) {
+	if (iSetup != CLauncher::kSetupQuantiseMode) {
+		return changes;
+	}
+	if (!iSceneCanQuantise) {
+		if (iSceneHoldsLiveClip) {
+			changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::RefusedQuantisePatternOf(iCurrentDuplicate));
+		}
 		return changes;
 	}
 	changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::QuantiseOfScene(iScene, iCurrentDuplicate));
@@ -327,10 +350,14 @@ CPress::TChange CPress::QuantiseSetupLaunchButton(int iSetup, int iTrack, int iR
 	return pressed == CLauncher::PackQuantisation(current) ? kNoChange : MakeChange(kQuantisation, 0, pressed);
 }
 
-CPress::TChanges CPress::CopyButton(const TButton& iSource, int iDestination) {
+CPress::TChanges CPress::CopyButton(const TButton& iSource, int iDestination, bool iRowPattern) {
 	TChanges changes;
 	changes.fCount = 0;
-	AppendCopy(changes, kClipProperties, iSource.fClip, iDestination);
+	TSettings clip = iSource.fClip;
+	if (iRowPattern) {
+		clip.fPatterns[0] = iDestination % CLauncher::kRowCount;
+	}
+	AppendCopy(changes, kClipProperties, clip, iDestination);
 	AppendCopy(changes, kFillInProperties, iSource.fFillIn, iDestination);
 	AppendCopy(changes, kLandingProperties, iSource.fLanding, iDestination);
 	AppendCopy(changes, kIntroProperties, iSource.fIntro, iDestination);
@@ -393,14 +420,14 @@ CPress::TChanges CPress::SceneButton(int iSetup, int iScene, const bool iHoldsCl
 		changes.fChanges[changes.fCount++] = MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
 		return changes;
 	}
-	if (iSetup == CLauncher::kSetupClearMode) {
+	if (CLauncher::IsClearMode(iSetup)) {
 		for (int track = 0; track < CLauncher::kTrackCount; ++track) {
 			if (iHoldsClip[track]) {
 				changes.fChanges[changes.fCount++] = MakeChange(kClipSwitches, CLauncher::ButtonIndex(track, iScene), Switches(false, iColours[track], false, false));
 			}
 		}
 		if (changes.fCount > 0) {
-			changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::ClearOfScene(iScene, iCurrentDuplicate));
+			changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::ClearOfScene(iScene, iCurrentDuplicate, CLauncher::WithPatterns(iSetup)));
 		}
 		changes.fChanges[changes.fCount++] = MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
 		return changes;
@@ -418,18 +445,18 @@ CPress::TChanges CPress::SceneButton(int iSetup, int iScene, const bool iHoldsCl
 }
 
 CPress::TChange CPress::SetupButton(int iSetup) {
-	if (iSetup == CLauncher::kSetupClearMode || CLauncher::IsDuplicateMode(iSetup) || iSetup == CLauncher::kSetupRecordMode || iSetup == CLauncher::kSetupQuantiseMode) {
+	if (CLauncher::IsClearMode(iSetup) || CLauncher::IsDuplicateMode(iSetup) || iSetup == CLauncher::kSetupRecordMode || iSetup == CLauncher::kSetupQuantiseMode) {
 		return kNoChange;
 	}
 	const bool inSetupMode = iSetup != CLauncher::kSetupLaunchMode;
 	return MakeChange(kSetup, 0, inSetupMode ? CLauncher::kSetupLaunchMode : CLauncher::kSetupClipPicking);
 }
 
-CPress::TChange CPress::ClearButton(int iSetup) {
+CPress::TChange CPress::ClearButton(int iSetup, bool iWithPatterns) {
 	if (iSetup == CLauncher::kSetupLaunchMode) {
-		return MakeChange(kSetup, 0, CLauncher::kSetupClearMode);
+		return MakeChange(kSetup, 0, iWithPatterns ? CLauncher::kSetupClearModeWithPatterns : CLauncher::kSetupClearMode);
 	}
-	if (iSetup == CLauncher::kSetupClearMode) {
+	if (CLauncher::IsClearMode(iSetup)) {
 		return MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
 	}
 	return kNoChange;
@@ -442,15 +469,15 @@ CPress::TChanges CPress::ClearButtonDoubleClick(int iSetup, int iCurrentDuplicat
 	if (press.fProperty != kNothing) {
 		changes.fChanges[changes.fCount++] = press;
 	}
-	if (iSetup == CLauncher::kSetupClearMode) {
+	if (CLauncher::IsClearMode(iSetup)) {
 		changes.fChanges[changes.fCount++] = MakeChange(kDuplicate, 0, CLauncher::UndoOf(iCurrentDuplicate));
 	}
 	return changes;
 }
 
-CPress::TChange CPress::DuplicateButton(int iSetup) {
+CPress::TChange CPress::DuplicateButton(int iSetup, bool iWithPatterns) {
 	if (iSetup == CLauncher::kSetupLaunchMode) {
-		return MakeChange(kSetup, 0, CLauncher::kSetupSourcePicking);
+		return MakeChange(kSetup, 0, iWithPatterns ? CLauncher::kSetupSourcePickingWithPatterns : CLauncher::kSetupSourcePicking);
 	}
 	if (CLauncher::IsDuplicateMode(iSetup)) {
 		return MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
@@ -458,14 +485,14 @@ CPress::TChange CPress::DuplicateButton(int iSetup) {
 	return kNoChange;
 }
 
-CPress::TChange CPress::QuantiseButton(int iSetup, bool iHasRecNRunTrack, int iCurrentDuplicate) {
+CPress::TChange CPress::QuantiseButton(int iSetup, bool iHasLiveTrack, int iCurrentDuplicate) {
 	if (iSetup == CLauncher::kSetupQuantiseMode) {
 		return MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
 	}
 	if (iSetup == CLauncher::kSetupQuantiseSetup) {
 		return MakeChange(kSetup, 0, CLauncher::kSetupClipPicking);
 	}
-	if (!iHasRecNRunTrack) {
+	if (!iHasLiveTrack) {
 		return iSetup == CLauncher::kSetupLaunchMode ? MakeChange(kDuplicate, 0, CLauncher::RefusedQuantiseOf(iCurrentDuplicate)) : kNoChange;
 	}
 	if (iSetup == CLauncher::kSetupLaunchMode) {
@@ -477,10 +504,10 @@ CPress::TChange CPress::QuantiseButton(int iSetup, bool iHasRecNRunTrack, int iC
 	return kNoChange;
 }
 
-CPress::TChanges CPress::QuantiseButtonDoubleClick(int iSetup, bool iHasRecNRunTrack, int iCurrentDuplicate) {
+CPress::TChanges CPress::QuantiseButtonDoubleClick(int iSetup, bool iHasLiveTrack, int iCurrentDuplicate) {
 	TChanges changes;
 	changes.fCount = 0;
-	const TChange press = QuantiseButton(iSetup, iHasRecNRunTrack, iCurrentDuplicate);
+	const TChange press = QuantiseButton(iSetup, iHasLiveTrack, iCurrentDuplicate);
 	if (press.fProperty != kNothing) {
 		changes.fChanges[changes.fCount++] = press;
 	}
@@ -510,7 +537,7 @@ CPress::TChange CPress::BackButton(int iSetup) {
 	if (iSetup == CLauncher::kSetupLaunchMode) {
 		return kNoChange;
 	}
-	if (iSetup == CLauncher::kSetupClearMode || CLauncher::IsDuplicateMode(iSetup) || iSetup == CLauncher::kSetupRecordMode || iSetup == CLauncher::kSetupQuantiseMode) {
+	if (CLauncher::IsClearMode(iSetup) || CLauncher::IsDuplicateMode(iSetup) || iSetup == CLauncher::kSetupRecordMode || iSetup == CLauncher::kSetupQuantiseMode) {
 		return MakeChange(kSetup, 0, CLauncher::kSetupLaunchMode);
 	}
 	if (CLauncher::IsOutroEditing(iSetup)) {

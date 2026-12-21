@@ -173,13 +173,17 @@ class CPress {
 	// A press of a launch button in clear mode empties it, if it holds a
 	// clip, as SET/CLEAR does in clip editing, keeping its colour,
 	// iPressedColour, writes the duplicate property, which holds
-	// iCurrentDuplicate, with the clear, so that a track in Rec'n'Run mode
-	// sends the clear message, and returns to launch mode. Outside clear
-	// mode a press changes nothing here.
-	public: static TChanges ClearModeLaunchButton(int iSetup, int iTrack, int iRow, bool iPressedHoldsClip, int iPressedColour, int iCurrentDuplicate);
+	// iCurrentDuplicate, with the clear, so that a track in Rec'n'Run mode,
+	// or with patterns in pattern mode, sends the clear message, and returns
+	// to launch mode. With patterns, a clip without a Rec'n'Run pattern (see
+	// CLauncher::RecNRunPattern(); its track's output A is in iCVMode and it
+	// holds iPattern for it) is not cleared: the press writes the duplicate
+	// property with a refused clear instead, so that the big display shows
+	// an alert box, and stays in clear mode. Outside clear mode a press
+	// changes nothing here.
+	public: static TChanges ClearModeLaunchButton(int iSetup, int iTrack, int iRow, bool iPressedHoldsClip, int iPressedColour, int iCVMode, int iPattern, int iCurrentDuplicate);
 	// A press of a launch button in record mode picks it as the record clip,
-	// if its track can record: it is live, iTrackIsLive, and output A of the
-	// pressed clip is in Rec'n'Run mode. It launches the clip, turns an
+	// if its track can record: it is live, iTrackIsLive. It launches the clip, turns an
 	// empty launch button on with a new clip in its colour, as SET/CLEAR
 	// does, arms it, writing the record property, which holds iCurrentPick,
 	// and returns to launch mode. iPressed is the clip of the launch button
@@ -189,14 +193,20 @@ class CPress {
 	// that cannot record, a press changes nothing here.
 	public: static TChanges RecordModeLaunchButton(int iSetup, int iTrack, int iRow, const TEdited& iPressed, bool iTrackIsLive, int iCurrentPick);
 	// A press of a launch button in duplicate mode. In source picking it picks
-	// the launch button as the source, if it holds a clip. In destination
-	// picking for a launch button it makes the pressed one exactly like the
-	// source, iSource, writes the duplicate property, which holds
-	// iCurrentDuplicate, and returns to launch mode; a press of the source
-	// itself does nothing, nor does a press on another track while output A
-	// of the source's track is in Rec'n'Run mode, iSourceCVMode. With a scene
-	// as the source, and outside duplicate mode, a press changes nothing
-	// here.
+	// the launch button as the source, if it holds a clip; iSource and
+	// iSourceCVMode are then the pressed launch button and its track's
+	// output A. With patterns, a clip without a Rec'n'Run pattern is not
+	// picked: the press writes the duplicate property with a refused
+	// duplicate instead, so that the big display shows an alert box. In
+	// destination picking for a launch button it makes the pressed one
+	// exactly like the source, iSource, writes the duplicate property, which
+	// holds iCurrentDuplicate, and returns to launch mode; a press of the
+	// source itself does nothing, nor does a press on another track while
+	// output A of the source's track, iSourceCVMode, is in Rec'n'Run mode, or
+	// with patterns in pattern mode. With patterns in pattern mode, the copy
+	// plays the pattern of its own row on output A (see CopiesRowPattern()).
+	// With a scene as the source, and outside duplicate mode, a press changes
+	// nothing here.
 	public: static TChanges DuplicateModeLaunchButton(int iSetup, int iTrack, int iRow, bool iPressedHoldsClip, const TButton& iSource, int iSourceCVMode, int iCurrentDuplicate);
 	// A press of a scene button in duplicate mode. In source picking it picks
 	// the scene as the source, if it holds a clip. In destination picking for
@@ -210,19 +220,30 @@ class CPress {
 	// The duplicate property that the same press writes, while it holds
 	// iCurrentDuplicate, if it copies a scene; otherwise no change.
 	public: static TChange SceneDuplicate(int iSetup, int iScene, int iCurrentDuplicate);
-	// What makes a launch button, iDestination, exactly like iSource.
-	public: static TChanges CopyButton(const TButton& iSource, int iDestination);
-	// A press of a launch button in quantise mode, if it can be quantised,
-	// iCanQuantise (see CLauncher::CanQuantise()), writes the duplicate
-	// property, which holds iCurrentDuplicate, with the quantise, so that its
-	// track sends the quantise message, and returns to launch mode. Any other
-	// launch button does nothing, and outside quantise mode a press changes
-	// nothing here.
-	public: static TChanges QuantiseModeLaunchButton(int iSetup, int iTrack, int iRow, bool iCanQuantise, int iCurrentDuplicate);
+	// What makes a launch button, iDestination, exactly like iSource; with
+	// iRowPattern, its clip plays the pattern of its own row on output A.
+	public: static TChanges CopyButton(const TButton& iSource, int iDestination, bool iRowPattern = false);
+	// Whether a duplicate, with patterns if iWithPatterns, gives the copy of
+	// iSource, whose track's output A is in iSourceCVMode, the pattern of its
+	// own row on output A, the one Rec'n'Run copies the source's pattern
+	// onto: with patterns in pattern mode, if the source holds a clip with a
+	// pattern.
+	public: static bool CopiesRowPattern(bool iWithPatterns, int iSourceCVMode, const TButton& iSource);
+	// A press of a launch button in quantise mode, if it can be quantised
+	// (see CLauncher::CanQuantise(): its track is live, iTrackIsLive, it
+	// holds a clip, and the clip has a Rec'n'Run pattern), writes the
+	// duplicate property, which holds iCurrentDuplicate, with the quantise,
+	// so that its track sends the quantise message, and returns to launch
+	// mode. A clip of a live track without a Rec'n'Run pattern writes the
+	// duplicate property with a refused quantise instead, so that the big
+	// display shows an alert box. Any other launch button does nothing, and
+	// outside quantise mode a press changes nothing here.
+	public: static TChanges QuantiseModeLaunchButton(int iSetup, int iTrack, int iRow, bool iTrackIsLive, bool iPressedHoldsClip, int iCVMode, int iPattern, int iCurrentDuplicate);
 	// The same for a scene button, if a launch button of its scene can be
 	// quantised, iSceneCanQuantise: every such launch button of the scene is
-	// quantised at once.
-	public: static TChanges QuantiseModeSceneButton(int iSetup, int iScene, bool iSceneCanQuantise, int iCurrentDuplicate);
+	// quantised at once. If none can, but one of a live track holds a clip,
+	// iSceneHoldsLiveClip, the press writes a refused quantise.
+	public: static TChanges QuantiseModeSceneButton(int iSetup, int iScene, bool iSceneCanQuantise, bool iSceneHoldsLiveClip, int iCurrentDuplicate);
 	// A press of a launch button in quantise setup changes the default
 	// quantisation or the quantise setting, which hold iCurrentQuantisation,
 	// as CLauncher::PressQuantiseSetup() says; a press that changes nothing,
@@ -267,31 +288,33 @@ class CPress {
 	// to launch mode. In clear mode, duplicate mode, record mode and quantise
 	// mode it is dark and does nothing.
 	public: static TChange SetupButton(int iSetup);
-	// From launch mode to clear mode and back. Elsewhere it does nothing.
-	public: static TChange ClearButton(int iSetup);
+	// From launch mode to clear mode, with patterns if iWithPatterns (the
+	// shift key or a control surface's Shift button held), and back.
+	// Elsewhere it does nothing.
+	public: static TChange ClearButton(int iSetup, bool iWithPatterns = false);
 	// The second press of a double-click on the clear button: in clear mode,
 	// entered by the first, back to launch mode and the duplicate property
 	// that tells the realtime code to send the undo message, while it holds
 	// iCurrentDuplicate (see docs/adr/0020); elsewhere what ClearButton()
 	// does.
 	public: static TChanges ClearButtonDoubleClick(int iSetup, int iCurrentDuplicate);
-	// From launch mode to duplicate mode, and from either step of it back.
-	// Elsewhere it does nothing.
-	public: static TChange DuplicateButton(int iSetup);
+	// From launch mode to duplicate mode, with patterns if iWithPatterns, and
+	// from either step of it back. Elsewhere it does nothing.
+	public: static TChange DuplicateButton(int iSetup, bool iWithPatterns = false);
 	// From launch mode to quantise mode and back, and from clip picking to
-	// quantise setup and back, but only while a track's output A is in
-	// Rec'n'Run mode, iHasRecNRunTrack (quantise mode and quantise setup are
-	// always left). In launch mode without such a track it writes the
+	// quantise setup and back, but only while a track is live,
+	// iHasLiveTrack (quantise mode and quantise setup are always left). In
+	// launch mode without such a track it writes the
 	// duplicate property, which holds iCurrentDuplicate, with a refused
 	// quantise, so that the big display shows an alert box (see
 	// docs/adr/0021). Elsewhere it does nothing.
-	public: static TChange QuantiseButton(int iSetup, bool iHasRecNRunTrack, int iCurrentDuplicate);
+	public: static TChange QuantiseButton(int iSetup, bool iHasLiveTrack, int iCurrentDuplicate);
 	// The second press of a double-click on the quantise button: in quantise
 	// mode, entered by the first, back to launch mode and the duplicate
 	// property that tells the realtime code to send the bake message, while
 	// it holds iCurrentDuplicate (see docs/adr/0022); elsewhere what
 	// QuantiseButton() does.
-	public: static TChanges QuantiseButtonDoubleClick(int iSetup, bool iHasRecNRunTrack, int iCurrentDuplicate);
+	public: static TChanges QuantiseButtonDoubleClick(int iSetup, bool iHasLiveTrack, int iCurrentDuplicate);
 	// What a press of the record button means, which CLauncher's record
 	// state, iRecordState, says: from launch mode to record mode if a track
 	// can record, from record mode back, and while a record clip is armed or

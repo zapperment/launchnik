@@ -360,7 +360,7 @@ void TestBackButtonLeavesClearMode() {
 
 void TestClearModeEmptiesThePressedLaunchButtonAndReturns() {
 	const int current = CLauncher::ClearOfButton(1, 2, 0);
-	const CPress::TChanges changes = CPress::ClearModeLaunchButton(kClearMode, 3, 6, true, 4, current);
+	const CPress::TChanges changes = CPress::ClearModeLaunchButton(kClearMode, 3, 6, true, 4, CLauncher::kCVModePattern, 0, current);
 	CHECK(changes.fCount == 3);
 	CHECK(IsSwitchChange(changes.fChanges[0], CPress::kClipSwitches, kPresentSwitch, CLauncher::ButtonIndex(3, 6), 0));
 	// The duplicate property tells the realtime code to send the clear
@@ -370,15 +370,15 @@ void TestClearModeEmptiesThePressedLaunchButtonAndReturns() {
 }
 
 void TestClearModeLeavesAnEmptyLaunchButtonEmpty() {
-	const CPress::TChanges changes = CPress::ClearModeLaunchButton(kClearMode, 3, 6, false, 4, 0);
+	const CPress::TChanges changes = CPress::ClearModeLaunchButton(kClearMode, 3, 6, false, 4, CLauncher::kCVModePattern, 0, 0);
 	CHECK(changes.fCount == 1);
 	CHECK(IsChange(changes.fChanges[0], CPress::kSetup, 0, kLaunchMode));
 }
 
 void TestClearModeLaunchButtonDoesNothingElsewhere() {
-	CHECK(CPress::ClearModeLaunchButton(kLaunchMode, 3, 6, true, 4, 0).fCount == 0);
-	CHECK(CPress::ClearModeLaunchButton(kClipPicking, 3, 6, true, 4, 0).fCount == 0);
-	CHECK(CPress::ClearModeLaunchButton(CLauncher::SetupForClipEditing(3, 6), 3, 6, true, 4, 0).fCount == 0);
+	CHECK(CPress::ClearModeLaunchButton(kLaunchMode, 3, 6, true, 4, CLauncher::kCVModePattern, 0, 0).fCount == 0);
+	CHECK(CPress::ClearModeLaunchButton(kClipPicking, 3, 6, true, 4, CLauncher::kCVModePattern, 0, 0).fCount == 0);
+	CHECK(CPress::ClearModeLaunchButton(CLauncher::SetupForClipEditing(3, 6), 3, 6, true, 4, CLauncher::kCVModePattern, 0, 0).fCount == 0);
 	// And the ordinary rules do nothing in clear mode, not even a relaunch.
 	CHECK(IsNoChange(CPress::LaunchButton(kClearMode, 3, 6, true, CPress::Edited(false))));
 	CHECK(IsNoChange(CPress::RelaunchButton(kClearMode, 3, true)));
@@ -514,16 +514,27 @@ void TestQuantiseButtonSwitchesBetweenLaunchModeAndQuantiseMode() {
 
 void TestQuantiseModeQuantisesThePressedLaunchButtonAndReturns() {
 	const int current = CLauncher::ClearOfButton(1, 2, 0);
-	const CPress::TChanges changes = CPress::QuantiseModeLaunchButton(kQuantiseMode, 3, 6, true, current);
+	const CPress::TChanges changes = CPress::QuantiseModeLaunchButton(kQuantiseMode, 3, 6, true, true, CLauncher::kCVModeRecNRun, 0, current);
 	CHECK(changes.fCount == 2);
 	CHECK(IsChange(changes.fChanges[0], CPress::kDuplicate, 0, CLauncher::QuantiseOfButton(3, 6, current)));
 	CHECK(IsChange(changes.fChanges[1], CPress::kSetup, 0, kLaunchMode));
-	// A launch button that cannot be quantised does nothing.
-	CHECK(CPress::QuantiseModeLaunchButton(kQuantiseMode, 3, 6, false, current).fCount == 0);
+	// So does a clip of a live track in pattern mode, with its pattern, 1..8.
+	const CPress::TChanges pattern = CPress::QuantiseModeLaunchButton(kQuantiseMode, 3, 6, true, true, CLauncher::kCVModePattern, 4, current);
+	CHECK(pattern.fCount == 2 && IsChange(pattern.fChanges[0], CPress::kDuplicate, 0, CLauncher::QuantiseOfButton(3, 6, current)));
+	// A launch button of a track that is not live, or that holds no clip,
+	// does nothing.
+	CHECK(CPress::QuantiseModeLaunchButton(kQuantiseMode, 3, 6, false, true, CLauncher::kCVModeRecNRun, 0, current).fCount == 0);
+	CHECK(CPress::QuantiseModeLaunchButton(kQuantiseMode, 3, 6, true, false, CLauncher::kCVModeRecNRun, 0, current).fCount == 0);
+	// A clip of a live track without a Rec'n'Run pattern is refused, with
+	// an alert, and quantise mode stays.
+	const CPress::TChanges unipolar = CPress::QuantiseModeLaunchButton(kQuantiseMode, 3, 6, true, true, CLauncher::kCVModeUnipolar, 0, current);
+	CHECK(unipolar.fCount == 1 && IsChange(unipolar.fChanges[0], CPress::kDuplicate, 0, CLauncher::RefusedQuantisePatternOf(current)));
+	const CPress::TChanges noPattern = CPress::QuantiseModeLaunchButton(kQuantiseMode, 3, 6, true, true, CLauncher::kCVModePattern, CLauncher::kNoPattern, current);
+	CHECK(noPattern.fCount == 1 && IsChange(noPattern.fChanges[0], CPress::kDuplicate, 0, CLauncher::RefusedQuantisePatternOf(current)));
 	// Nor does a press elsewhere, and the ordinary rules do nothing in
 	// quantise mode.
-	CHECK(CPress::QuantiseModeLaunchButton(kLaunchMode, 3, 6, true, current).fCount == 0);
-	CHECK(CPress::QuantiseModeLaunchButton(kClearMode, 3, 6, true, current).fCount == 0);
+	CHECK(CPress::QuantiseModeLaunchButton(kLaunchMode, 3, 6, true, true, CLauncher::kCVModeRecNRun, 0, current).fCount == 0);
+	CHECK(CPress::QuantiseModeLaunchButton(kClearMode, 3, 6, true, true, CLauncher::kCVModeRecNRun, 0, current).fCount == 0);
 	CHECK(IsNoChange(CPress::LaunchButton(kQuantiseMode, 3, 6, true, CPress::Edited(false))));
 	CHECK(IsNoChange(CPress::RelaunchButton(kQuantiseMode, 3, true)));
 	CHECK(IsNoChange(CPress::ShowButton(kQuantiseMode, 3, 6, true, true)));
@@ -531,12 +542,15 @@ void TestQuantiseModeQuantisesThePressedLaunchButtonAndReturns() {
 
 void TestSceneButtonInQuantiseModeQuantisesItsSceneAndReturns() {
 	const int current = CLauncher::DuplicateOfScene(1, 2, 0);
-	const CPress::TChanges changes = CPress::QuantiseModeSceneButton(kQuantiseMode, 5, true, current);
+	const CPress::TChanges changes = CPress::QuantiseModeSceneButton(kQuantiseMode, 5, true, true, current);
 	CHECK(changes.fCount == 2);
 	CHECK(IsChange(changes.fChanges[0], CPress::kDuplicate, 0, CLauncher::QuantiseOfScene(5, current)));
 	CHECK(IsChange(changes.fChanges[1], CPress::kSetup, 0, kLaunchMode));
-	CHECK(CPress::QuantiseModeSceneButton(kQuantiseMode, 5, false, current).fCount == 0);
-	CHECK(CPress::QuantiseModeSceneButton(kLaunchMode, 5, true, current).fCount == 0);
+	CHECK(CPress::QuantiseModeSceneButton(kQuantiseMode, 5, false, false, current).fCount == 0);
+	// A scene whose live tracks' clips have no Rec'n'Run pattern is refused.
+	const CPress::TChanges refused = CPress::QuantiseModeSceneButton(kQuantiseMode, 5, false, true, current);
+	CHECK(refused.fCount == 1 && IsChange(refused.fChanges[0], CPress::kDuplicate, 0, CLauncher::RefusedQuantisePatternOf(current)));
+	CHECK(CPress::QuantiseModeSceneButton(kLaunchMode, 5, true, true, current).fCount == 0);
 	// The ordinary scene button does nothing in quantise mode.
 	const bool holdsClip[8] = { true, true, true, true, true, true, true, true };
 	CHECK(CPress::SceneButton(kQuantiseMode, 5, holdsClip, kColours, current).fCount == 0);
@@ -885,10 +899,10 @@ void TestRecordModeLaunchButton() {
 	// Row 1 has pattern 1.
 	const CPress::TChanges top = CPress::RecordModeLaunchButton(record, 2, 1, empty, true, 0);
 	CHECK(CLauncher::UnpackOutputSettings(top.fChanges[1].fValue).fPattern == 0);
-	// Not on a track that is not live, nor on one whose output A is not in
-	// Rec'n'Run mode, nor outside record mode.
+	// On a live track whatever its output A does, but not on a track that is
+	// not live, nor outside record mode.
 	CHECK(CPress::RecordModeLaunchButton(record, 2, 5, held, false, 0).fCount == 0);
-	CHECK(CPress::RecordModeLaunchButton(record, 2, 5, MixedModes(true), true, 0).fCount == 0);
+	CHECK(CPress::RecordModeLaunchButton(record, 2, 5, MixedModes(true), true, 0).fCount > 0);
 	CHECK(CPress::RecordModeLaunchButton(kLaunchMode, 2, 5, held, true, 0).fCount == 0);
 }
 
@@ -1213,7 +1227,7 @@ void TestSwitchesKeepEachOther() {
 	CHECK(IsChanges(off, 1) && IsSwitchChange(off.fChanges[0], CPress::kLandingSwitches, kPresentSwitch, picked, 0));
 	CHECK(SwitchOf(off.fChanges[0].fValue, kColourSwitch) == 9 && SwitchOf(off.fChanges[0].fValue, kOneBarPatternSwitch) == 1);
 
-	const CPress::TChanges clearOne = CPress::ClearModeLaunchButton(CLauncher::kSetupClearMode, 3, 6, true, 11, 0);
+	const CPress::TChanges clearOne = CPress::ClearModeLaunchButton(CLauncher::kSetupClearMode, 3, 6, true, 11, CLauncher::kCVModePattern, 0, 0);
 	CHECK(SwitchOf(clearOne.fChanges[0].fValue, kColourSwitch) == 11 && SwitchOf(clearOne.fChanges[0].fValue, kPresentSwitch) == 0);
 	const bool holdsClip[CLauncher::kTrackCount] = { false, true, false, false, false, false, false, false };
 	const CPress::TChanges clearScene = CPress::SceneButton(CLauncher::kSetupClearMode, 4, holdsClip, kColours, 0);
@@ -1256,7 +1270,84 @@ void TestSwitchingAnOverlayOnAgainKeepsItsSettings() {
 	CHECK(CLauncher::UnpackSwitches(colour.fChanges[0].fValue).fSetUp);
 }
 
+// With the shift key or a Shift button held, the clear button and the
+// duplicate button enter their modes with patterns (docs/adr/0023).
+void TestClearAndDuplicateWithPatterns() {
+	const int clearWith = CLauncher::kSetupClearModeWithPatterns;
+	const int sourceWith = CLauncher::kSetupSourcePickingWithPatterns;
+	CHECK(IsChange(CPress::ClearButton(kLaunchMode, true), CPress::kSetup, 0, clearWith));
+	CHECK(IsChange(CPress::ClearButton(clearWith, true), CPress::kSetup, 0, kLaunchMode));
+	CHECK(IsChange(CPress::ClearButton(clearWith), CPress::kSetup, 0, kLaunchMode));
+	CHECK(IsChange(CPress::DuplicateButton(kLaunchMode, true), CPress::kSetup, 0, sourceWith));
+	CHECK(IsChange(CPress::DuplicateButton(sourceWith), CPress::kSetup, 0, kLaunchMode));
+	CHECK(IsChange(CPress::BackButton(clearWith), CPress::kSetup, 0, kLaunchMode));
+	CHECK(IsNoChange(CPress::SetupButton(sourceWith)));
+	const CPress::TChanges undo = CPress::ClearButtonDoubleClick(clearWith, 0);
+	CHECK(undo.fCount == 2 && IsChange(undo.fChanges[1], CPress::kDuplicate, 0, CLauncher::UndoOf(0)));
+
+	// Clearing a clip with a Rec'n'Run pattern: the clear with patterns.
+	const CPress::TChanges cleared = CPress::ClearModeLaunchButton(clearWith, 3, 6, true, 4, CLauncher::kCVModePattern, 2, 0);
+	CHECK(cleared.fCount == 3);
+	CHECK(IsChange(cleared.fChanges[1], CPress::kDuplicate, 0, CLauncher::ClearOfButton(3, 6, 0, true)));
+	CHECK(IsChange(cleared.fChanges[2], CPress::kSetup, 0, kLaunchMode));
+	CHECK(CPress::ClearModeLaunchButton(clearWith, 3, 6, true, 4, CLauncher::kCVModeRecNRun, CLauncher::kNoPattern, 0).fCount == 3);
+	// Without one: refused, with an alert, and clear mode stays.
+	const int refusedClear = CLauncher::RefusedClearPatternOf(0);
+	const CPress::TChanges unipolar = CPress::ClearModeLaunchButton(clearWith, 3, 6, true, 4, CLauncher::kCVModeUnipolar, 2, 0);
+	CHECK(unipolar.fCount == 1 && IsChange(unipolar.fChanges[0], CPress::kDuplicate, 0, refusedClear));
+	const CPress::TChanges noPattern = CPress::ClearModeLaunchButton(clearWith, 3, 6, true, 4, CLauncher::kCVModePattern, CLauncher::kNoPattern, 0);
+	CHECK(noPattern.fCount == 1 && IsChange(noPattern.fChanges[0], CPress::kDuplicate, 0, refusedClear));
+	// Without patterns, the same clip is cleared.
+	CHECK(CPress::ClearModeLaunchButton(kClearMode, 3, 6, true, 4, CLauncher::kCVModeUnipolar, 2, 0).fCount == 3);
+	// A scene: every clip, with the clear with patterns.
+	const bool holdsClip[CLauncher::kTrackCount] = { true, false, false, false, false, false, false, false };
+	const CPress::TChanges scene = CPress::SceneButton(clearWith, 4, holdsClip, kColours, 0);
+	CHECK(scene.fCount == 3 && IsChange(scene.fChanges[1], CPress::kDuplicate, 0, CLauncher::ClearOfScene(4, 0, true)));
+
+	// Source picking with patterns refuses a clip without a Rec'n'Run
+	// pattern, and picks one with.
+	CPress::TButton source = SomeButton(3);
+	source.fClip.fPresent = true;
+	source.fClip.fPatterns[0] = 2;
+	const CPress::TChanges picked = CPress::DuplicateModeLaunchButton(sourceWith, 3, 6, true, source, CLauncher::kCVModePattern, 0);
+	CHECK(picked.fCount == 1 && IsChange(picked.fChanges[0], CPress::kSetup, 0, CLauncher::SetupForClipDestinationPicking(3, 6, true)));
+	const CPress::TChanges refusedPick = CPress::DuplicateModeLaunchButton(sourceWith, 3, 6, true, source, CLauncher::kCVModeBipolar, 0);
+	CHECK(refusedPick.fCount == 1 && IsChange(refusedPick.fChanges[0], CPress::kDuplicate, 0, CLauncher::RefusedDuplicatePatternOf(0)));
+	// Destination picking with patterns keeps a pattern track's duplicates
+	// to its track, and gives the copy the pattern of its own row.
+	const int destination = CLauncher::SetupForClipDestinationPicking(3, 6, true);
+	CHECK(CPress::DuplicateModeLaunchButton(destination, 4, 2, false, source, CLauncher::kCVModePattern, 0).fCount == 0);
+	const CPress::TChanges copied = CPress::DuplicateModeLaunchButton(destination, 3, 2, false, source, CLauncher::kCVModePattern, 0);
+	CHECK(copied.fCount == CPress::kButtonSettingCount + 2);
+	CHECK(IsChange(copied.fChanges[copied.fCount - 2], CPress::kDuplicate, 0, CLauncher::DuplicateOfButton(3, 6, 2, 0, true)));
+	bool sawPattern = false;
+	for (int i = 0; i < copied.fCount; ++i) {
+		if (copied.fChanges[i].fProperty == CPress::kClipOutput && copied.fChanges[i].fOutput == 0) {
+			CHECK(CLauncher::UnpackOutputSettings(copied.fChanges[i].fValue).fPattern == 1);
+			sawPattern = true;
+		}
+		if (copied.fChanges[i].fProperty == CPress::kFillInOutput && copied.fChanges[i].fOutput == 0) {
+			CHECK(CLauncher::UnpackOutputSettings(copied.fChanges[i].fValue).fPattern == source.fFillIn.fPatterns[0]);
+		}
+	}
+	CHECK(sawPattern);
+	// A Rec'n'Run track's copy keeps the source's settings, as without.
+	const CPress::TChanges recNRun = CPress::DuplicateModeLaunchButton(destination, 3, 2, false, source, CLauncher::kCVModeRecNRun, 0);
+	for (int i = 0; i < recNRun.fCount; ++i) {
+		if (recNRun.fChanges[i].fProperty == CPress::kClipOutput && recNRun.fChanges[i].fOutput == 0) {
+			CHECK(CLauncher::UnpackOutputSettings(recNRun.fChanges[i].fValue).fPattern == 2);
+		}
+	}
+	CHECK(CPress::CopiesRowPattern(true, CLauncher::kCVModePattern, source));
+	CHECK(!CPress::CopiesRowPattern(false, CLauncher::kCVModePattern, source));
+	CHECK(!CPress::CopiesRowPattern(true, CLauncher::kCVModeRecNRun, source));
+	// Scenes with patterns.
+	CHECK(IsChange(CPress::DuplicateModeSceneButton(sourceWith, 3, true), CPress::kSetup, 0, CLauncher::SetupForSceneDestinationPicking(3, true)));
+	CHECK(IsChange(CPress::SceneDuplicate(CLauncher::SetupForSceneDestinationPicking(3, true), 5, 0), CPress::kDuplicate, 0, CLauncher::DuplicateOfScene(3, 5, 0, true)));
+}
+
 int main() {
+	TestClearAndDuplicateWithPatterns();
 	TestLaunchModeSelectsTheClip();
 	TestRecordButton();
 	TestRecordModeLaunchButton();
