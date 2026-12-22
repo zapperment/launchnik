@@ -144,10 +144,10 @@ class CLauncher {
 	// fill-in editing, landing editing, intro editing or outro editing for one
 	// launch button, clear mode,
 	// duplicate mode: source picking, then destination picking for a launch
-	// button or a scene as the source, record mode, quantise mode, or
+	// button or a scene as the source, quantise mode, or
 	// quantise setup, and last clear mode and duplicate mode once more, with
 	// patterns (entered with the shift key held, see docs/adr/0023). Clear
-	// mode, duplicate mode, record mode and quantise mode are not part of
+	// mode, duplicate mode and quantise mode are not part of
 	// setup mode; quantise setup is, reached from clip picking.
 	public: static const int kSetupLaunchMode = 0;
 	public: static const int kSetupClipPicking = 1;
@@ -160,8 +160,7 @@ class CLauncher {
 	public: static const int kSetupSourcePicking = kSetupClearMode + 1;
 	public: static const int kSetupFirstClipDestinationPicking = kSetupSourcePicking + 1;
 	public: static const int kSetupFirstSceneDestinationPicking = kSetupFirstClipDestinationPicking + kButtonCount;
-	public: static const int kSetupRecordMode = kSetupFirstSceneDestinationPicking + kRowCount;
-	public: static const int kSetupQuantiseMode = kSetupRecordMode + 1;
+	public: static const int kSetupQuantiseMode = kSetupFirstSceneDestinationPicking + kRowCount;
 	public: static const int kSetupQuantiseSetup = kSetupQuantiseMode + 1;
 	public: static const int kSetupClearModeWithPatterns = kSetupQuantiseSetup + 1;
 	public: static const int kSetupSourcePickingWithPatterns = kSetupClearModeWithPatterns + 1;
@@ -381,43 +380,60 @@ class CLauncher {
 
 	public: void SetSetup(int iSetup);
 
-	// Clip recording. The record property is 0 for no record clip, otherwise
-	// the button index of the record clip plus 1, or plus 1 + kButtonCount:
-	// a pick in record mode flips between the two, so that picking the same
-	// launch button again is a change (see RecordPick()). A pick arms the
-	// record clip, if its track can record and the length is a bar or more; the
-	// next switch point at which it is active, while the song plays, starts
-	// recording, and the one after that ends it. 0 calls off or ends it at
-	// once. Call before Advance() for changes that arrived in the same batch,
-	// after the selection.
-	public: static const int kRecordPickCount = 1 + 2 * kButtonCount;
-	public: void SetRecordPick(int iPick);
-	// The record property a pick of iButton writes while it holds iCurrent.
-	public: static int RecordPick(int iButton, int iCurrent);
+	// Clip recording. Record mode is a state beside the setup state (see
+	// docs/adr/0024): while it is on, a press in launch mode of a launch
+	// button of a live track also picks its clip as the track's record clip.
+	// It is suspended while the length is shorter than a bar. Switching it off
+	// calls off every armed record clip, but lets a recording go on to its
+	// switch point.
+	public: void SetRecordMode(bool iOn);
+	// Whether a press of a launch button records: record mode is on, the
+	// length, iLength, is a bar or more, and its track is live.
+	public: static bool Records(bool iRecordMode, int iLength, bool iTrackIsLive);
+	// Each track has a record property of its own, so that picks on several
+	// tracks at once all arrive: 0 before any pick, otherwise the row, 1..8,
+	// plus 8 times a count, 0..2, that each pick moves on by one, so that
+	// picking the same launch button again is a change (see RecordPick()).
+	// Undo takes the count back, which picks nothing. A pick arms the record
+	// clip, if it records (see Records()); the next switch point at which it
+	// is active, while the song plays, starts recording, and the one after
+	// that ends it. One picked while its track is recording is armed for the
+	// switch point that ends the recording. Call before Advance() for changes
+	// that arrived in the same batch.
+	public: static const int kRecordPickCount = 1 + 3 * kRowCount;
+	public: void SetRecordPick(int iTrack, int iPick);
+	// Takes over what the record property holds when the realtime code starts,
+	// picking nothing.
+	public: void LoadRecordPick(int iTrack, int iPick);
+	// The record property a pick of iRow writes while it holds iCurrent.
+	public: static int RecordPick(int iRow, int iCurrent);
 	// Whether a track can record: it is live.
 	public: bool CanRecord(int iTrack) const;
-	// What the record button stands for, which tells the panel and control
-	// surfaces what a press of it means: inactive (dark, outside launch mode
-	// and record mode or with the length shorter than a bar), no track (dark,
-	// no track can record, see CanRecord(), so a press only shows an alert
-	// box), ready (dim white, a press enters record mode), picking (record mode, red, a press returns to launch mode),
-	// armed and recording (red, a press calls off or ends the recording).
-	// Armed and recording win over the others.
+	// What the record button shows, for the panel and control surfaces:
+	// inactive (dark, the length is shorter than a bar, a press does nothing),
+	// off (dim white), on (vibrant red) or recording (flashing red: a track is
+	// recording, whether or not record mode is still on). A press switches
+	// record mode unless it is inactive.
 	public: enum ERecordState {
 		kRecordInactive = 0,
-		kRecordNoTrack = 1,
-		kRecordReady = 2,
-		kRecordPicking = 3,
-		kRecordArmed = 4,
-		kRecordRecording = 5
+		kRecordOff = 1,
+		kRecordOn = 2,
+		kRecordRecording = 3
 	};
-	public: static const int kRecordStateCount = 6;
+	public: static const int kRecordStateCount = 4;
 	public: ERecordState GetRecordState() const;
-	// The button index of the record clip while it is armed or recording,
-	// otherwise -1.
-	public: int GetRecordButton() const;
-	// The value of the record message on a track's control output: 64 while
-	// its clip is armed, 127 while it records, 0 otherwise (see Launchnik's
+	public: TLight GetRecordLight() const;
+	public: int GetRecordLightFrame() const;
+	// The row of a track's record clip while it is armed, and while it is
+	// recording, otherwise 0. Both while the next take is armed already.
+	public: int GetArmedRow(int iTrack) const;
+	public: int GetRecordingRow(int iTrack) const;
+	// Whether a take started on a track in this batch: the record message is
+	// then sent again, also if the take before it ended at the same switch
+	// point.
+	public: bool HasTakeStarted(int iTrack) const;
+	// The value of the record message on a track's control output: 127 while
+	// it records, 64 while its clip is armed, 0 otherwise (see Launchnik's
 	// docs/adr/0014).
 	public: static const int kRecordMessageStop = 0;
 	public: static const int kRecordMessageArmed = 64;
@@ -525,9 +541,9 @@ class CLauncher {
 	public: static int UndoOf(int iCurrent);
 	// The undo message waiting for a track's control output: 1, or 0 if
 	// there is none. A new duplicate property that stands for a double-click
-	// on the clear button leaves one waiting for the track of the most recent
-	// record clip, if a record clip has recorded since the song was opened,
-	// whatever its output A does. Taking it leaves none waiting.
+	// on the clear button leaves one waiting for every track whose take started
+	// at the most recent switch point at which any did, if one has since the
+	// song was opened, whatever its output A does. Taking it leaves none waiting.
 	public: int TakeUndoMessage(int iTrack);
 	// The duplicate property that a refused press of the record button, or
 	// of the quantise button, writes while it holds iCurrent; and a pick
@@ -542,11 +558,11 @@ class CLauncher {
 	// writes while it holds iCurrent.
 	public: static int BakeOf(int iCurrent);
 	// The bake message waiting for a track's control output: the Rec'n'Run
-	// pattern of the most recent record clip, 1..8, or 0 if there is none. A
-	// new duplicate property that stands for a double-click on the quantise
-	// button leaves one waiting for that clip's track, as for the undo
-	// message (see TakeUndoMessage()), or, if the clip has no Rec'n'Run
-	// pattern, shows the alert box. Taking it leaves none waiting.
+	// pattern of the track's most recent record clip, 1..8, or 0 if there is
+	// none. A new duplicate property that stands for a double-click on the
+	// quantise button leaves one waiting for each track the undo message goes
+	// to (see TakeUndoMessage()) whose clip has a Rec'n'Run pattern, or, if
+	// none has, shows the alert box. Taking it leaves none waiting.
 	public: int TakeBakeMessage(int iTrack);
 
 	// The alert box of the big display: which message it shows, or none. A
@@ -781,11 +797,16 @@ class CLauncher {
 	// function the light of the stop button, in red. In mute function vibrant
 	// yellow, or dim yellow while the track is muted; in solo function dim
 	// blue, or vibrant blue while the track is soloed. In live function dim
-	// cyan, or vibrant cyan while the track is live, also without clips.
+	// cyan, or vibrant cyan while the track is live, also without clips; in
+	// record mode vibrant red while it is live, and flashing red while it is
+	// recording.
 	// Unlit in every other function while the track has no clips.
 	public: TLight GetFunctionLight(int iTrack) const;
 	// Its brightness alone, the way control surfaces receive it; the colour
-	// follows from the function.
+	// follows from the function, except that a live button that flashes is
+	// red, and one that is vibrant red has a value of its own.
+	public: static const int kFunctionLightRecordMode = kFlashing + 1;
+	public: static const int kFunctionLightValueCount = kFunctionLightRecordMode + 1;
 	public: int GetFunctionLightValue(int iTrack) const;
 	// The frame of the function buttons' film strip to show right now; a
 	// flashing light alternates between dim and vibrant.
@@ -813,9 +834,9 @@ class CLauncher {
 	// fuchsia if its scene holds a clip; in destination picking for a scene it
 	// is vibrant fuchsia if its scene is the source and flashes fuchsia
 	// otherwise, and for a launch button it is unlit. In quantise mode it
-	// flashes turquoise if a launch button of its scene can be quantised. In
-	// record mode it is unlit. Scenes are numbered like rows, 1..8 from the top, so the meter fills from scene 8 upwards. The value is
-	// encoded like the light of a launch button.
+	// flashes turquoise if a launch button of its scene can be quantised. Scenes
+	// are numbered like rows, 1..8 from the top, so the meter fills from scene
+	// 8 upwards. The value is encoded like the light of a launch button.
 	public: TLight GetSceneLight(int iScene) const;
 	public: int GetSceneLightValue(int iScene) const;
 	public: int GetSceneLightFrame(int iScene) const;
@@ -823,7 +844,7 @@ class CLauncher {
 	// The mode colour, worn by the logo and the lit labels: white in launch
 	// mode, green in clip picking, yellow in clip editing, orange in fill-in
 	// editing, blue in landing editing, pink in intro editing, turquoise in
-	// outro editing and quantise mode, red in clear mode and record mode,
+	// outro editing and quantise mode, red in clear mode,
 	// fuchsia in duplicate mode, cyan in quantise setup.
 	public: enum EModeColour {
 		kModeWhite = 0,
@@ -938,7 +959,7 @@ class CLauncher {
 
 	// The frame the front panel shows of the clear button, the duplicate
 	// button, the quantise button and their captions, which have a frame for
-	// each: 0 in launch mode, 1 in setup mode and record mode, 2 in clear
+	// each: 0 in launch mode, 1 in setup mode, 2 in clear
 	// mode, 3 in duplicate mode, 4 in quantise mode, 5 in quantise setup, 6 in
 	// clip picking while a track's output A is in Rec'n'Run mode, 7 in launch
 	// mode while none is. One property for all six, as Recon limits the
@@ -1104,7 +1125,6 @@ class CLauncher {
 	private: TLight GetClearModeLight(int iTrack, int iRow) const;
 	private: TLight GetQuantiseModeLight(int iTrack, int iRow) const;
 	private: TLight GetDuplicateModeLight(int iTrack, int iRow) const;
-	private: TLight GetRecordModeLight(int iTrack, int iRow) const;
 	private: TLight GetQuantiseSetupLight(int iTrack, int iRow) const;
 	// Shows the alert box with iAlert for kAlertSeconds.
 	private: void ShowAlert(EAlert iAlert);
@@ -1236,38 +1256,34 @@ class CLauncher {
 	private: bool fLaunched[kTrackCount];
 	// The button index of the clip launched or shown last, or -1.
 	private: int fLaunchedLast;
-	// Clip recording: the record property as last set, a pick or a call-off
-	// waiting for Advance(), and the record clip while it is armed or
-	// recording.
-	private: enum ERecording {
-		kRecordingOff,
-		kRecordingArmed,
-		kRecordingOn
-	};
-	private: int fRecordPick;
+	// Clip recording: whether record mode is on; and of each track the record
+	// property as last set, the row of a pick waiting for Advance() or 0, and
+	// the rows of its record clip while it is armed and while it is recording,
+	// or 0.
+	private: bool fRecordMode;
+	private: int fRecordPicks[kTrackCount];
+	private: int fPickedRows[kTrackCount];
+	private: int fArmedRows[kTrackCount];
+	private: int fRecordingRows[kTrackCount];
+	private: bool fTakeStarted[kTrackCount];
+	// Whether a take started or ended on the track at the switch point in the
+	// batch before, so that the batch after it does not count it again.
+	private: bool fTakeSwitchedInPreviousBatch[kTrackCount];
+	private: bool fAnyTakeStartedInPreviousBatch;
 	private: int fDuplicate;
 	private: int fDuplicateMessages[kTrackCount];
 	private: int fClearMessages[kTrackCount];
 	private: int fQuantiseMessages[kTrackCount];
 	private: int fUndoMessages[kTrackCount];
 	private: int fBakeMessages[kTrackCount];
-	// The track and row of the most recent record clip once it started
-	// recording, or -1; not saved.
-	private: int fUndoTrack;
-	private: int fUndoRow;
+	// The rows of the record clips whose takes started at the most recent
+	// switch point at which any did, or 0 on the other tracks; not saved.
+	private: int fLastTakeRows[kTrackCount];
 	private: EAlert fAlert;
 	private: double fAlertSecondsLeft;
 	// Which launch buttons were emptied in this batch, so that a clear that
 	// arrives after its clip changes still finds the clips it cleared.
 	private: bool fEmptied[kTrackCount][kRowCount];
-	private: bool fRecordPicked;
-	private: bool fRecordCalledOff;
-	private: int fRecordButton;
-	private: ERecording fRecording;
-	// Whether recording started or ended at the switch point in the batch
-	// before, so that the batch after it does not count it again.
-	private: bool fRecordSwitchedInPreviousBatch;
-
 	// Moves the output graphs on with the song position and records what
 	// every CV output emits. Called at the end of Advance().
 	private: void RecordGraphs(const TTransport& iTransport);

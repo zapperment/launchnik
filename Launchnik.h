@@ -60,6 +60,7 @@ class CLaunchnik {
 	private: TJBox_Int32 fWrittenFillInLightFrame;
 	private: TJBox_Int32 fWrittenSideButtonsFrame;
 	private: TJBox_Int32 fWrittenRecordState;
+	private: TJBox_Int32 fWrittenRecordLightFrame;
 	private: TJBox_Int32 fWrittenForwardLight;
 	private: TJBox_Int32 fWrittenForwardLightFrame;
 	private: TJBox_Int32 fWrittenTransitionDiagramsFrame;

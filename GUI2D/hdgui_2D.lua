@@ -92,7 +92,7 @@ table.insert(front_widgets, jbox.sequence_meter{
 })
 table.insert(front_widgets, jbox.sequence_meter{
 	graphics = { node = "lamp_record" },
-	value = "/custom_properties/record_state",
+	value = "/custom_properties/record_light_frame",
 })
 table.insert(front_widgets, jbox.sequence_meter{
 	graphics = { node = "lamp_duplicate" },
@@ -282,15 +282,20 @@ table.insert(front_widgets, jbox.custom_display{
 	display_id = 11,
 	values = { "/custom_properties/setup" },
 })
--- The record button lists the record property, which makes it the widget of
--- its Remote item; the click handler reads the record state itself.
+-- The record button lists record mode and the record clip picked on each
+-- track, which makes it the widget of their Remote items; the click handler
+-- reads the record state itself.
+local record_values = { "/custom_properties/record_mode" }
+for track = 1, 8 do
+	table.insert(record_values, "/custom_properties/track" .. track .. "_record")
+end
 table.insert(front_widgets, jbox.custom_display{
 	graphics = { node = "click_record" },
 	background = "transparent",
 	display_width_pixels = 130,
 	display_height_pixels = 135,
 	display_id = 21,
-	values = { "/custom_properties/record" },
+	values = record_values,
 })
 -- The duplicate button lists the duplicate property as well, which makes it
 -- the widget of its Remote item.

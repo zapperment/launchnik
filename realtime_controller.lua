@@ -33,13 +33,14 @@ sample_rate_setup = {
 -- or a control surface; of every track, clip, scene and CV output name, to
 -- tell the panels which are empty; and of everything the keyboard plays.
 local OUTPUT_LETTERS = { "a", "b", "c", "d", "e", "f" }
-local notify = { "/custom_properties/setup", "/custom_properties/switch_interval", "/custom_properties/fill_in", "/custom_properties/selected_function", "/custom_properties/show", "/custom_properties/record", "/custom_properties/duplicate", "/custom_properties/quantisation" }
+local notify = { "/custom_properties/setup", "/custom_properties/switch_interval", "/custom_properties/fill_in", "/custom_properties/selected_function", "/custom_properties/show", "/custom_properties/record_mode", "/custom_properties/duplicate", "/custom_properties/quantisation" }
 for track = 1, 8 do
 	table.insert(notify, "/custom_properties/track" .. track .. "_selection")
 	table.insert(notify, "/custom_properties/track" .. track .. "_mute")
 	table.insert(notify, "/custom_properties/track" .. track .. "_solo")
 	table.insert(notify, "/custom_properties/track" .. track .. "_relaunch")
 	table.insert(notify, "/custom_properties/track" .. track .. "_live")
+	table.insert(notify, "/custom_properties/track" .. track .. "_record")
 	table.insert(notify, "/custom_properties/track" .. track .. "_name")
 	for _, letter in ipairs(OUTPUT_LETTERS) do
 		table.insert(notify, "/custom_properties/track" .. track .. "_cv_mode_" .. letter)

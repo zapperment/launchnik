@@ -365,9 +365,13 @@ void Apply(const CPress::TChange& iChange, TJBox_ObjectRef iCustomProps, TJBox_G
 			JBox_StoreMOMPropertyByTag(iCustomProps, kCustomPropsTag_Show, JBox_MakeNumber(iChange.fValue));
 			iArgs.fGestureNameKey = "gesture_show";
 			break;
+		case CPress::kRecordMode:
+			JBox_StoreMOMPropertyByTag(iCustomProps, kCustomPropsTag_RecordMode, JBox_MakeBoolean(iChange.fValue != 0));
+			iArgs.fGestureNameKey = "gesture_record_mode";
+			break;
 		case CPress::kRecord:
-			JBox_StoreMOMPropertyByTag(iCustomProps, kCustomPropsTag_Record, JBox_MakeNumber(iChange.fValue));
-			iArgs.fGestureNameKey = "gesture_record";
+			JBox_StoreMOMPropertyByTag(iCustomProps, RecordTag(iChange.fIndex), JBox_MakeNumber(iChange.fValue));
+			iArgs.fGestureNameKey = "gesture_record_clip";
 			break;
 		case CPress::kDuplicate:
 			JBox_StoreMOMPropertyByTag(iCustomProps, kCustomPropsTag_Duplicate, JBox_MakeNumber(iChange.fValue));
@@ -378,6 +382,31 @@ void Apply(const CPress::TChange& iChange, TJBox_ObjectRef iCustomProps, TJBox_G
 			break;
 		case CPress::kNothing:
 			break;
+	}
+}
+
+bool HasLiveTrack(TJBox_ObjectRef iCustomProps) {
+	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+		if (JBox_GetBoolean(JBox_LoadMOMPropertyByTag(iCustomProps, LiveTag(track)))) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// Whether launching a clip on a track records into it.
+bool Records(TJBox_ObjectRef iCustomProps, int iTrack) {
+	const bool recordMode = JBox_GetBoolean(JBox_LoadMOMPropertyByTag(iCustomProps, kCustomPropsTag_RecordMode));
+	const bool live = JBox_GetBoolean(JBox_LoadMOMPropertyByTag(iCustomProps, LiveTag(iTrack)));
+	return CLauncher::Records(recordMode, LoadNumber(iCustomProps, kCustomPropsTag_Length), live);
+}
+
+// Launches a clip and picks it as its track's record clip.
+void LaunchRecordClip(TJBox_ObjectRef iCustomProps, int iSetup, int iTrack, int iRow, TJBox_GestureArgs& iArgs) {
+	const CPress::TEdited pressed = LoadEdited(iCustomProps, CLauncher::ButtonIndex(iTrack, iRow), iSetup);
+	const CPress::TChanges changes = CPress::RecordLaunchButton(iSetup, true, iTrack, iRow, pressed, LoadNumber(iCustomProps, RecordTag(iTrack)));
+	for (int i = 0; i < changes.fCount; ++i) {
+		Apply(changes.fChanges[i], iCustomProps, iArgs);
 	}
 }
 
@@ -580,14 +609,10 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 	}
 	if (iArgs.fDisplayInfo.fID == kDisplayID_RecordButton) {
 		iArgs.fConsumeFlag = true;
-		const int recordState = static_cast<int>(JBox_GetNumber(JBox_LoadMOMPropertyByTag(customProps, kCustomPropsTag_RecordState)));
-		const CPress::TChange change = CPress::RecordButton(setup, recordState, LoadNumber(customProps, kCustomPropsTag_Duplicate));
-		Apply(change, customProps, iArgs);
-		if (change.fProperty == CPress::kSetup) {
-			iArgs.fGestureNameKey = "gesture_record_mode";
-		}
-		else if (change.fProperty == CPress::kDuplicate) {
-			iArgs.fGestureNameKey = "gesture_show_alert";
+		const bool recordMode = JBox_GetBoolean(JBox_LoadMOMPropertyByTag(customProps, kCustomPropsTag_RecordMode));
+		const CPress::TChanges changes = CPress::RecordButton(recordMode, LoadNumber(customProps, kCustomPropsTag_RecordState), HasLiveTrack(customProps), LoadNumber(customProps, kCustomPropsTag_Duplicate));
+		for (int i = 0; i < changes.fCount; ++i) {
+			Apply(changes.fChanges[i], customProps, iArgs);
 		}
 		return;
 	}
@@ -599,10 +624,7 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 	}
 	if (iArgs.fDisplayInfo.fID == kDisplayID_QuantiseButton) {
 		iArgs.fConsumeFlag = true;
-		bool hasLiveTrack = false;
-		for (int track = 0; track < CLauncher::kTrackCount; ++track) {
-			hasLiveTrack = hasLiveTrack || JBox_GetBoolean(JBox_LoadMOMPropertyByTag(customProps, LiveTag(track)));
-		}
+		const bool hasLiveTrack = HasLiveTrack(customProps);
 		// The second click of a double-click leaves the quantise mode the
 		// first entered and sends the bake message, in one step of the undo
 		// history (docs/adr/0022).
@@ -692,7 +714,16 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 		const CPress::TChanges changes = CPress::SceneButton(setup, scene, holdsClip, colours, LoadNumber(customProps, kCustomPropsTag_Duplicate));
 		for (int i = 0; i < changes.fCount; ++i) {
 			if (changes.fChanges[i].fProperty != CPress::kNothing) {
-				Apply(changes.fChanges[i], customProps, iArgs);
+				// In record mode the live tracks record into the scene instead.
+				const CPress::TChange& change = changes.fChanges[i];
+				const bool launches = setup == CLauncher::kSetupLaunchMode;
+				if (launches && Records(customProps, change.fIndex)) {
+					if (change.fProperty == CPress::kSelection) {
+						LaunchRecordClip(customProps, setup, change.fIndex, scene, iArgs);
+					}
+					continue;
+				}
+				Apply(change, customProps, iArgs);
 			}
 		}
 		// All the changes of a press are one step of the undo history, named
@@ -757,19 +788,11 @@ void HandlePanelGesture(TJBox_GestureArgs& iArgs) {
 		return;
 	}
 
-	// Picking the record clip, launching it, turning it on if it is empty and
-	// returning to launch mode are one step of the undo history.
-	if (setup == CLauncher::kSetupRecordMode) {
-		const int pressed = CLauncher::ButtonIndex(track, row);
-		const bool live = JBox_GetBoolean(JBox_LoadMOMPropertyByTag(customProps, LiveTag(track)));
-		const int currentPick = static_cast<int>(JBox_GetNumber(JBox_LoadMOMPropertyByTag(customProps, kCustomPropsTag_Record)));
-		const CPress::TChanges changes = CPress::RecordModeLaunchButton(setup, track, row, LoadEdited(customProps, pressed, setup), live, currentPick);
-		for (int i = 0; i < changes.fCount; ++i) {
-			Apply(changes.fChanges[i], customProps, iArgs);
-		}
-		if (changes.fCount > 0) {
-			iArgs.fGestureNameKey = "gesture_record_clip";
-		}
+	// In record mode, launching a clip on a live track, turning it on if it is
+	// empty and picking it as the record clip are one step of the undo history.
+	if (setup == CLauncher::kSetupLaunchMode && Records(customProps, track)) {
+		LaunchRecordClip(customProps, setup, track, row, iArgs);
+		iArgs.fGestureNameKey = "gesture_record_clip";
 		return;
 	}
 

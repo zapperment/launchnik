@@ -179,12 +179,12 @@ void CLive::SetLive(int iTrack, bool iLive) {
 	}
 }
 
-void CLive::SetRecord(int iTrack, int iValue, int iBars, int iQuantisation) {
+void CLive::SetRecord(int iTrack, int iValue, int iBars, int iQuantisation, bool iNewTake) {
 	if (iTrack < 0 || iTrack >= kTrackCount) {
 		return;
 	}
 	const int value = Clamp(iValue, 0, 127);
-	if (fTracks[iTrack].fRecord != value) {
+	if (fTracks[iTrack].fRecord != value || iNewTake) {
 		fTracks[iTrack].fRecord = value;
 		fTracks[iTrack].fRecordDirty = true;
 		// A receiver reads 96 and above as record.

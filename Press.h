@@ -48,8 +48,10 @@ class CPress {
 		// fValue is the number of the launch button, from 1, while a show press
 		// is held down, 0 once it is let go.
 		kShow,
-		// fValue is the record property: the record clip that a pick arms, or
-		// 0 to call off or end recording (see CLauncher::SetRecordPick).
+		// fValue is 1 to switch record mode on, 0 to switch it off.
+		kRecordMode,
+		// fIndex is the track, fValue its record property: the record clip that
+		// a pick arms (see CLauncher::SetRecordPick).
 		kRecord,
 		// fValue is the duplicate property, which every duplicate writes (see
 		// CLauncher::SetDuplicate).
@@ -182,16 +184,18 @@ class CPress {
 	// an alert box, and stays in clear mode. Outside clear mode a press
 	// changes nothing here.
 	public: static TChanges ClearModeLaunchButton(int iSetup, int iTrack, int iRow, bool iPressedHoldsClip, int iPressedColour, int iCVMode, int iPattern, int iCurrentDuplicate);
-	// A press of a launch button in record mode picks it as the record clip,
-	// if its track can record: it is live, iTrackIsLive. It launches the clip, turns an
-	// empty launch button on with a new clip in its colour, as SET/CLEAR
-	// does, arms it, writing the record property, which holds iCurrentPick,
-	// and returns to launch mode. iPressed is the clip of the launch button
-	// pressed. A new clip plays the pattern of its row on each CV output in
-	// pattern mode, so that what is recorded into it goes to a pattern of its
-	// own; its other settings are kept. Outside record mode, and on a track
-	// that cannot record, a press changes nothing here.
-	public: static TChanges RecordModeLaunchButton(int iSetup, int iTrack, int iRow, const TEdited& iPressed, bool iTrackIsLive, int iCurrentPick);
+	// A press of a launch button in launch mode that records, iRecords (see
+	// CLauncher::Records()): record mode is on and its track is live. It
+	// launches the clip, as LaunchButton() and RelaunchButton() do together,
+	// turns an empty launch button on first, with a new clip in its colour, as
+	// SET/CLEAR does, and picks it as the track's record clip, writing its
+	// record property, which holds iCurrentPick. iPressed is the clip of the
+	// launch button pressed. A new clip plays the pattern of its row on each
+	// CV output in pattern mode, so that what is recorded into it goes to a
+	// pattern of its own; its other settings are kept. The relaunch press is
+	// let go of as usual. Outside launch mode, and if it does not record, a
+	// press changes nothing here.
+	public: static TChanges RecordLaunchButton(int iSetup, bool iRecords, int iTrack, int iRow, const TEdited& iPressed, int iCurrentPick);
 	// A press of a launch button in duplicate mode. In source picking it picks
 	// the launch button as the source, if it holds a clip; iSource and
 	// iSourceCVMode are then the pressed launch button and its track's
@@ -285,7 +289,7 @@ class CPress {
 	public: static TChange FunctionSelectButton(int iCurrentFunction, int iButton);
 
 	// From launch mode to clip picking, and from any step of setup mode back
-	// to launch mode. In clear mode, duplicate mode, record mode and quantise
+	// to launch mode. In clear mode, duplicate mode and quantise
 	// mode it is dark and does nothing.
 	public: static TChange SetupButton(int iSetup);
 	// From launch mode to clear mode, with patterns if iWithPatterns (the
@@ -315,20 +319,19 @@ class CPress {
 	// it holds iCurrentDuplicate (see docs/adr/0022); elsewhere what
 	// QuantiseButton() does.
 	public: static TChanges QuantiseButtonDoubleClick(int iSetup, bool iHasLiveTrack, int iCurrentDuplicate);
-	// What a press of the record button means, which CLauncher's record
-	// state, iRecordState, says: from launch mode to record mode if a track
-	// can record, from record mode back, and while a record clip is armed or
-	// recording, calling it off or ending it. In launch mode while no track
-	// can record it writes the duplicate property, which holds
-	// iCurrentDuplicate, with a refused record, so that the big display shows
-	// an alert box. Otherwise it does nothing.
-	public: static TChange RecordButton(int iSetup, int iRecordState, int iCurrentDuplicate);
+	// A press of the record button switches record mode, iRecordMode, on or
+	// off, whatever the setup state, but does nothing while the length is
+	// shorter than a bar, which CLauncher's record state, iRecordState, says.
+	// Switching it on while no track is live, iHasLiveTrack, also writes the
+	// duplicate property, which holds iCurrentDuplicate, with a refused
+	// record, so that the big display shows an alert box.
+	public: static TChanges RecordButton(bool iRecordMode, int iRecordState, bool iHasLiveTrack, int iCurrentDuplicate);
 
 	// Goes back one step of setup mode: from outro editing to intro editing,
 	// from intro editing to landing editing, from landing editing to fill-in
 	// editing and from fill-in editing to clip editing of the same launch
 	// button, from clip editing and quantise setup to clip picking, from clip
-	// picking, from clear mode, from duplicate mode, from record mode and from
+	// picking, from clear mode, from duplicate mode and from
 	// quantise mode to launch mode. In launch mode it does nothing.
 	public: static TChange BackButton(int iSetup);
 	// Holding the back button, that is letting it go after keeping it down

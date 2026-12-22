@@ -20,10 +20,11 @@ format_version = "4.0"
 --   film strip frames of the clear button and its caption: 84, 85
 --   film strip frames of the duplicate button and its caption: 86, 87
 --   film strip frame of the setup button's caption: 88
---   record clip picked:                    154
+--   record mode, on or off:                154
 --   record state:                          155
 --   duplicate:                             156
 --   default quantisation and quantise setting: 157
+--   film strip frame of the record button: 158
 --   film strip frame of the function select button of function f (0 = stop,
 --   1 = mute, 2 = solo):                   75 + f
 --   film strip frame of its caption:       80 + f
@@ -35,6 +36,7 @@ format_version = "4.0"
 --   show press, held down or not:    152
 --   name of track t:                 400 + t
 --   name of the scene of row r:      410 + r
+--   record clip picked on track t:   420 + t
 --   name of a launch button's clip:  4000 + 10 * t + r
 --   name of CV output o of track t:  500 + 10 * t + o
 --   CV mode of CV output o of track t:  200 + 10 * t + o
@@ -104,9 +106,9 @@ end
 -- Launch mode, clip picking, then clip editing, fill-in editing, landing
 -- editing, intro editing and outro editing for each of the launch buttons,
 -- then clear mode, then source picking, and destination picking for each
--- launch button and each scene, then record mode, then quantise mode, then
--- quantise setup
-local SETUP_COUNT = 9 + 7 * TRACK_COUNT * ROW_COUNT + 2 * ROW_COUNT
+-- launch button and each scene, then quantise mode, then quantise setup,
+-- then clear mode and duplicate mode once more, with patterns
+local SETUP_COUNT = 8 + 7 * TRACK_COUNT * ROW_COUNT + 2 * ROW_COUNT
 
 -- Unlit, then dim, vibrant and flashing for each colour
 local LIGHT_COUNT = 1 + 3 * COLOUR_COUNT
@@ -198,10 +200,10 @@ local midi_cc_chart = {}
 -- editing, 130..193 = landing editing, 194..257 = intro editing and
 -- 258..321 = outro editing for one launch button, 322 = clear mode, 323 =
 -- source picking, 324..387 = destination picking for one launch button and
--- 388..395 for one scene as the source, 396 = record mode, 397 = quantise
--- mode, 398 = quantise setup, then clear mode and duplicate mode with
--- patterns: 399 = clear mode, 400 = source picking, 401..464 = destination
--- picking for one launch button and 465..472 for one scene as the source
+-- 388..395 for one scene as the source, 396 = quantise mode, 397 = quantise
+-- setup, then clear mode and duplicate mode with patterns: 398 = clear mode,
+-- 399 = source picking, 400..463 = destination picking for one launch button
+-- and 464..471 for one scene as the source
 -- (docs/adr/0023). Written by
 -- the panel and by control surfaces, read by the realtime code (see
 -- docs/adr/0002). Not saved: a song opens in launch mode.
@@ -354,7 +356,7 @@ rt_properties.forward_light_frame = jbox.number{
 
 -- The frame the front panel shows of the clear button, the duplicate button,
 -- the quantise button and their captions, computed by the realtime code: 0 =
--- launch mode, 1 = setup mode and record mode, where all three are dark, 2 =
+-- launch mode, 1 = setup mode, where all three are dark, 2 =
 -- clear mode, 3 = duplicate mode, 4 = quantise mode, 5 = quantise setup, 6 =
 -- clip picking with the quantise button lit, 7 = launch mode with it dark (see
 -- CLauncher::GetSideButtonsFrame). Not a Remote item: a codec can tell it
@@ -373,21 +375,17 @@ rt_properties.side_buttons_frame = jbox.number{
 	ui_type = plain_number(7),
 }
 
--- The record clip picked in record mode: 0 = none, which calls off or ends
--- recording, otherwise the launch button, numbered as for the shown clip (1
--- to 64), or that plus 64. A pick flips between the two, so that picking the
--- same launch button again is a change (see CLauncher::SetRecordPick).
--- Written by the panel and by control surfaces; not saved and not
--- automatable.
-document_properties.record = jbox.number{
+-- Whether record mode is on (docs/adr/0024): launching a clip on a live track
+-- then records into it. Written by the panel and by control surfaces; not
+-- saved, so that a song opens with it off, and not automatable.
+document_properties.record_mode = jbox.boolean{
 	property_tag = 154,
-	default = 0,
-	steps = 1 + 2 * TRACK_COUNT * ROW_COUNT,
+	default = false,
 	persistence = "none",
-	ui_name = jbox.ui_text("text_record"),
-	ui_type = plain_number(2 * TRACK_COUNT * ROW_COUNT),
+	ui_name = jbox.ui_text("text_record_mode"),
+	ui_type = jbox.ui_selector{ jbox.ui_text("text_off"), jbox.ui_text("text_on") },
 }
-add_remote_item("record", "Record")
+add_remote_item("record_mode", "Record Mode")
 
 -- The last duplicate, which tells the realtime code to send the duplicate
 -- message to Launchnik Rec'n'Run (see CLauncher::SetDuplicate): 0 = none,
@@ -445,19 +443,28 @@ document_properties.quantisation = jbox.number{
 }
 add_remote_item("quantisation", "Quantisation")
 
--- What the record button stands for, computed by the realtime code, which
--- tells the panel and control surfaces what a press means: 0 = inactive, 1 =
--- no live track, 2 = ready, 3 = record mode, 4 = armed, 5 = recording (see
--- CLauncher::ERecordState). The front panel shows it as it is: the film
--- strips of the record button and of its caption have a frame for each state.
+-- What the record button shows, computed by the realtime code, for the panel
+-- and control surfaces: 0 = inactive, the length is shorter than a bar, so
+-- that a press does nothing, 1 = record mode is off, 2 = it is on, 3 = a
+-- track is recording, whether or not it is on (see CLauncher::ERecordState).
 rt_properties.record_state = jbox.number{
 	property_tag = 155,
 	default = 0,
-	steps = 6,
+	steps = 4,
 	ui_name = jbox.ui_text("text_record_state"),
-	ui_type = plain_number(5),
+	ui_type = plain_number(3),
 }
 add_remote_item("record_state", "Record State")
+
+-- The frame the front panel shows of the record button, which flashes while
+-- a track is recording. Not a Remote item: a codec has record_state.
+rt_properties.record_light_frame = jbox.number{
+	property_tag = 158,
+	default = 0,
+	steps = LIGHT_FRAME_COUNT,
+	ui_name = jbox.ui_text("text_record_light_frame"),
+	ui_type = plain_number(LIGHT_FRAME_COUNT - 1),
+}
 
 -- The frame the front panel shows of the setup button, computed by the
 -- realtime code. The button is dim white in launch mode, dark in clear mode
@@ -735,20 +742,38 @@ for track = 1, TRACK_COUNT do
 	midi_cc_chart[FIRST_RELAUNCH_MIDI_CC + track - 1] = "/custom_properties/" .. relaunch
 	add_remote_item(relaunch, "Track " .. track .. " Relaunch")
 
+	-- The record clip picked on the track in record mode: 0 = none, otherwise
+	-- the row (1..8), plus 8 times a count, 0..2, that each pick moves on by
+	-- one, so that picking the same launch button again is a change (see
+	-- CLauncher::SetRecordPick). One property for each track, so that picks on
+	-- several tracks at once all arrive. Written by the panel and by control
+	-- surfaces; not saved and not automatable.
+	local record = "track" .. track .. "_record"
+	document_properties[record] = jbox.number{
+		property_tag = 420 + track,
+		default = 0,
+		steps = 1 + 3 * ROW_COUNT,
+		persistence = "none",
+		ui_name = jbox.ui_text("text_" .. record),
+		ui_type = plain_number(3 * ROW_COUNT),
+	}
+	add_remote_item(record, "Track " .. track .. " Record")
+
 	-- What the function button shows, for control surfaces, in the colour of
 	-- the function: 0 = unlit, 1 = dim, 2 = vibrant, 3 = flashing. In stop
 	-- function: unlit (the track has no clips), dim (stopped), vibrant (a clip
 	-- is active), flashing (about to stop). In mute function vibrant, dim while
 	-- muted; in solo function dim, vibrant while soloed; unlit without clips.
-	-- In live function dim, vibrant while live, also without clips.
+	-- In live function dim, vibrant while live, also without clips; while
+	-- recording flashing, in red, and 4 = live in record mode, vibrant red.
 	-- Computed by the realtime code.
 	local function_button = "track" .. track .. "_function"
 	rt_properties[function_button .. "_light"] = jbox.number{
 		property_tag = 1000 + 10 * track,
 		default = 0,
-		steps = 4,
+		steps = 5,
 		ui_name = jbox.ui_text("text_" .. function_button),
-		ui_type = jbox.ui_selector{ jbox.ui_text("text_unlit"), jbox.ui_text("text_dim"), jbox.ui_text("text_vibrant"), jbox.ui_text("text_flashing") },
+		ui_type = jbox.ui_selector{ jbox.ui_text("text_unlit"), jbox.ui_text("text_dim"), jbox.ui_text("text_vibrant"), jbox.ui_text("text_flashing"), jbox.ui_text("text_record_mode") },
 	}
 	add_remote_item(function_button .. "_light", "Track " .. track .. " Function Light")
 

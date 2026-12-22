@@ -19,3 +19,4 @@ At the same time, recording and quantising stopped depending on output A being i
 - ReBridge must use the new setup states, the step of 1231 and the new refused picks; only the Launchpads with a Shift button of their own enter the modes with patterns.
 - A song saved in one of the new states opens in launch mode, as with any setup state.
 - A pick with patterns refused for want of a pattern is a step in the undo history, as other refused presses are.
+- Since record mode stopped being a setup state (see 0024), the states given above are one lower each, from 398 for clear mode to 471.
