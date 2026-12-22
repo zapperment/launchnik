@@ -461,6 +461,15 @@ void TestTheLengthMessageGoesBeforeRecord() {
 	CHECK(listener.GetController(CLive::kRecordNumber) == 64);
 	Run(live, listener, 1);
 	CHECK(listener.GetController(CLive::kRecordNumber) == 127);
+	// A new take right after another sends all three again, without a stop.
+	live.SetRecord(0, 127, 8, 21, true);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kQuantisationNumber) == 21);
+	Run(live, listener, 1);
+	CHECK(listener.GetController(CLive::kLengthNumber) == 8);
+	CHECK(listener.GetController(CLive::kRecordNumber) == 127);
+	live.SetRecord(0, 127, 2, 17, true);
+	Run(live, listener, 3);
 	live.SetRecord(0, 0, 16, 5);
 	Run(live, listener, 1);
 	CHECK(listener.GetController(CLive::kRecordNumber) == 0);

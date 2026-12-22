@@ -83,17 +83,11 @@ CLauncher::CLauncher()
 	fFillInPlaying(false),
 	fFunction(kFunctionLive),
 	fLaunchedLast(-1),
-	fRecordPick(0),
+	fRecordMode(false),
+	fAnyTakeStartedInPreviousBatch(false),
 	fDuplicate(0),
-	fUndoTrack(-1),
-	fUndoRow(-1),
 	fAlert(kAlertNone),
 	fAlertSecondsLeft(0.0),
-	fRecordPicked(false),
-	fRecordCalledOff(false),
-	fRecordButton(-1),
-	fRecording(kRecordingOff),
-	fRecordSwitchedInPreviousBatch(false),
 	fGraphHead(0),
 	fGraphSpan(0.0),
 	fGraphColumn(-1),
@@ -115,6 +109,13 @@ CLauncher::CLauncher()
 		fSelections[track] = kSelectionStop;
 		fActive[track] = kSelectionStop;
 		fLastActive[track] = kSelectionStop;
+		fRecordPicks[track] = 0;
+		fPickedRows[track] = 0;
+		fArmedRows[track] = 0;
+		fRecordingRows[track] = 0;
+		fTakeStarted[track] = false;
+		fTakeSwitchedInPreviousBatch[track] = false;
+		fLastTakeRows[track] = 0;
 		fDuplicateMessages[track] = 0;
 		fClearMessages[track] = 0;
 		fUndoMessages[track] = 0;
@@ -296,7 +297,7 @@ bool CLauncher::IsClearMode(int iSetup) {
 }
 
 bool CLauncher::IsDuplicateMode(int iSetup) {
-	return (iSetup >= kSetupSourcePicking && iSetup < kSetupRecordMode) || (iSetup >= kSetupSourcePickingWithPatterns && iSetup < kSetupCount);
+	return (iSetup >= kSetupSourcePicking && iSetup < kSetupQuantiseMode) || (iSetup >= kSetupSourcePickingWithPatterns && iSetup < kSetupCount);
 }
 
 bool CLauncher::IsSourcePicking(int iSetup) {
@@ -326,7 +327,7 @@ int CLauncher::SourceButton(int iSetup) {
 }
 
 int CLauncher::SourceScene(int iSetup) {
-	if (iSetup >= kSetupFirstSceneDestinationPicking && iSetup < kSetupRecordMode) {
+	if (iSetup >= kSetupFirstSceneDestinationPicking && iSetup < kSetupQuantiseMode) {
 		return iSetup - kSetupFirstSceneDestinationPicking + 1;
 	}
 	if (iSetup >= kSetupFirstSceneDestinationPickingWithPatterns && iSetup < kSetupCount) {
@@ -698,24 +699,45 @@ void CLauncher::SetSetup(int iSetup) {
 	}
 }
 
-void CLauncher::SetRecordPick(int iPick) {
-	if (iPick < 0 || iPick >= kRecordPickCount || iPick == fRecordPick) {
-		return;
-	}
-	fRecordPick = iPick;
-	if (iPick == 0) {
-		fRecordCalledOff = true;
-		fRecordPicked = false;
-	}
-	else {
-		fRecordPicked = true;
-		fRecordCalledOff = false;
+void CLauncher::SetRecordMode(bool iOn) {
+	fRecordMode = iOn;
+}
+
+bool CLauncher::Records(bool iRecordMode, int iLength, bool iTrackIsLive) {
+	return iRecordMode && iLength >= kLengthFirstBars && iTrackIsLive;
+}
+
+namespace {
+
+// How many record properties one count takes, and how many counts there are.
+const int kRecordPickRows = CLauncher::kRowCount;
+const int kRecordPickCounts = (CLauncher::kRecordPickCount - 1) / kRecordPickRows;
+
+} // namespace
+
+int CLauncher::RecordPick(int iRow, int iCurrent) {
+	const int count = iCurrent > 0 ? ((iCurrent - 1) / kRecordPickRows + 1) % kRecordPickCounts : 0;
+	return iRow + kRecordPickRows * count;
+}
+
+void CLauncher::LoadRecordPick(int iTrack, int iPick) {
+	if (iTrack >= 0 && iTrack < kTrackCount && iPick >= 0 && iPick < kRecordPickCount) {
+		fRecordPicks[iTrack] = iPick;
 	}
 }
 
-int CLauncher::RecordPick(int iButton, int iCurrent) {
-	const int pick = iButton + 1;
-	return iCurrent >= 1 && iCurrent <= kButtonCount ? pick + kButtonCount : pick;
+void CLauncher::SetRecordPick(int iTrack, int iPick) {
+	if (iTrack < 0 || iTrack >= kTrackCount || iPick < 0 || iPick >= kRecordPickCount || iPick == fRecordPicks[iTrack]) {
+		return;
+	}
+	const int row = iPick > 0 ? (iPick - 1) % kRecordPickRows + 1 : 0;
+	const bool isNew = iPick > 0 && iPick == RecordPick(row, fRecordPicks[iTrack]);
+	fRecordPicks[iTrack] = iPick;
+	fPickedRows[iTrack] = isNew ? row : 0;
+	// Undoing a pick calls it off.
+	if (!isNew) {
+		fArmedRows[iTrack] = 0;
+	}
 }
 
 bool CLauncher::CanDuplicateOnto(int iSource, int iSourceCVMode, int iTrack, bool iWithPatterns) {
@@ -791,20 +813,29 @@ void CLauncher::SetDuplicate(int iDuplicate) {
 	}
 	const int pair = (iDuplicate - 1) % kDuplicatePairCount;
 	if (pair == kUndoPair) {
-		if (fUndoTrack >= 0) {
-			fUndoMessages[fUndoTrack] = 1;
+		for (int track = 0; track < kTrackCount; ++track) {
+			if (fLastTakeRows[track] > 0) {
+				fUndoMessages[track] = 1;
+			}
 		}
 		return;
 	}
 	if (pair == kBakePair) {
-		if (fUndoTrack >= 0) {
-			const int pattern = RecNRunPatternOf(fUndoTrack, fUndoRow);
-			if (pattern == 0) {
-				ShowAlert(kAlertQuantiseNoPattern);
+		bool anyTake = false;
+		bool anyPattern = false;
+		for (int track = 0; track < kTrackCount; ++track) {
+			if (fLastTakeRows[track] == 0) {
+				continue;
 			}
-			else {
-				fBakeMessages[fUndoTrack] = pattern;
+			anyTake = true;
+			const int pattern = RecNRunPatternOf(track, fLastTakeRows[track]);
+			if (pattern != 0) {
+				anyPattern = true;
+				fBakeMessages[track] = pattern;
 			}
+		}
+		if (anyTake && !anyPattern) {
+			ShowAlert(kAlertQuantiseNoPattern);
 		}
 		return;
 	}
@@ -978,15 +1009,23 @@ void CLauncher::AdvanceAlert(double iSeconds) {
 	}
 }
 
-int CLauncher::GetRecordButton() const {
-	return fRecording == kRecordingOff ? -1 : fRecordButton;
+int CLauncher::GetArmedRow(int iTrack) const {
+	return fArmedRows[iTrack];
+}
+
+int CLauncher::GetRecordingRow(int iTrack) const {
+	return fRecordingRows[iTrack];
+}
+
+bool CLauncher::HasTakeStarted(int iTrack) const {
+	return fTakeStarted[iTrack];
 }
 
 int CLauncher::GetRecordMessage(int iTrack) const {
-	if (fRecording == kRecordingOff || fRecordButton / kRowCount != iTrack) {
-		return kRecordMessageStop;
+	if (fRecordingRows[iTrack] > 0) {
+		return kRecordMessageRecord;
 	}
-	return fRecording == kRecordingArmed ? kRecordMessageArmed : kRecordMessageRecord;
+	return fArmedRows[iTrack] > 0 ? kRecordMessageArmed : kRecordMessageStop;
 }
 
 int CLauncher::GetRecordBars() const {
@@ -994,83 +1033,95 @@ int CLauncher::GetRecordBars() const {
 }
 
 CLauncher::ERecordState CLauncher::GetRecordState() const {
-	if (fRecording == kRecordingArmed) {
-		return kRecordArmed;
-	}
-	if (fRecording == kRecordingOn) {
-		return kRecordRecording;
-	}
-	if (fSetup == kSetupRecordMode) {
-		return kRecordPicking;
-	}
-	if (fSetup != kSetupLaunchMode || fLength < kLengthFirstBars) {
+	if (fLength < kLengthFirstBars) {
 		return kRecordInactive;
 	}
 	for (int track = 0; track < kTrackCount; ++track) {
-		if (CanRecord(track)) {
-			return kRecordReady;
+		if (fRecordingRows[track] > 0) {
+			return kRecordRecording;
 		}
 	}
-	return kRecordNoTrack;
+	return fRecordMode ? kRecordOn : kRecordOff;
 }
 
-// A pick arms the record clip; it records from the next switch point at which
-// it is active while the song plays, until the one after that. Its track
-// ceasing to be able to record (to be live, or its output A to be in
-// Rec'n'Run mode), the length becoming shorter than a bar or the transport
-// stopping calls it off or ends it, and so does another clip or stop chosen
-// on its track before recording starts, or the record clip ceasing to be
-// active while it records, or a jump of the song position while it records
-// (other than a loop wrapping round at the switch point where it started).
+CLauncher::TLight CLauncher::GetRecordLight() const {
+	switch (GetRecordState()) {
+		case kRecordOff: return MakeLight(kDim, kColourWhite);
+		case kRecordOn: return MakeLight(kVibrant, kColourRed);
+		case kRecordRecording: return MakeLight(kFlashing, kColourRed);
+		default: return kUnlitLight;
+	}
+}
+
+int CLauncher::GetRecordLightFrame() const {
+	return LightFrame(GetRecordLight());
+}
+
+// Every track records on its own. A pick arms the record clip; it records
+// from the next switch point at which it is active while the song plays,
+// until the one after that. Its track ceasing to be live, the length becoming
+// shorter than a bar or the transport stopping calls it off or ends it, and
+// so does another clip or stop chosen on its track before recording starts,
+// record mode going off before recording starts, or the record clip ceasing
+// to be active while it records, or a jump of the song position while it
+// records (other than a loop wrapping round at the switch point where it
+// started). A clip armed while its track records takes over at the switch
+// point that ends the take.
 void CLauncher::AdvanceRecording(const TTransport& iTransport, bool iWasPlaying, bool iJump, bool iSwitchPointInBatch, bool iSwitchPointInPreviousBatch) {
-	if (fRecordCalledOff) {
-		fRecording = kRecordingOff;
-		fRecordCalledOff = false;
-	}
-	if (fRecordPicked) {
-		fRecordPicked = false;
-		const int button = (fRecordPick - 1) % kButtonCount;
-		const int track = button / kRowCount;
-		fRecording = kRecordingOff;
-		if (CanRecord(track) && fLength >= kLengthFirstBars) {
-			fRecordButton = button;
-			fRecording = kRecordingArmed;
+	const bool stopped = iWasPlaying && !iTransport.fPlaying;
+	bool started[kTrackCount];
+	bool anyStarted = false;
+	for (int track = 0; track < kTrackCount; ++track) {
+		started[track] = false;
+		const bool canRecord = CanRecord(track) && fLength >= kLengthFirstBars;
+		if (fPickedRows[track] > 0) {
+			fArmedRows[track] = fPickedRows[track];
+			fPickedRows[track] = 0;
 		}
-	}
-	bool switched = false;
-	if (fRecording != kRecordingOff) {
-		const int track = fRecordButton / kRowCount;
-		const int row = fRecordButton % kRowCount + 1;
-		const bool stopped = iWasPlaying && !iTransport.fPlaying;
-		if (!CanRecord(track) || fLength < kLengthFirstBars || stopped) {
-			fRecording = kRecordingOff;
+		if (!canRecord || stopped) {
+			fRecordingRows[track] = 0;
 		}
-		else if (fRecording == kRecordingArmed && Target(track) != row) {
-			fRecording = kRecordingOff;
+		if (!canRecord || stopped || !fRecordMode || Target(track) != fArmedRows[track]) {
+			fArmedRows[track] = 0;
 		}
 		// A loop that wraps round at the switch point where recording has
 		// just started jumps back to another switch point: that is the song
 		// playing on through the switch point, so recording goes on.
-		else if (fRecording == kRecordingOn && (fActive[track] != row || (iJump && !(fRecordSwitchedInPreviousBatch && IsAtSwitchPoint(iTransport))))) {
-			fRecording = kRecordingOff;
+		const bool wrapsRound = fTakeSwitchedInPreviousBatch[track] && IsAtSwitchPoint(iTransport);
+		if (fActive[track] != fRecordingRows[track] || (iJump && !wrapsRound)) {
+			fRecordingRows[track] = 0;
 		}
-		else {
-			// As with launching, a batch after a switch point still counts
-			// as being on it, unless recording started or ended there.
-			const bool atSwitchPoint = iTransport.fPlaying && (iSwitchPointInBatch || (iSwitchPointInPreviousBatch && !fRecordSwitchedInPreviousBatch));
-			if (atSwitchPoint && fRecording == kRecordingOn) {
-				fRecording = kRecordingOff;
+		// As with launching, a batch after a switch point still counts as
+		// being on it, unless a take started or ended there.
+		const bool atSwitchPoint = iTransport.fPlaying && (iSwitchPointInBatch || (iSwitchPointInPreviousBatch && !fTakeSwitchedInPreviousBatch[track]));
+		bool switched = false;
+		if (atSwitchPoint) {
+			switched = fRecordingRows[track] > 0;
+			fRecordingRows[track] = 0;
+			if (fArmedRows[track] > 0 && fActive[track] == fArmedRows[track]) {
+				fRecordingRows[track] = fArmedRows[track];
+				fArmedRows[track] = 0;
+				started[track] = true;
+				anyStarted = true;
 				switched = true;
 			}
-			else if (atSwitchPoint && fActive[track] == row) {
-				fRecording = kRecordingOn;
-				fUndoTrack = track;
-				fUndoRow = row;
-				switched = true;
+		}
+		fTakeStarted[track] = started[track];
+		fTakeSwitchedInPreviousBatch[track] = switched;
+	}
+	// The takes to undo or bake: those that started at the same switch point,
+	// which a track whose clip was picked just after it reaches a batch later.
+	if (anyStarted) {
+		for (int track = 0; track < kTrackCount; ++track) {
+			if (started[track]) {
+				fLastTakeRows[track] = fRecordingRows[track];
+			}
+			else if (!fAnyTakeStartedInPreviousBatch) {
+				fLastTakeRows[track] = 0;
 			}
 		}
 	}
-	fRecordSwitchedInPreviousBatch = switched;
+	fAnyTakeStartedInPreviousBatch = anyStarted;
 }
 
 int CLauncher::PackQuantisation(const TQuantisation& iQuantisation) {
@@ -1549,12 +1600,7 @@ void CLauncher::Advance(const TTransport& iTransport) {
 	// A launch of the active clip relaunches it, before any selection takes
 	// effect: a clip that becomes active at once, while the transport is
 	// stopped, has not been relaunched. With the length immediate nothing
-	// waits for a switch point, so nothing lands. Picking the active clip as
-	// the record clip relaunches it too.
-	if (fRecordPicked && fRecordPick > 0) {
-		const int button = (fRecordPick - 1) % kButtonCount;
-		fRelaunchTriggered[button / kRowCount] = true;
-	}
+	// waits for a switch point, so nothing lands.
 	for (int track = 0; track < kTrackCount; ++track) {
 		if (fRelaunchTriggered[track] && fLength != kLengthImmediate && fActive[track] != kSelectionStop && Target(track) == fActive[track]) {
 			fRelaunched[track] = true;
@@ -2156,6 +2202,12 @@ CLauncher::TLight CLauncher::GetFunctionLight(int iTrack) const {
 		return brightness == kUnlit ? kUnlitLight : MakeLight(brightness, kColourRed);
 	}
 	if (fFunction == kFunctionLive) {
+		if (fRecordingRows[iTrack] > 0) {
+			return MakeLight(kFlashing, kColourRed);
+		}
+		if (Records(fRecordMode, fLength, IsLive(iTrack))) {
+			return MakeLight(kVibrant, kColourRed);
+		}
 		return MakeLight(IsLive(iTrack) ? kVibrant : kDim, kColourCyan);
 	}
 	if (!HasClips(iTrack)) {
@@ -2170,7 +2222,9 @@ CLauncher::TLight CLauncher::GetFunctionLight(int iTrack) const {
 }
 
 int CLauncher::GetFunctionLightValue(int iTrack) const {
-	return GetFunctionLight(iTrack).fBrightness;
+	const TLight light = GetFunctionLight(iTrack);
+	const bool isSteadyRed = fFunction == kFunctionLive && light.fBrightness == kVibrant && light.fColour == kColourRed;
+	return isSteadyRed ? kFunctionLightRecordMode : light.fBrightness;
 }
 
 int CLauncher::GetFunctionLightFrame(int iTrack) const {
@@ -2217,9 +2271,6 @@ CLauncher::TLight CLauncher::GetLight(int iTrack, int iRow) const {
 	if (IsDuplicateMode(fSetup)) {
 		return GetDuplicateModeLight(iTrack, iRow);
 	}
-	if (fSetup == kSetupRecordMode) {
-		return GetRecordModeLight(iTrack, iRow);
-	}
 	if (fSetup == kSetupQuantiseMode) {
 		return GetQuantiseModeLight(iTrack, iRow);
 	}
@@ -2234,7 +2285,7 @@ CLauncher::TLight CLauncher::GetLight(int iTrack, int iRow) const {
 CLauncher::TLight CLauncher::GetLaunchModeLight(int iTrack, int iRow) const {
 	const TClip& clip = Clip(iTrack, iRow);
 	// An armed record clip flashes until recording starts.
-	if (fRecording == kRecordingArmed && ButtonIndex(iTrack, iRow) == fRecordButton && clip.fPresent) {
+	if (fArmedRows[iTrack] == iRow && clip.fPresent) {
 		return MakeLight(kFlashing, clip.fColour);
 	}
 	switch (GetButtonState(iTrack, iRow)) {
@@ -2263,17 +2314,6 @@ CLauncher::TLight CLauncher::GetLaunchModeLight(int iTrack, int iRow) const {
 }
 
 CLauncher::TLight CLauncher::GetClipPickingLight(int iTrack, int iRow) const {
-	const TClip& clip = Clip(iTrack, iRow);
-	return MakeLight(kFlashing, clip.fPresent ? clip.fColour : kColourWhite);
-}
-
-// Every launch button of a track that can record flashes, in its clip's
-// colour or in white if it is empty, prompting the user to pick the record
-// clip.
-CLauncher::TLight CLauncher::GetRecordModeLight(int iTrack, int iRow) const {
-	if (!CanRecord(iTrack)) {
-		return kUnlitLight;
-	}
 	const TClip& clip = Clip(iTrack, iRow);
 	return MakeLight(kFlashing, clip.fPresent ? clip.fColour : kColourWhite);
 }
@@ -2485,7 +2525,7 @@ CLauncher::TLight CLauncher::GetSceneLight(int iScene) const {
 		const bool copyable = iScene >= 1 && iScene <= kRowCount && SceneHasClips(iScene);
 		return copyable ? MakeLight(kFlashing, kColourFuchsia) : kUnlitLight;
 	}
-	if (fSetup == kSetupRecordMode || fSetup == kSetupQuantiseSetup) {
+	if (fSetup == kSetupQuantiseSetup) {
 		return kUnlitLight;
 	}
 	if (fSetup == kSetupQuantiseMode) {
@@ -2528,7 +2568,7 @@ CLauncher::EModeColour CLauncher::GetModeColour() const {
 	if (fSetup == kSetupClipPicking) {
 		return kModeGreen;
 	}
-	if (IsClearMode(fSetup) || fSetup == kSetupRecordMode) {
+	if (IsClearMode(fSetup)) {
 		return kModeRed;
 	}
 	if (IsDuplicateMode(fSetup)) {
@@ -2572,7 +2612,7 @@ CLauncher::TLight CLauncher::GetBackButtonLight() const {
 	if (fSetup == kSetupLaunchMode) {
 		return kUnlitLight;
 	}
-	if (fSetup == kSetupClipPicking || IsClearMode(fSetup) || IsDuplicateMode(fSetup) || fSetup == kSetupRecordMode || fSetup == kSetupQuantiseMode) {
+	if (fSetup == kSetupClipPicking || IsClearMode(fSetup) || IsDuplicateMode(fSetup) || fSetup == kSetupQuantiseMode) {
 		return MakeLight(kVibrant, kColourWhite);
 	}
 	if (IsFillInEditing(fSetup)) {
@@ -2596,7 +2636,7 @@ CLauncher::TLight CLauncher::GetSetupLight() const {
 	if (fSetup == kSetupLaunchMode) {
 		return MakeLight(kDim, kColourWhite);
 	}
-	if (IsClearMode(fSetup) || IsDuplicateMode(fSetup) || fSetup == kSetupRecordMode || fSetup == kSetupQuantiseMode) {
+	if (IsClearMode(fSetup) || IsDuplicateMode(fSetup) || fSetup == kSetupQuantiseMode) {
 		return kUnlitLight;
 	}
 	if (fSetup == kSetupClipPicking) {
@@ -2646,7 +2686,7 @@ int CLauncher::GetBackLabelFrame() const {
 	if (fSetup == kSetupLaunchMode) {
 		return 0;
 	}
-	if (fSetup == kSetupClipPicking || IsClearMode(fSetup) || IsDuplicateMode(fSetup) || fSetup == kSetupRecordMode || fSetup == kSetupQuantiseMode) {
+	if (fSetup == kSetupClipPicking || IsClearMode(fSetup) || IsDuplicateMode(fSetup) || fSetup == kSetupQuantiseMode) {
 		return 1;
 	}
 	if (IsFillInEditing(fSetup)) {

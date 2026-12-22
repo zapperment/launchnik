@@ -90,8 +90,9 @@ class CLive {
 	// change to record is sent after the quantisation message and the length
 	// message, in the batches before it, which carry iQuantisation (see
 	// CLauncher::GetRecordQuantisation) and iBars (see
-	// CLauncher::GetRecordBars).
-	public: void SetRecord(int iTrack, int iValue, int iBars, int iQuantisation);
+	// CLauncher::GetRecordBars). A new take, iNewTake, sends record again,
+	// also right after another take, without a stop between them.
+	public: void SetRecord(int iTrack, int iValue, int iBars, int iQuantisation, bool iNewTake = false);
 	// Sends a duplicate message, 1..64, on a track's control output, then 0
 	// in the next batch, so that the same copy again is a change. It goes
 	// right after the record message, also while the track is not live, and

@@ -200,7 +200,7 @@ void TestSetupWordsComeInOrder() {
 // launch mode.
 L::TSetupState LaunchModeState() {
 	L::TSetupState state = {};
-	state.fRecordState = CLauncher::kRecordReady;
+	state.fRecordState = CLauncher::kRecordOff;
 	return state;
 }
 
@@ -267,12 +267,6 @@ void TestCaptionsFollowTheirFrames() {
 	CHECK(colours[L::kQuantiseWord] == L::kLabelUnlit);
 	CHECK(colours[L::kRecordWord] == L::kLabelUnlit);
 	CHECK(colours[L::kSetupWord] == L::kLabelStepGreen);
-	// RECORD is dark grey too while no track can record.
-	state = LaunchModeState();
-	state.fRecordState = CLauncher::kRecordNoTrack;
-	L::SetupColours(state, colours);
-	CHECK(colours[L::kRecordWord] == L::kLabelUnlit);
-
 	const int modes[] = { CLauncher::kSideButtonsClearMode, CLauncher::kSideButtonsDuplicateMode, CLauncher::kSideButtonsQuantiseMode };
 	const int lit[] = { L::kLabelRed, L::kLabelFuchsia, L::kLabelTurquoise };
 	for (int mode = 0; mode < 3; ++mode) {
@@ -285,7 +279,7 @@ void TestCaptionsFollowTheirFrames() {
 	}
 
 	state = LaunchModeState();
-	state.fRecordState = CLauncher::kRecordArmed;
+	state.fRecordState = CLauncher::kRecordOn;
 	state.fSetupCaption = 7;
 	state.fFunctionSelectCaptions[CLauncher::kFunctionStop] = 1;
 	state.fFunctionSelectCaptions[CLauncher::kFunctionSolo] = 1;

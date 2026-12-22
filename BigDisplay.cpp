@@ -93,9 +93,6 @@ const char* CBigDisplay::ModeLine(int iSetup) {
 	if (CLauncher::IsDuplicateMode(iSetup)) {
 		return CLauncher::WithPatterns(iSetup) ? "Dup.+patterns: PICK DEST." : "Duplicate: PICK DEST.";
 	}
-	if (iSetup == CLauncher::kSetupRecordMode) {
-		return "Record: PICK CLIP";
-	}
 	if (iSetup == CLauncher::kSetupQuantiseMode) {
 		return "Quantise: PICK CLIP";
 	}

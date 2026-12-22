@@ -73,6 +73,7 @@ CLaunchnik::CLaunchnik(TJBox_Float32 iSampleRate)
 	fWrittenFillInLightFrame(kNothingWritten),
 	fWrittenSideButtonsFrame(kNothingWritten),
 	fWrittenRecordState(kNothingWritten),
+	fWrittenRecordLightFrame(kNothingWritten),
 	fWrittenForwardLight(kNothingWritten),
 	fWrittenForwardLightFrame(kNothingWritten),
 	fWrittenTransitionDiagramsFrame(kNothingWritten),
@@ -127,7 +128,7 @@ void CLaunchnik::RenderBatch(const TJBox_PropertyDiff iPropertyDiffs[], TJBox_UI
 	fLauncher.Advance(ReadTransport());
 	fLauncher.AdvanceAlert(kBatchSize / fSampleRate);
 	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
-		fLive.SetRecord(track, fLauncher.GetRecordMessage(track), fLauncher.GetRecordBars(), fLauncher.GetRecordQuantisation());
+		fLive.SetRecord(track, fLauncher.GetRecordMessage(track), fLauncher.GetRecordBars(), fLauncher.GetRecordQuantisation(), fLauncher.HasTakeStarted(track));
 		fLive.Duplicate(track, fLauncher.TakeDuplicateMessage(track));
 		fLive.Clear(track, fLauncher.TakeClearMessage(track));
 		fLive.Quantise(track, fLauncher.TakeQuantiseMessage(track), fLauncher.GetQuantiseQuantisation());
@@ -153,7 +154,9 @@ void CLaunchnik::LoadEverything() {
 	HandleChange(kCustomPropsTag_Length, JBox_LoadMOMPropertyByTag(fCustomProps, kCustomPropsTag_Length));
 	HandleChange(kCustomPropsTag_Quantisation, JBox_LoadMOMPropertyByTag(fCustomProps, kCustomPropsTag_Quantisation));
 	HandleChange(kCustomPropsTag_Function, JBox_LoadMOMPropertyByTag(fCustomProps, kCustomPropsTag_Function));
+	HandleChange(kCustomPropsTag_RecordMode, JBox_LoadMOMPropertyByTag(fCustomProps, kCustomPropsTag_RecordMode));
 	for (int track = 0; track < CLauncher::kTrackCount; ++track) {
+		fLauncher.LoadRecordPick(track, static_cast<int>(JBox_GetNumber(JBox_LoadMOMPropertyByTag(fCustomProps, RecordTag(track)))));
 		HandleChange(SelectionTag(track), JBox_LoadMOMPropertyByTag(fCustomProps, SelectionTag(track)));
 		HandleChange(LiveTag(track), JBox_LoadMOMPropertyByTag(fCustomProps, LiveTag(track)));
 		for (int output = 0; output < CLauncher::kOutputCount; ++output) {
@@ -248,8 +251,12 @@ void CLaunchnik::HandleChange(TJBox_Tag iTag, const TJBox_Value& iValue) {
 		fLauncher.SetFillInPressed(JBox_GetBoolean(iValue));
 		return;
 	}
-	if (iTag == kCustomPropsTag_Record) {
-		fLauncher.SetRecordPick(static_cast<int>(JBox_GetNumber(iValue)));
+	if (iTag == kCustomPropsTag_RecordMode) {
+		fLauncher.SetRecordMode(JBox_GetBoolean(iValue));
+		return;
+	}
+	if (iTag >= RecordTag(0) && iTag <= RecordTag(CLauncher::kTrackCount - 1)) {
+		fLauncher.SetRecordPick(static_cast<int>(iTag - RecordTag(0)), static_cast<int>(JBox_GetNumber(iValue)));
 		return;
 	}
 	if (iTag == kCustomPropsTag_Duplicate) {
@@ -492,6 +499,7 @@ void CLaunchnik::WriteOutputs() {
 	Write(kCustomPropsTag_FillInLightFrame, fLauncher.GetFillInLightFrame(), fWrittenFillInLightFrame);
 	Write(kCustomPropsTag_SideButtonsFrame, fLauncher.GetSideButtonsFrame(), fWrittenSideButtonsFrame);
 	Write(kCustomPropsTag_RecordState, fLauncher.GetRecordState(), fWrittenRecordState);
+	Write(kCustomPropsTag_RecordLightFrame, fLauncher.GetRecordLightFrame(), fWrittenRecordLightFrame);
 	Write(kCustomPropsTag_ForwardLight, fLauncher.GetForwardLightValue(), fWrittenForwardLight);
 	Write(kCustomPropsTag_ForwardLightFrame, fLauncher.GetForwardLightFrame(), fWrittenForwardLightFrame);
 	Write(kCustomPropsTag_TransitionDiagramsFrame, fLauncher.GetTransitionDiagramsFrame(), fWrittenTransitionDiagramsFrame);

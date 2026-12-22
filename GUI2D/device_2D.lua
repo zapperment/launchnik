@@ -399,7 +399,7 @@ place_centred_word("duplicate", FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2
 
 -- The quantise button is a side button like the duplicate button, below it,
 -- to the left of scene 5. Its caption is white, dark grey in setup mode, clear
--- mode, duplicate mode and record mode, or turquoise in quantise mode.
+-- mode and duplicate mode, or turquoise in quantise mode.
 local QUANTISE_TOP = LAUNCH_TOP + ROW_PITCH * 4
 front.lamp_quantise = {
 	offset = { FILL_IN_LEFT, QUANTISE_TOP },
@@ -412,12 +412,12 @@ front.click_quantise = {
 place_centred_word("quantise", FILL_IN_LEFT + (SCENE_WIDTH - CAPTION_WIDTH) / 2, QUANTISE_TOP + BUTTON_HEIGHT + LABEL_GAP, CAPTION_WIDTH)
 
 -- The record button is a side button like the clear button, to the left of
--- scene 8. Its caption is white, dark grey where a press does nothing, or red
--- in record mode and while a record clip is armed or recording.
+-- scene 8. Its caption is white, dark grey while the length is under one bar,
+-- or red while record mode is on or a track is recording.
 local RECORD_TOP = LAUNCH_TOP + ROW_PITCH * 7
 front.lamp_record = {
 	offset = { FILL_IN_LEFT, RECORD_TOP },
-	{ path = "Side_Button_Record_6frames", frames = 6 },
+	{ path = "Side_Button_29frames", frames = 29 },
 }
 front.click_record = {
 	offset = { FILL_IN_LEFT, RECORD_TOP },

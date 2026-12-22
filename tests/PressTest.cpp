@@ -495,18 +495,16 @@ void TestQuantiseButtonSwitchesBetweenLaunchModeAndQuantiseMode() {
 	// always left.
 	CHECK(IsChange(CPress::QuantiseButton(kLaunchMode, false, 0), CPress::kDuplicate, 0, CLauncher::RefusedQuantiseOf(0)));
 	CHECK(IsChange(CPress::QuantiseButton(kQuantiseMode, false, 0), CPress::kSetup, 0, kLaunchMode));
-	// In the editing steps, clear mode, duplicate mode and record mode it
+	// In the editing steps, clear mode and duplicate mode it
 	// does nothing, and the other mode buttons do nothing in quantise mode,
 	// except the back button, which returns to launch mode.
 	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::SetupForOutroEditing(3, 6), true, 0)));
 	CHECK(IsNoChange(CPress::QuantiseButton(kClearMode, true, 0)));
 	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::kSetupSourcePicking, true, 0)));
 	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::SetupForSceneDestinationPicking(3), true, 0)));
-	CHECK(IsNoChange(CPress::QuantiseButton(CLauncher::kSetupRecordMode, true, 0)));
 	CHECK(IsNoChange(CPress::SetupButton(kQuantiseMode)));
 	CHECK(IsNoChange(CPress::ClearButton(kQuantiseMode)));
 	CHECK(IsNoChange(CPress::DuplicateButton(kQuantiseMode)));
-	CHECK(IsNoChange(CPress::RecordButton(kQuantiseMode, CLauncher::kRecordInactive, 0)));
 	CHECK(IsNoChange(CPress::ForwardButton(kQuantiseMode, true)));
 	CHECK(IsChange(CPress::BackButton(kQuantiseMode), CPress::kSetup, 0, kLaunchMode));
 	CHECK(IsChange(CPress::HeldBackButton(kQuantiseMode), CPress::kSetup, 0, kLaunchMode));
@@ -814,51 +812,41 @@ void TestDuplicateModeSceneButtonDoesNothingElsewhere() {
 	}
 }
 void TestRecordButton() {
-	const int record = CLauncher::kSetupRecordMode;
-	CHECK(IsChange(CPress::RecordButton(kLaunchMode, CLauncher::kRecordReady, 0), CPress::kSetup, 0, record));
-	// While no track can record, it only writes a refused record, so that
-	// the big display shows an alert box; the count moves on.
-	CHECK(IsChange(CPress::RecordButton(kLaunchMode, CLauncher::kRecordNoTrack, 0), CPress::kDuplicate, 0, CLauncher::RefusedRecordOf(0)));
+	const CPress::TChanges on = CPress::RecordButton(false, CLauncher::kRecordOff, true, 0);
+	CHECK(on.fCount == 1 && IsChange(on.fChanges[0], CPress::kRecordMode, 0, 1));
+	const CPress::TChanges off = CPress::RecordButton(true, CLauncher::kRecordOn, true, 0);
+	CHECK(off.fCount == 1 && IsChange(off.fChanges[0], CPress::kRecordMode, 0, 0));
+	// While a track records, too, whether or not record mode is still on.
+	CHECK(IsChange(CPress::RecordButton(true, CLauncher::kRecordRecording, true, 0).fChanges[0], CPress::kRecordMode, 0, 0));
+	CHECK(IsChange(CPress::RecordButton(false, CLauncher::kRecordRecording, true, 0).fChanges[0], CPress::kRecordMode, 0, 1));
+	// While no track is live, switching it on also writes a refused record,
+	// so that the big display says what is missing; switching it off does not.
 	const int refused = CLauncher::RefusedRecordOf(0);
-	CHECK(IsChange(CPress::RecordButton(kLaunchMode, CLauncher::kRecordNoTrack, refused), CPress::kDuplicate, 0, CLauncher::RefusedRecordOf(refused)));
-	CHECK(CLauncher::RefusedRecordOf(refused) != refused);
-	CHECK(IsNoChange(CPress::RecordButton(CLauncher::kSetupClipPicking, CLauncher::kRecordNoTrack, 0)));
-	CHECK(IsNoChange(CPress::RecordButton(CLauncher::kSetupClearMode, CLauncher::kRecordInactive, 0)));
-	CHECK(IsNoChange(CPress::RecordButton(kLaunchMode, CLauncher::kRecordInactive, 0)));
-	CHECK(IsChange(CPress::RecordButton(record, CLauncher::kRecordPicking, 0), CPress::kSetup, 0, kLaunchMode));
-	// Armed or recording, a press calls it off or ends it, in any mode.
-	CHECK(IsChange(CPress::RecordButton(kLaunchMode, CLauncher::kRecordArmed, 0), CPress::kRecord, 0, 0));
-	CHECK(IsChange(CPress::RecordButton(CLauncher::kSetupClipPicking, CLauncher::kRecordRecording, 0), CPress::kRecord, 0, 0));
-	// The setup button does nothing in record mode; the back button returns.
-	CHECK(IsNoChange(CPress::SetupButton(record)));
-	CHECK(IsChange(CPress::BackButton(record), CPress::kSetup, 0, kLaunchMode));
-	CHECK(IsNoChange(CPress::ClearButton(record)));
-	CHECK(IsNoChange(CPress::DuplicateButton(record)));
-	CHECK(IsNoChange(CPress::LaunchButton(record, 2, 5, true, CPress::Edited(false))));
-	CHECK(IsNoChange(CPress::RelaunchButton(record, 2, true)));
-	const bool holdsClip[CLauncher::kTrackCount] = { true, true, true, true, true, true, true, true };
-	const int colours[CLauncher::kTrackCount] = {};
-	CHECK(CPress::SceneButton(record, 3, holdsClip, colours, 0).fCount == 0);
+	const CPress::TChanges alert = CPress::RecordButton(false, CLauncher::kRecordOff, false, refused);
+	CHECK(alert.fCount == 2);
+	CHECK(IsChange(alert.fChanges[0], CPress::kRecordMode, 0, 1));
+	CHECK(IsChange(alert.fChanges[1], CPress::kDuplicate, 0, CLauncher::RefusedRecordOf(refused)));
+	CHECK(CPress::RecordButton(true, CLauncher::kRecordOn, false, 0).fCount == 1);
+	// While the length is shorter than a bar it does nothing.
+	CHECK(CPress::RecordButton(false, CLauncher::kRecordInactive, true, 0).fCount == 0);
+	CHECK(CPress::RecordButton(true, CLauncher::kRecordInactive, false, 0).fCount == 0);
 }
 
-void TestRecordModeLaunchButton() {
-	const int record = CLauncher::kSetupRecordMode;
+void TestRecordLaunchButton() {
 	const int button = CLauncher::ButtonIndex(2, 5);
 	CPress::TEdited held = MixedModes(true);
 	held.fColour = 9;
 	held.fCVModes[0] = CLauncher::kCVModeRecNRun;
-	// A launch button that holds a clip is launched and armed, its settings
+	// A launch button that holds a clip is launched and picked, its settings
 	// left as they are.
-	const CPress::TChanges picked = CPress::RecordModeLaunchButton(record, 2, 5, held, true, 0);
+	const CPress::TChanges picked = CPress::RecordLaunchButton(kLaunchMode, true, 2, 5, held, 0);
 	CHECK(picked.fCount == 3);
 	CHECK(IsChange(picked.fChanges[0], CPress::kSelection, 2, 5));
-	CHECK(IsChange(picked.fChanges[1], CPress::kRecord, 0, button + 1));
-	CHECK(IsChange(picked.fChanges[2], CPress::kSetup, 0, CLauncher::kSetupLaunchMode));
-	// Picking it again flips the record property, so that it is a change.
-	const CPress::TChanges again = CPress::RecordModeLaunchButton(record, 2, 5, held, true, button + 1);
-	CHECK(IsChange(again.fChanges[1], CPress::kRecord, 0, button + 1 + CLauncher::kButtonCount));
-	const CPress::TChanges third = CPress::RecordModeLaunchButton(record, 2, 5, held, true, button + 1 + CLauncher::kButtonCount);
-	CHECK(IsChange(third.fChanges[1], CPress::kRecord, 0, button + 1));
+	CHECK(IsChange(picked.fChanges[1], CPress::kRelaunch, 2, 1));
+	CHECK(IsChange(picked.fChanges[2], CPress::kRecord, 2, 5));
+	// Picking it again moves the count on, so that it is a change.
+	CHECK(IsChange(CPress::RecordLaunchButton(kLaunchMode, true, 2, 5, held, 5).fChanges[2], CPress::kRecord, 2, 13));
+	CHECK(IsChange(CPress::RecordLaunchButton(kLaunchMode, true, 2, 5, held, 21).fChanges[2], CPress::kRecord, 2, 5));
 	// An empty one is turned on first, keeping its colour, with the pattern
 	// of its row, 5, on each output in pattern mode; its other settings and
 	// the outputs in other modes are left as they are.
@@ -876,7 +864,7 @@ void TestRecordModeLaunchButton() {
 		}
 	}
 	CHECK(patternOutputs > 0 && patternOutputs < CLauncher::kOutputCount);
-	const CPress::TChanges turnedOn = CPress::RecordModeLaunchButton(record, 2, 5, empty, true, 0);
+	const CPress::TChanges turnedOn = CPress::RecordLaunchButton(kLaunchMode, true, 2, 5, empty, 0);
 	CHECK(turnedOn.fCount == 4 + patternOutputs);
 	CHECK(turnedOn.fChanges[0].fProperty == CPress::kClipSwitches && turnedOn.fChanges[0].fIndex == button);
 	const CLauncher::TSwitches switches = CLauncher::UnpackSwitches(turnedOn.fChanges[0].fValue);
@@ -895,15 +883,15 @@ void TestRecordModeLaunchButton() {
 		CHECK(settings.fTransition == empty.fTransitions[output]);
 	}
 	CHECK(IsChange(turnedOn.fChanges[next], CPress::kSelection, 2, 5));
-	CHECK(IsChange(turnedOn.fChanges[next + 1], CPress::kRecord, 0, button + 1));
+	CHECK(IsChange(turnedOn.fChanges[next + 1], CPress::kRelaunch, 2, 1));
+	CHECK(IsChange(turnedOn.fChanges[next + 2], CPress::kRecord, 2, 5));
 	// Row 1 has pattern 1.
-	const CPress::TChanges top = CPress::RecordModeLaunchButton(record, 2, 1, empty, true, 0);
+	const CPress::TChanges top = CPress::RecordLaunchButton(kLaunchMode, true, 2, 1, empty, 0);
 	CHECK(CLauncher::UnpackOutputSettings(top.fChanges[1].fValue).fPattern == 0);
-	// On a live track whatever its output A does, but not on a track that is
-	// not live, nor outside record mode.
-	CHECK(CPress::RecordModeLaunchButton(record, 2, 5, held, false, 0).fCount == 0);
-	CHECK(CPress::RecordModeLaunchButton(record, 2, 5, MixedModes(true), true, 0).fCount > 0);
-	CHECK(CPress::RecordModeLaunchButton(kLaunchMode, 2, 5, held, true, 0).fCount == 0);
+	// Not if it does not record, nor outside launch mode.
+	CHECK(CPress::RecordLaunchButton(kLaunchMode, false, 2, 5, held, 0).fCount == 0);
+	CHECK(CPress::RecordLaunchButton(CLauncher::kSetupClearMode, true, 2, 5, held, 0).fCount == 0);
+	CHECK(CPress::RecordLaunchButton(CLauncher::kSetupClipPicking, true, 2, 5, held, 0).fCount == 0);
 }
 
 } // namespace
@@ -1350,7 +1338,7 @@ int main() {
 	TestClearAndDuplicateWithPatterns();
 	TestLaunchModeSelectsTheClip();
 	TestRecordButton();
-	TestRecordModeLaunchButton();
+	TestRecordLaunchButton();
 	TestLaunchModeEmptyLaunchButtonSelectsStop();
 	TestStopButtonSelectsStopInEveryMode();
 	TestSetupButtonSwitchesBetweenLaunchModeAndClipPicking();

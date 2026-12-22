@@ -23,10 +23,11 @@ const TJBox_Tag kCustomPropsTag_TransitionDiagramsFrame = 150;
 const TJBox_Tag kCustomPropsTag_ShownClip = 151;
 const TJBox_Tag kCustomPropsTag_Show = 152;
 const TJBox_Tag kCustomPropsTag_NameChanges = 153;
-const TJBox_Tag kCustomPropsTag_Record = 154;
+const TJBox_Tag kCustomPropsTag_RecordMode = 154;
 const TJBox_Tag kCustomPropsTag_RecordState = 155;
 const TJBox_Tag kCustomPropsTag_Duplicate = 156;
 const TJBox_Tag kCustomPropsTag_Quantisation = 157;
+const TJBox_Tag kCustomPropsTag_RecordLightFrame = 158;
 // Owned by the panel (see docs/adr/0015).
 const TJBox_Tag kCustomPropsTag_NameField = 90;
 const TJBox_Tag kCustomPropsTag_NameSelected = 91;
@@ -85,6 +86,10 @@ inline TJBox_Tag RelaunchTag(int iTrack) {
 
 inline TJBox_Tag LiveTag(int iTrack) {
 	return 160 + (iTrack + 1);
+}
+
+inline TJBox_Tag RecordTag(int iTrack) {
+	return 420 + (iTrack + 1);
 }
 
 inline TJBox_Tag FunctionLightTag(int iTrack) {
