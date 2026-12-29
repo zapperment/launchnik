@@ -2506,7 +2506,17 @@ CLauncher::TLight CLauncher::GetEditingLight(int iTrack, int iRow, const TSettin
 }
 
 int CLauncher::GetLightValue(int iTrack, int iRow) const {
-	return LightValue(GetLight(iTrack, iRow));
+	return LightValue(GetLight(iTrack, iRow)) + kLightValueCount * GetRecordLightOf(iTrack, iRow);
+}
+
+CLauncher::ERecordLight CLauncher::GetRecordLightOf(int iTrack, int iRow) const {
+	if (fSetup != kSetupLaunchMode || !Clip(iTrack, iRow).fPresent) {
+		return kRecordLightNone;
+	}
+	if (fArmedRows[iTrack] == iRow) {
+		return kRecordLightArmed;
+	}
+	return fRecordingRows[iTrack] == iRow ? kRecordLightRecording : kRecordLightNone;
 }
 
 int CLauncher::GetLightFrame(int iTrack, int iRow) const {

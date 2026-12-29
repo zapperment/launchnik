@@ -2,7 +2,7 @@
 
 Launchnik is a utility Rack Extension for Reason that launches Player patterns the way clips are launched in the session view of Ableton Live. It sends pattern-selecting CV to Combinators that wrap Player devices, and changes patterns only at regular points in the song, every four bars unless set otherwise, so that everything stays in time. Each track has six CV outputs: one or more of them select patterns, the others send unipolar or bipolar values that can glide from clip to clip, for filter sweeps or risers. What each launch button sends, and in which colour it shows, is set up on the panel itself.
 
-Version 1.0.0d55, a development build. Requires Reason 14 or later.
+Version 1.0.0d56, a development build. Requires Reason 14 or later.
 
 ## The panel
 
@@ -394,7 +394,7 @@ For control surfaces, Launchnik provides these Remote items (N is the track, M t
 | `Control 1` to `Control 8` | Input | 0–127, passed on through the control output of every live track; for the keyboard's Remote map |
 | `Switch 1` to `Switch 8` | Input | Off or on, passed on likewise |
 | `Foot Switch` | Input | Off or on, passed on likewise |
-| `Track N Clip M Light` (64 items) | Output only | 0 = unlit, then three values per colour: dim, vibrant, flashing (1–3 white, 4–6 red, … 40–42 pink) |
+| `Track N Clip M Light` (64 items) | Output only | 0 = unlit, then three values per colour: dim, vibrant, flashing (1–3 white, 4–6 red, … 40–42 pink); in launch mode plus 43 while the clip is queued for recording, and plus 86 while it is being recorded |
 | `Scene M Light` (8 items) | Output only | As for a launch button; in practice 0 = unlit, 4 = dim red, 10 = dim yellow, 16 = dim green, in clip picking 3 = flashing white, 18 = flashing green, in clear mode 6 = flashing red, in duplicate mode 39 = flashing fuchsia, 38 = vibrant fuchsia, and in quantise mode 21 = flashing turquoise |
 | `Track N Clip M Switches` (64 items) | Input and output | 1 if the launch button holds a clip, + 2 × its colour (0–13 for white to pink), 0–27; see [0008](docs/adr/0008-settings-and-switches-are-packed.md) |
 | `Track N Clip M Output X` (384 items, X = A–F) | Input and output | The pattern (0–7 for patterns 1–8) + 8 × the unipolar value (0–6 for 0 to 100) + 56 × the bipolar value (0–6 for −100 to +100) + 392 × the transition (0 = off, 1–4 = A–D) + 1,960 × the quarter steps of the unipolar value (0–3) + 7,840 × those of the bipolar value (0–3), 0–31359; see [0008](docs/adr/0008-settings-and-switches-are-packed.md) and [0010](docs/adr/0010-quarter-steps-lie-above-the-packed-settings.md) |

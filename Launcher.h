@@ -244,6 +244,14 @@ class CLauncher {
 	// A light as one number, the way control surfaces receive it: 0 is unlit,
 	// then dim, vibrant and flashing for each colour.
 	public: static const int kLightValueCount = 1 + 3 * kColourCount;
+	// What recording does to a launch button's light, for control surfaces
+	// that show it: nothing, its clip is armed, or it is being recorded into.
+	public: enum ERecordLight {
+		kRecordLightNone,
+		kRecordLightArmed,
+		kRecordLightRecording,
+		kRecordLightCount
+	};
 
 	// The film strips of every kind of button: frame 0 is unlit, then dim and
 	// vibrant for each colour.
@@ -823,7 +831,12 @@ class CLauncher {
 	public: int GetFunctionSelectCaptionFrame(int iFunction) const;
 
 	public: TLight GetLight(int iTrack, int iRow) const;
+	// The light as one number, for control surfaces: that of the light itself,
+	// plus kLightValueCount times what recording does to it.
 	public: int GetLightValue(int iTrack, int iRow) const;
+	// Always none outside launch mode, where the lights are about other
+	// things. A clip armed again while it is being recorded into is armed.
+	public: ERecordLight GetRecordLightOf(int iTrack, int iRow) const;
 	// The frame to show right now; a flashing light alternates.
 	public: int GetLightFrame(int iTrack, int iRow) const;
 

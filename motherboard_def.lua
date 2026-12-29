@@ -112,6 +112,9 @@ local SETUP_COUNT = 8 + 7 * TRACK_COUNT * ROW_COUNT + 2 * ROW_COUNT
 
 -- Unlit, then dim, vibrant and flashing for each colour
 local LIGHT_COUNT = 1 + 3 * COLOUR_COUNT
+-- A launch button's light as it is, then all of them once more for a clip that
+-- is armed, and once more for one that is being recorded into
+local LAUNCH_BUTTON_LIGHT_COUNT = 3 * LIGHT_COUNT
 -- The frames of every button's film strip: unlit, then dim and vibrant for
 -- each colour
 local LIGHT_FRAME_COUNT = 1 + 2 * COLOUR_COUNT
@@ -855,12 +858,14 @@ for track = 1, TRACK_COUNT do
 
 		-- What the launch button shows, for control surfaces: 0 = unlit, then
 		-- dim, vibrant and flashing for each colour. Flashing is one steady value.
+		-- Plus LIGHT_COUNT while its clip is armed, and twice that while it is
+		-- being recorded into.
 		rt_properties[clip .. "_light"] = jbox.number{
 			property_tag = 1000 + 10 * track + row,
 			default = 0,
-			steps = LIGHT_COUNT,
+			steps = LAUNCH_BUTTON_LIGHT_COUNT,
 			ui_name = jbox.ui_text("text_" .. clip .. "_light"),
-			ui_type = plain_number(LIGHT_COUNT - 1),
+			ui_type = plain_number(LAUNCH_BUTTON_LIGHT_COUNT - 1),
 		}
 		add_remote_item(clip .. "_light", remote_name .. " Light")
 
