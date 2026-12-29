@@ -351,7 +351,7 @@ The sixth and last step of **setup mode**, in which the **launch buttons** stand
 _Avoid_: Outro mode, outro setup, set outro (that is only the caption of the **forward button**)
 
 **Light**:
-What a **launch button** is showing at the moment, in either mode: **unlit**, or one **colour** that is **dim**, **vibrant** or flashing. A **function button** has a light too, in the colour of the **function**, and so has a **function select button**, and so has a **scene button**, as part of the **interval meter**. The front panel and a control surface show the same light for the same button.
+What a **launch button** is showing at the moment, in either mode: **unlit**, or one **colour** that is **dim**, **vibrant** or flashing. A **function button** has a light too, in the colour of the **function**, and so has a **function select button**, and so has a **scene button**, as part of the **interval meter**. The front panel and a control surface show the same light for the same button, except that a control surface may show a launch button in its own way: it is also told whether the **clip** is queued for recording or being recorded, which the front panel does not show there, and one with few colours cannot show them all.
 _Avoid_: Lamp, LED, look, state (a state is **off**, **queued** or **active**)
 
 **Label**:

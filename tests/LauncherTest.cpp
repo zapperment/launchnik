@@ -1284,6 +1284,46 @@ void TestLightsWhileRecording() {
 	CHECK(IsLight(launcher.GetFunctionLight(2), CLauncher::kVibrant, CLauncher::kColourRed));
 }
 
+// Control surfaces are told which clip is armed and which is being recorded
+// into, on top of the light itself, which stays what it is without that.
+void TestRecordLightsForSurfaces() {
+	CLauncher launcher;
+	FillGrid(launcher);
+	launcher.SetLive(2, true);
+	launcher.SetFunction(CLauncher::kFunctionStop);
+	PlayThrough(launcher, kBar, kBar + 100);
+	const int count = CLauncher::kLightValueCount;
+	const int colour = CLauncher::DefaultColour(2);
+	const int vibrant = 1 + 3 * colour + 1;
+	const int flashing = 1 + 3 * colour + 2;
+	int pick = 0;
+	PickRecordClip(launcher, 2, 4, pick);
+	launcher.Advance(Playing(kBar + 100));
+	CHECK(launcher.GetLightValue(2, 4) == count + flashing);
+	CHECK(launcher.GetLightValue(2, 5) < count);
+	CHECK(launcher.GetLightValue(1, 4) < count);
+	// In setup mode the lights are about the setup, so nothing is added.
+	launcher.SetSetup(CLauncher::kSetupClipPicking);
+	launcher.Advance(Playing(kBar + 110));
+	CHECK(launcher.GetLightValue(2, 4) == flashing);
+	launcher.SetSetup(CLauncher::kSetupLaunchMode);
+	PlayThrough(launcher, kBar + 120, kInterval + kBatch / 2);
+	CHECK(launcher.GetLightValue(2, 4) == 2 * count + vibrant);
+	// Picked again, it is armed for the next take while this one runs.
+	PickRecordClip(launcher, 2, 4, pick);
+	launcher.Advance(Playing(kInterval + kBatch));
+	CHECK(launcher.GetLightValue(2, 4) / count == CLauncher::kRecordLightArmed);
+	// Another clip picked: one is being recorded into, the other is armed.
+	PickRecordClip(launcher, 2, 5, pick);
+	launcher.Advance(Playing(kInterval + 2 * kBatch));
+	CHECK(launcher.GetLightValue(2, 4) / count == CLauncher::kRecordLightRecording);
+	CHECK(launcher.GetLightValue(2, 5) == count + flashing);
+	// The takes over, nothing is added any more.
+	PlayThrough(launcher, kInterval + 3 * kBatch, 3 * kInterval + kBatch);
+	CHECK(launcher.GetLightValue(2, 5) == vibrant);
+	CHECK(launcher.GetLightValue(2, 4) < count);
+}
+
 // Every live track records on its own, and one undo or bake goes to all
 // tracks whose takes started together.
 void TestRecordingSeveralTracks() {
@@ -6048,6 +6088,7 @@ int main() {
 	TestAlerts();
 	TestRecordModeLights();
 	TestLightsWhileRecording();
+	TestRecordLightsForSurfaces();
 	TestRecordingSeveralTracks();
 	TestTakesStartedOneBatchApartAreOne();
 	TestTakesFollowEachOther();
